@@ -4,12 +4,13 @@ import React, { type FormEvent, useCallback, useEffect, useMemo, useRef, useStat
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
-import { type LucideIcon, Lock, ChevronLeft, Download as DownloadIcon, Printer as PrinterIcon, Building2, Tag, Star, User, QrCode, Badge, Coffee, UtensilsCrossed, Leaf, Dumbbell, BookOpen, Scissors, ShoppingBag, Beer, Ticket, Croissant, Home, Monitor, Gem, Music } from 'lucide-react';
+import { type LucideIcon, Lock, ChevronLeft, Download as DownloadIcon, Printer as PrinterIcon, Loader2, Building2, Tag, Star, User, QrCode, Badge, Coffee, UtensilsCrossed, Leaf, Dumbbell, BookOpen, Scissors, ShoppingBag, Beer, Ticket, Croissant, Home, Monitor, Gem, Music } from 'lucide-react';
 
 import { Alert, Button } from '@sellio/ui';
 import type { Card } from '@sellio/domain';
 
 import { createCardAction, updateCardAction } from '@/actions/cards/card.actions';
+import { downloadBlob, exportFilename, faceToPngBlob, faceToSvg, printFaces } from '@/lib/cards/export-card';
 import type { CreateCardResult } from '@/actions/cards/card.actions';
 import {
   type Tier, type TabId, type TemplateId, type PointsStyleId, type CardType, type StampShapeId,
@@ -34,6 +35,24 @@ interface CardFormProps {
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 
 // ── Sub-components ────────────────────────────────────────────
+
+type ExportFormat = 'png' | 'pdf' | 'svg' | 'batch';
+
+const EXPORT_FORMATS: { id: ExportFormat; label: string; desc: string; req: 'free' | 'elite' }[] = [
+  { id: 'png', label: 'PNG', desc: 'Imagen de alta resolución', req: 'free' },
+  { id: 'pdf', label: 'PDF', desc: 'Frente y reverso a tamaño real (85×54 mm)', req: 'free' },
+  { id: 'svg', label: 'SVG', desc: 'Para web, nítida a cualquier tamaño', req: 'free' },
+  { id: 'batch', label: 'Lote 50u', desc: '50 tarjetas en hojas A4, listas para cortar', req: 'elite' },
+];
+
+/** La misma etiqueta "Elite" sin ser botón, para usarla dentro de una opción que ya lo es. */
+function LockTag() {
+  return (
+    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, border: '1px solid rgba(var(--cb-fg-rgb),0.2)', borderRadius: 100, padding: '3px 8px', fontSize: 10, color: 'var(--cb-fg)', fontWeight: 600 }}>
+      <Lock size={9} /> Elite
+    </span>
+  );
+}
 
 function LockPill({ onUpgrade }: { tier: string; onUpgrade: () => void }) {
   return (
@@ -248,6 +267,11 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
   const walletTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const prevDesignSig = useRef('');
   const cardRef = useRef<HTMLDivElement>(null);
+  // Las dos caras de la vista previa: de aquí sale la exportación (PNG, SVG, PDF).
+  const frontFaceRef = useRef<HTMLDivElement>(null);
+  const backFaceRef = useRef<HTMLDivElement>(null);
+  const [exporting, setExporting] = useState<ExportFormat | null>(null);
+  const [exportMsg, setExportMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
 
   // Face switcher — which face is currently being edited
   const [activeView, setActiveView] = useState<'front' | 'back' | 'wallet'>('front');
@@ -372,6 +396,35 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
     });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pal.primary]);
+
+  const runExport = useCallback(async (format: ExportFormat) => {
+    const front = frontFaceRef.current;
+    const back = backFaceRef.current;
+    if (!front) return;
+    setExporting(format);
+    setExportMsg(null);
+    const name = s.cardName || 'tarjeta';
+    // PNG y SVG: la cara que se ve ahora en la vista previa.
+    const shown = isFlipped && back ? back : front;
+    const side = shown === back ? 'reverso' : 'frente';
+    try {
+      if (format === 'png') {
+        downloadBlob(await faceToPngBlob(shown), exportFilename(name, side, 'png'));
+        setExportMsg({ kind: 'ok', text: `Descargaste el ${side} en PNG (1520 × 920 px). Voltea la tarjeta para bajar la otra cara.` });
+      } else if (format === 'svg') {
+        downloadBlob(new Blob([await faceToSvg(shown)], { type: 'image/svg+xml' }), exportFilename(name, side, 'svg'));
+        setExportMsg({ kind: 'ok', text: `Descargaste el ${side} en SVG. Voltea la tarjeta para bajar la otra cara.` });
+      } else {
+        await printFaces({ front, back }, { copies: format === 'batch' ? 50 : 1, title: name });
+        setExportMsg({ kind: 'ok', text: 'En el diálogo de imprimir, elige "Guardar como PDF" o tu impresora.' });
+      }
+    } catch (err) {
+      console.error('Exportar tarjeta', err);
+      setExportMsg({ kind: 'error', text: 'No pudimos exportar la tarjeta en este navegador. Prueba de nuevo o desde Chrome en un computador.' });
+    } finally {
+      setExporting(null);
+    }
+  }, [isFlipped, s.cardName]);
 
   const upgrade = useCallback((_required: string) => {
     window.confirm('Esta función requiere el plan Elite ($29.99/mes). ¿Ver planes?');
@@ -686,16 +739,16 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                     {POINTS_STYLES.filter(ps => s.cardType === 'stamps' ? (ps.id === 'stamps' || ps.id === 'stars') : (ps.id === 'number' || ps.id === 'bar' || ps.id === 'stars')).map((ps) => {
                       const locked = !canUse(tier, ps.tier);
                       return (
-                        <div key={ps.id}
+                        <button type="button" className="cb-option" aria-pressed={s.pointsStyle === ps.id} key={ps.id}
                           onClick={() => locked ? upgrade(ps.tier) : set('pointsStyle', ps.id)}
-                          style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '9px 12px', borderRadius: 7, marginBottom: 5, cursor: locked ? 'not-allowed' : 'pointer', background: s.pointsStyle === ps.id ? 'var(--cb-input)' : 'transparent', border: `1px solid ${s.pointsStyle === ps.id ? 'rgba(var(--cb-fg-rgb),0.12)' : 'transparent'}`, opacity: locked ? 0.45 : 1 }}
+                          style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '9px 12px', borderRadius: 7, marginBottom: 5, cursor: 'pointer', background: s.pointsStyle === ps.id ? 'var(--cb-input)' : 'transparent', border: `1px solid ${s.pointsStyle === ps.id ? 'rgba(var(--cb-fg-rgb),0.12)' : 'transparent'}`, opacity: locked ? 0.45 : 1 }}
                         >
                           <span style={{ fontSize: 12 }}>{ps.label}</span>
                           <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                            {locked && <LockPill tier={ps.tier} onUpgrade={() => {}} />}
+                            {locked && <LockTag />}
                             {s.pointsStyle === ps.id && <span style={{ color: '#E8341A', fontSize: 12 }}>✓</span>}
                           </div>
-                        </div>
+                        </button>
                       );
                     })}
                   </Section>
@@ -1426,14 +1479,14 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                       const locked = p.id !== 'none' && !canUse(tier, 'elite');
                       const isActive = s.pattern === p.id;
                       return (
-                        <div key={p.id}
+                        <button type="button" className="cb-option" aria-pressed={isActive} key={p.id}
                           onClick={() => locked ? upgrade('elite') : set('pattern', p.id)}
-                          style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 10px', borderRadius: 7, cursor: locked ? 'not-allowed' : 'pointer', background: isActive ? 'var(--cb-input)' : 'transparent', border: `1px solid ${isActive ? 'rgba(var(--cb-fg-rgb),0.12)' : 'transparent'}`, opacity: locked ? 0.4 : 1, transition: 'all 0.12s' }}
+                          style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 10px', borderRadius: 7, cursor: 'pointer', background: isActive ? 'var(--cb-input)' : 'transparent', border: `1px solid ${isActive ? 'rgba(var(--cb-fg-rgb),0.12)' : 'transparent'}`, opacity: locked ? 0.4 : 1, transition: 'all 0.12s' }}
                         >
                           <div style={{ width: 24, height: 24, borderRadius: 5, background: '#0A0A0A', backgroundImage: p.css || undefined, backgroundSize: p.size || undefined, flexShrink: 0, border: '1px solid rgba(var(--cb-fg-rgb),0.12)' }} />
                           <span style={{ fontSize: 12, color: isActive ? 'var(--cb-fg)' : '#A39D98' }}>{p.name}</span>
                           {isActive && <span style={{ marginLeft: 'auto', color: '#E8341A', fontSize: 12 }}>✓</span>}
-                        </div>
+                        </button>
                       );
                     })}
                   </div>
@@ -1445,15 +1498,15 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                       const locked = qs === 'logo' && !canUse(tier, 'elite');
                       const isActive = s.qrStyle === qs;
                       return (
-                        <div key={qs}
+                        <button type="button" className="cb-option" aria-pressed={isActive} key={qs}
                           onClick={() => locked ? upgrade('elite') : set('qrStyle', qs)}
-                          style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 7, cursor: locked ? 'not-allowed' : 'pointer', background: isActive ? 'var(--cb-input)' : 'transparent', border: `1px solid ${isActive ? 'rgba(var(--cb-fg-rgb),0.12)' : 'transparent'}`, opacity: locked ? 0.4 : 1, transition: 'all 0.12s' }}
+                          style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 7, cursor: 'pointer', background: isActive ? 'var(--cb-input)' : 'transparent', border: `1px solid ${isActive ? 'rgba(var(--cb-fg-rgb),0.12)' : 'transparent'}`, opacity: locked ? 0.4 : 1, transition: 'all 0.12s' }}
                         >
                           <QR size={28} color={qs === 'colored' ? pal.primary : qs === 'logo' ? '#E8341A' : 'rgba(255,255,255,0.6)'} />
                           <span style={{ fontSize: 12, color: isActive ? 'var(--cb-fg)' : '#A39D98' }}>{qs === 'simple' ? 'Simple (blanco)' : qs === 'colored' ? 'A color' : 'Con logo'}</span>
                           {locked && <Lock size={9} style={{ marginLeft: 'auto', color: '#E8341A' }} />}
                           {isActive && !locked && <span style={{ marginLeft: 'auto', color: '#E8341A', fontSize: 12 }}>✓</span>}
-                        </div>
+                        </button>
                       );
                     })}
                   </div>
@@ -1505,18 +1558,18 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                   };
 
                   return (
-                    <div key={f.id}
+                    <button type="button" className="cb-option" aria-pressed={isActive} key={f.id}
                       onClick={() => locked ? upgrade(f.tier) : set('font', f.id)}
-                      style={{ padding: 12, borderRadius: 8, marginBottom: 6, cursor: locked ? 'not-allowed' : 'pointer', border: `1.5px solid ${isActive ? '#E8341A' : 'rgba(var(--cb-fg-rgb),0.07)'}`, background: isActive ? 'var(--cb-input)' : 'transparent', opacity: locked ? 0.45 : 1, transition: 'all 0.15s' }}
+                      style={{ padding: 12, borderRadius: 8, marginBottom: 6, cursor: 'pointer', border: `1.5px solid ${isActive ? '#E8341A' : 'rgba(var(--cb-fg-rgb),0.07)'}`, background: isActive ? 'var(--cb-input)' : 'transparent', opacity: locked ? 0.45 : 1, transition: 'all 0.15s' }}
                     >
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
                         <span style={{ fontSize: 9, color: isActive ? '#E8341A' : 'var(--cb-subtle)', fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase' }}>{f.name}</span>
-                        {locked && <LockPill tier={f.tier} onUpgrade={() => {}} />}
+                        {locked && <LockTag />}
                         {isActive && !locked && <span style={{ fontSize: 9, color: '#E8341A', fontWeight: 700 }}>✓ Activa</span>}
                       </div>
                       <div style={displayStyle}>Aa Bb 123</div>
                       <div style={bodyStyle}>Texto descriptivo del negocio</div>
-                    </div>
+                    </button>
                   );
                 })}
               </Section>
@@ -1726,6 +1779,10 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                     >
                       {/* Tilt + float + shadow */}
                       <div
+                        role={s.freeLayout ? undefined : 'button'}
+                        tabIndex={s.freeLayout ? undefined : 0}
+                        aria-label={s.freeLayout ? undefined : (isFlipped ? 'Ver el frente de la tarjeta' : 'Ver el reverso de la tarjeta')}
+                        onKeyDown={s.freeLayout ? undefined : (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); (e.currentTarget as HTMLElement).click(); } }}
                         onClick={() => {
                           if (s.freeLayout && isFlipped) { setIsFlipped(false); setActiveView('front'); return; }
                           if (!s.freeLayout) { setIsFlipped(v => { setActiveView(!v ? 'back' : 'front'); return !v; }); }
@@ -1744,7 +1801,7 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                         }}>
 
                         {/* ── FRONT: selected template — clean when cardType=stamps (stamps shown on back) ── */}
-                        <div style={{ ...faceStyle(!isFlipped), cursor: s.freeLayout ? 'default' : 'pointer' }}
+                        <div ref={frontFaceRef} style={{ ...faceStyle(!isFlipped), cursor: s.freeLayout ? 'default' : 'pointer' }}
                           onClick={s.freeLayout ? (e) => e.stopPropagation() : undefined}>
                           {s.freeLayout ? (
                             /* Free layout mode: template bg + draggable overlay elements */
@@ -1885,7 +1942,7 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                         </div>
 
                         {/* ── BACK: points → template renderer | stamps → stamp grid over template bg ── */}
-                        <div style={faceStyle(isFlipped)}>
+                        <div ref={backFaceRef} style={faceStyle(isFlipped)}>
                           {(() => {
                             const backPal = { ...pal, bg: backFaceBg };
                             return s.cardType === 'points' ? (
@@ -2093,6 +2150,10 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                       {/* ── Two-view card — from-above transition ── */}
                       <div
                         style={{ width: W_CARD, height: H_CARD, alignSelf: 'center', cursor: 'pointer', flexShrink: 0, position: 'relative', perspective: '600px', perspectiveOrigin: '50% 50%' }}
+                        role="button"
+                        tabIndex={0}
+                        aria-label="Voltear la vista previa del Wallet"
+                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); (e.currentTarget as HTMLElement).click(); } }}
                         onClick={() => {
                           if (walletTimerRef.current) clearTimeout(walletTimerRef.current);
                           setWalletFlipped(f => {
@@ -2236,6 +2297,10 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                         </div>
                       </div>
                       <div style={{ width: W_CARD, height: H_CARD, alignSelf: 'center', cursor: 'pointer', flexShrink: 0, position: 'relative', perspective: '600px', perspectiveOrigin: '50% 50%' }}
+                        role="button"
+                        tabIndex={0}
+                        aria-label="Voltear la vista previa del Wallet"
+                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); (e.currentTarget as HTMLElement).click(); } }}
                         onClick={() => {
                           if (walletTimerRef.current) clearTimeout(walletTimerRef.current);
                           setWalletFlipped(f => {
@@ -2420,21 +2485,36 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
 
           {/* Exportar */}
           <RightSection title="Exportar">
-            {([['PNG', 'Imagen de alta resolución', 'free'], ['PDF', 'Para impresión (85×54mm)', 'free'], ['SVG', 'Vectorial editable', 'free'], ['Lote 50u', 'Para imprenta profesional', 'elite']] as const).map(([fmt, desc, req]) => {
+            {EXPORT_FORMATS.map(({ id, label, desc, req }) => {
               const locked = !canUse(tier, req);
+              const busy = exporting === id;
               return (
-                <div key={fmt}
-                  onClick={() => locked ? upgrade(req) : undefined}
-                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 0', borderBottom: '1px solid rgba(var(--cb-fg-rgb),0.07)', cursor: locked ? 'pointer' : 'default', opacity: locked ? 0.5 : 1 }}
+                <div key={id}
+                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '8px 0', borderBottom: '1px solid rgba(var(--cb-fg-rgb),0.07)', opacity: locked ? 0.5 : 1 }}
                 >
                   <div>
-                    <div style={{ fontSize: 12, fontWeight: 600 }}>{fmt}</div>
+                    <div style={{ fontSize: 12, fontWeight: 600 }}>{label}</div>
                     <div style={{ fontSize: 10, color: 'var(--cb-muted)' }}>{desc}</div>
                   </div>
-                  {locked ? <Lock size={10} style={{ color: '#FFB347', flexShrink: 0 }} /> : <button type="button" style={{ display: 'flex', alignItems: 'center', color: '#E8341A', background: 'none', border: 'none', cursor: 'pointer' }}><DownloadIcon size={10} /></button>}
+                  {locked ? <LockPill tier={req} onUpgrade={() => upgrade(req)} /> : (
+                    <button
+                      type="button"
+                      onClick={() => runExport(id)}
+                      disabled={exporting !== null}
+                      aria-label={`Descargar ${label}`}
+                      style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 32, height: 32, flexShrink: 0, color: '#E8341A', background: 'none', border: '1px solid rgba(var(--cb-fg-rgb),0.12)', borderRadius: 8, cursor: exporting ? 'wait' : 'pointer', opacity: exporting && !busy ? 0.4 : 1 }}
+                    >
+                      {busy ? <Loader2 size={12} className="animate-spin" /> : id === 'pdf' || id === 'batch' ? <PrinterIcon size={12} /> : <DownloadIcon size={12} />}
+                    </button>
+                  )}
                 </div>
               );
             })}
+            {exportMsg && (
+              <p role={exportMsg.kind === 'error' ? 'alert' : 'status'} style={{ fontSize: 11, lineHeight: 1.5, marginTop: 8, color: exportMsg.kind === 'error' ? '#FF6B6B' : 'var(--cb-muted)' }}>
+                {exportMsg.text}
+              </p>
+            )}
           </RightSection>
 
           {/* Compartir */}
