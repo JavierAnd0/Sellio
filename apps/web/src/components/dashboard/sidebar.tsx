@@ -10,16 +10,16 @@ import { Logo, cn } from '@sellio/ui';
 import { useUiStore } from '@/lib/stores/ui.store';
 
 import type { OrgPlan, OrgRole } from '@sellio/db';
-import { PLAN_CUSTOMER_LIMIT } from '@/lib/plans';
+import { PLAN_CARD_LIMIT, PLAN_CUSTOMER_LIMIT } from '@/lib/plans';
 import { TRIAL_DAYS } from '@/lib/trial';
 // Carga normal (no diferida): así "Ayuda" responde desde el primer toque.
 import { DashboardTour } from './dashboard-tour';
 
 const PLAN_CONFIG: Record<OrgPlan, { label: string; maxCards: number | null; maxCustomers: number | null }> = {
-  free:       { label: 'Prueba gratuita', maxCards: 5,    maxCustomers: PLAN_CUSTOMER_LIMIT.free },
-  basic:      { label: 'Plan Basic',      maxCards: 5,    maxCustomers: PLAN_CUSTOMER_LIMIT.basic },
-  elite:      { label: 'Plan Elite',      maxCards: null, maxCustomers: PLAN_CUSTOMER_LIMIT.elite },
-  enterprise: { label: 'Enterprise',      maxCards: null, maxCustomers: PLAN_CUSTOMER_LIMIT.enterprise },
+  free:       { label: 'Prueba gratuita', maxCards: PLAN_CARD_LIMIT.free, maxCustomers: PLAN_CUSTOMER_LIMIT.free },
+  basic:      { label: 'Plan Basic',      maxCards: PLAN_CARD_LIMIT.basic, maxCustomers: PLAN_CUSTOMER_LIMIT.basic },
+  elite:      { label: 'Plan Elite',      maxCards: PLAN_CARD_LIMIT.elite, maxCustomers: PLAN_CUSTOMER_LIMIT.elite },
+  enterprise: { label: 'Enterprise',      maxCards: PLAN_CARD_LIMIT.enterprise, maxCustomers: PLAN_CUSTOMER_LIMIT.enterprise },
 };
 
 interface SidebarProps {
