@@ -1,0 +1,69 @@
+import type { OrgPlan, OrgRole } from '@sellio/db/types';
+
+import type { Tier } from '@/components/cards/card-renderer';
+import { getEffectiveTier, getTrialDaysLeft, isTrialExpired } from '@/lib/trial';
+
+import type { MobileContext } from './context';
+
+export interface BillingSummary {
+  provider: 'wompi' | 'apple' | null;
+  status: 'trialing' | 'active' | 'past_due' | 'canceled' | 'incomplete' | null;
+  currentPeriodEnd: string | null;
+  managedIn: 'web' | 'app_store' | null;
+}
+
+export interface MeResponse {
+  user: { id: string; email: string; fullName: string | null };
+  org: { id: string; name: string; slug: string; primaryColor: string };
+  role: OrgRole;
+  plan: OrgPlan;
+  tier: Tier;
+  trialDaysLeft: number | null;
+  trialExpired: boolean;
+  billing: BillingSummary;
+}
+
+const NO_BILLING: BillingSummary = {
+  provider: null,
+  status: null,
+  currentPeriodEnd: null,
+  managedIn: null,
+};
+
+async function loadBilling(ctx: MobileContext): Promise<BillingSummary> {
+  const { data } = await ctx.db
+    .from('subscriptions')
+    .select('provider, status, current_period_end')
+    .eq('org_id', ctx.org.id)
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (!data) return NO_BILLING;
+
+  const row = data as { provider: string; status: BillingSummary['status']; current_period_end: string | null };
+  const provider = row.provider === 'wompi' || row.provider === 'apple' ? row.provider : null;
+  const active = row.status === 'active';
+  const managedIn =
+    active && provider === 'apple' ? 'app_store' : active && provider === 'wompi' ? 'web' : null;
+
+  return {
+    provider,
+    status: row.status,
+    currentPeriodEnd: row.current_period_end,
+    managedIn,
+  };
+}
+
+export async function buildMeResponse(ctx: MobileContext): Promise<MeResponse> {
+  const { org, user, role } = ctx;
+  return {
+    user: { id: user.id, email: user.email, fullName: user.fullName },
+    org: { id: org.id, name: org.name, slug: org.slug, primaryColor: org.primaryColor },
+    role,
+    plan: org.plan,
+    tier: getEffectiveTier(org),
+    trialDaysLeft: getTrialDaysLeft(org),
+    trialExpired: isTrialExpired(org),
+    billing: await loadBilling(ctx),
+  };
+}
