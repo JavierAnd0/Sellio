@@ -4,6 +4,7 @@ import SwiftUI
 struct SellioApp: App {
     @State private var session: SessionStore
     private let auth: AuthServiceProtocol
+    private let api: APIClientProtocol
 
     init() {
         let config = AppConfig.load()
@@ -24,11 +25,12 @@ struct SellioApp: App {
         relay.store = store
         _session = State(initialValue: store)
         self.auth = auth
+        self.api = api
     }
 
     var body: some Scene {
         WindowGroup {
-            RootView(session: session, auth: auth)
+            RootView(session: session, auth: auth, api: api)
                 .task { await session.bootstrap() }
         }
     }

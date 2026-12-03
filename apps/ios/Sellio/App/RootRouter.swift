@@ -25,6 +25,12 @@ enum RootRouter {
 struct RootView: View {
     let session: SessionStore
     let auth: AuthServiceProtocol
+    let api: APIClientProtocol
+
+    private var signedInName: String {
+        if case .signedIn(let me) = session.state { return me.org.name }
+        return ""
+    }
 
     var body: some View {
         Group {
@@ -39,7 +45,8 @@ struct RootView: View {
             case .cashierNotice:
                 CashierNoticeView(session: session)
             case .main(let trialExpired):
-                MainTabView(trialExpired: trialExpired, session: session)
+                let businessName = signedInName
+                MainTabView(trialExpired: trialExpired, businessName: businessName, session: session, api: api)
             }
         }
         .preferredColorScheme(.dark)
