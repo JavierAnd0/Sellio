@@ -1,3 +1,4 @@
+import { createAdminClient } from '@sellio/db/admin';
 import type { OrgPlan, OrgRole } from '@sellio/db/types';
 
 import type { Tier } from '@/components/cards/card-renderer';
@@ -31,13 +32,16 @@ const NO_BILLING: BillingSummary = {
 };
 
 async function loadBilling(ctx: MobileContext): Promise<BillingSummary> {
-  const { data } = await ctx.db
+  // Service role: la RLS solo deja leer `subscriptions` al owner, pero un admin
+  // también debe ver que el negocio ya paga. Se filtra siempre por la org del contexto.
+  const { data, error } = await createAdminClient()
     .from('subscriptions')
     .select('provider, status, current_period_end')
     .eq('org_id', ctx.org.id)
     .order('created_at', { ascending: false })
     .limit(1)
     .maybeSingle();
+  if (error) throw new Error(error.message);
   if (!data) return NO_BILLING;
 
   const row = data as { provider: string; status: BillingSummary['status']; current_period_end: string | null };
