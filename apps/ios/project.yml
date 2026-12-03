@@ -1,0 +1,73 @@
+name: Sellio
+options:
+  bundleIdPrefix: co.sellio
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+configs:
+  Debug: debug
+  Release: release
+configFiles:
+  Debug: Config/Debug.xcconfig
+  Release: Config/Release.xcconfig
+packages:
+  Supabase:
+    url: https://github.com/supabase/supabase-swift
+    from: 2.0.0
+settings:
+  base:
+    SWIFT_VERSION: "5"
+    TARGETED_DEVICE_FAMILY: "1"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Sellio:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sellio
+    dependencies:
+      - package: Supabase
+        product: Supabase
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: co.sellio.app
+    info:
+      path: Sellio/App/Info.plist
+      properties:
+        CFBundleDisplayName: Sellio
+        UILaunchScreen: {}
+        UIUserInterfaceStyle: Dark
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UIAppFonts:
+          - Syne.ttf
+          - SpaceGrotesk.ttf
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        API_BASE_URL: $(API_BASE_URL)
+        SUPABASE_URL: $(SUPABASE_URL)
+        SUPABASE_ANON_KEY: $(SUPABASE_ANON_KEY)
+  SellioTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: SellioTests
+      - path: ../../docs/api/mobile-v1/fixtures
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - target: Sellio
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: co.sellio.app.tests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Sellio:
+    build:
+      targets:
+        Sellio: all
+        SellioTests: [test]
+    test:
+      targets:
+        - SellioTests
