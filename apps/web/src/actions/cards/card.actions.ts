@@ -5,6 +5,7 @@ import { z } from 'zod';
 
 import { createClient } from '@sellio/db/server';
 import { SupabaseCardRepository, SupabaseOrganizationRepository, SupabaseMembershipRepository } from '@sellio/db/repositories';
+import { PLAN_CARD_LIMIT } from '@/lib/plans';
 import { isTrialExpired } from '@/lib/trial';
 
 const cardSchema = z.object({
@@ -70,14 +71,14 @@ export async function createCardAction(formData: FormData): Promise<CreateCardRe
     return { ok: false, error: 'Tu prueba gratuita ha expirado. Actualiza tu plan para crear tarjetas.' };
   }
 
-  // Enforce card limits based on organization plan
-  if (org.plan === 'free' || org.plan === 'basic') {
+  // El límite sale de lib/plans.ts, el mismo que leen el menú y las páginas de precios.
+  const limit = PLAN_CARD_LIMIT[org.plan];
+  if (limit !== null) {
     const cards = await new SupabaseCardRepository().findByOrg(org.id);
-    const limit = org.plan === 'free' ? 1 : 3;
     if (cards.length >= limit) {
       return {
         ok: false,
-        error: `Has alcanzado el límite de ${limit} ${limit === 1 ? 'tarjeta' : 'tarjetas'} en el plan ${org.plan === 'free' ? 'Gratuito' : 'Basic'}. Por favor, actualiza tu plan en Facturación.`,
+        error: `Llegaste al límite de ${limit} ${limit === 1 ? 'tarjeta' : 'tarjetas'} de tu plan. Para crear más, cambia de plan en Facturación.`,
       };
     }
   }

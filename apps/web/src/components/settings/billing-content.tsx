@@ -6,6 +6,8 @@ import { Alert, cn } from '@sellio/ui';
 import { Check, Loader2 } from 'lucide-react';
 
 import { createCheckoutSessionAction } from '@/actions/billing/billing.actions';
+import { PLAN_FEATURES } from '@/lib/plans';
+import { TRIAL_DAYS } from '@/lib/trial';
 
 interface BillingContentProps {
   currentPlan: string;
@@ -122,7 +124,7 @@ export function BillingContent({ currentPlan }: BillingContentProps) {
             )}>
               <div className="mb-6">
                 <div className="flex items-center gap-3 mb-4">
-                  <h3 className="font-display text-lg font-bold text-fg">Gratuito</h3>
+                  <h3 className="font-display text-lg font-bold text-fg">Prueba gratis</h3>
                   {currentPlan === 'free' && (
                     <span className="bg-fg text-bg text-xs font-semibold px-2 py-0.5 rounded-full">
                       Actual
@@ -134,15 +136,12 @@ export function BillingContent({ currentPlan }: BillingContentProps) {
                   <span className="text-[52px] font-black leading-none tracking-tighter text-fg">
                     0
                   </span>
-                  <span className="text-muted font-medium">/mes</span>
+                  <span className="text-muted font-medium">por {TRIAL_DAYS} días</span>
                 </div>
               </div>
               
               <div className="space-y-4 mb-8 flex-1">
-                <FeatureItem text="1 tarjeta de lealtad activa" />
-                <FeatureItem text="Hasta 50 clientes registrados" />
-                <FeatureItem text="1 sucursal de negocio" />
-                <FeatureItem text="Soporte básico por correo" />
+                {PLAN_FEATURES.free.map((f) => <FeatureItem key={f} text={f} />)}
               </div>
 
               <button disabled className="w-full py-3.5 rounded-xl bg-surface-2 text-muted font-bold text-base cursor-not-allowed">
@@ -174,11 +173,7 @@ export function BillingContent({ currentPlan }: BillingContentProps) {
               </div>
               
               <div className="space-y-4 mb-8 flex-1">
-                <FeatureItem text="3 tarjetas de lealtad activas" />
-                <FeatureItem text="Hasta 500 clientes registrados" />
-                <FeatureItem text="3 sucursales de negocio" />
-                <FeatureItem text="Analytics del dashboard básico" />
-                <FeatureItem text="Soporte por correo prioritario" />
+                {PLAN_FEATURES.basic.map((f) => <FeatureItem key={f} text={f} />)}
               </div>
 
               <button 
@@ -220,12 +215,7 @@ export function BillingContent({ currentPlan }: BillingContentProps) {
               </div>
               
               <div className="space-y-4 mb-8 flex-1">
-                <FeatureItem text="Tarjetas de lealtad ilimitadas" />
-                <FeatureItem text="Clientes registrados ilimitados" />
-                <FeatureItem text="Sucursales de negocio ilimitadas" />
-                <FeatureItem text="Analytics avanzado en tiempo real" />
-                <FeatureItem text="Acceso a la API pública de Sellio" />
-                <FeatureItem text="Soporte dedicado 24/7" />
+                {PLAN_FEATURES.elite.map((f) => <FeatureItem key={f} text={f} />)}
               </div>
 
               <button 
