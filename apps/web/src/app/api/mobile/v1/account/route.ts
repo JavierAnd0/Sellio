@@ -16,7 +16,7 @@ export async function DELETE(request: Request) {
     if (!body.success) {
       return mobileError(
         'invalid_input',
-        'Escribe el nombre de tu negocio tal cual para confirmar.',
+        'No pudimos leer la confirmación. Intenta de nuevo.',
         422,
         'confirmName',
       );

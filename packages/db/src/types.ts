@@ -377,7 +377,7 @@ export interface Database {
           points_used: number;
           reward_snapshot: Json;
           redeemed_at: string;
-          redeemed_by: string;
+          redeemed_by: string | null;
         };
         Insert: {
           id?: string;
@@ -386,7 +386,7 @@ export interface Database {
           points_used: number;
           reward_snapshot: Json;
           redeemed_at?: string;
-          redeemed_by: string;
+          redeemed_by?: string | null;
         };
         Update: never;
         Relationships: [
@@ -713,6 +713,10 @@ export interface Database {
       [_ in never]: never;
     };
     Functions: {
+      delete_organization_for_account: {
+        Args: { p_org_id: string };
+        Returns: undefined;
+      };
       get_cohort_retention: {
         Args: {
           p_org_id: string;
