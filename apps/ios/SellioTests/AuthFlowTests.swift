@@ -11,6 +11,8 @@ final class ScriptedAuth: AuthServiceProtocol {
     var verifyError: Error?
     var resendError: Error?
     var resetError: Error?
+    /// Pausa el reenvío para probar toques simultáneos.
+    var resendDelay: Duration?
     private(set) var signUps: [RegisterInput] = []
     private(set) var verifies: [(email: String, code: String)] = []
     private(set) var resends: [String] = []
@@ -32,6 +34,7 @@ final class ScriptedAuth: AuthServiceProtocol {
     }
     func resendSignupCode(email: String) async throws {
         resends.append(email)
+        if let resendDelay { try await Task.sleep(for: resendDelay) }
         if let resendError { throw resendError }
     }
     func sendPasswordReset(email: String) async throws {
@@ -200,6 +203,55 @@ func authAPIError(_ code: ErrorCode, status: Int = 400) -> AuthError {
         #expect(model.secondsLeft == 60)
         #expect(!model.canResend)
         #expect(model.info == "Te enviamos un código nuevo.")
+    }
+
+    @Test func doubleTapOnResendSendsOnlyOneEmail() async {
+        let auth = ScriptedAuth()
+        auth.resendDelay = .milliseconds(100)
+        let model = VerifyCodeViewModel(email: "a@b.co", auth: auth, session: makeSession(auth))
+        for _ in 0..<60 { model.tick() }
+        async let first: Void = model.resend()
+        async let second: Void = model.resend()
+        _ = await (first, second)
+        #expect(auth.resends == ["a@b.co"])
+        #expect(model.banner == nil)
+        #expect(model.info == "Te enviamos un código nuevo.")
+    }
+
+    @Test func failedResendOnUnconfirmedLoginOpensVerifyWithResendAvailable() async {
+        let auth = ScriptedAuth()
+        auth.signInError = authAPIError(.emailNotConfirmed)
+        auth.resendError = authAPIError(.overEmailSendRateLimit, status: 429)
+        let session = makeSession(auth)
+        let login = LoginViewModel(auth: auth, session: session)
+        login.email = "a@b.co"; login.password = "Abcdefg1"
+        await login.submit()
+        #expect(session.state == .needsVerification(email: "a@b.co"))
+        #expect(!session.verificationCodeSent)
+        let verify = VerifyCodeViewModel(email: "a@b.co", auth: auth, session: session, codeSent: session.verificationCodeSent)
+        #expect(verify.canResend)
+        #expect(verify.banner != nil)
+    }
+
+    @Test func successfulResendOnLoginKeepsCooldown() async {
+        let auth = ScriptedAuth()
+        auth.signInError = authAPIError(.emailNotConfirmed)
+        let session = makeSession(auth)
+        let login = LoginViewModel(auth: auth, session: session)
+        login.email = "a@b.co"; login.password = "Abcdefg1"
+        await login.submit()
+        #expect(session.verificationCodeSent)
+        #expect(!VerifyCodeViewModel(email: "a@b.co", auth: auth, session: session, codeSent: true).canResend)
+    }
+
+    @Test func textFieldContentTypeIsAppliedPerField() {
+        #expect(SellioTextField.resolvedContentType(kind: .name, override: .organizationName) == .organizationName)
+        #expect(SellioTextField.resolvedContentType(kind: .email, override: .username) == .username)
+        #expect(SellioTextField.resolvedContentType(kind: .password, override: .newPassword) == .newPassword)
+        #expect(SellioTextField.resolvedContentType(kind: .name, override: nil) == .name)
+        #expect(SellioTextField.resolvedContentType(kind: .email, override: nil) == .emailAddress)
+        #expect(SellioTextField.resolvedContentType(kind: .password, override: nil) == .password)
+        #expect(SellioTextField.resolvedContentType(kind: .number, override: nil) == nil)
     }
 
     // MARK: Recuperar contraseña

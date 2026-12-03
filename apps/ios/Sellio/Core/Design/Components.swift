@@ -81,6 +81,17 @@ struct SellioTextField: View {
         }
     }
 
+    /// El tipo de autorrelleno: el que pide la pantalla, o el que corresponde al tipo de campo.
+    static func resolvedContentType(kind: Kind, override: UITextContentType?) -> UITextContentType? {
+        if let override { return override }
+        switch kind {
+        case .password: return .password
+        case .email: return .emailAddress
+        case .name: return .name
+        case .number: return nil
+        }
+    }
+
     private var borderColor: Color {
         if error != nil { return Theme.error }
         return focused ? Theme.coral : Theme.surfaceRaised
@@ -90,20 +101,21 @@ struct SellioTextField: View {
         switch kind {
         case .password:
             SecureField("", text: $text)
-                .textContentType(contentType ?? .password)
+                .textContentType(Self.resolvedContentType(kind: kind, override: contentType))
         case .email:
             TextField("", text: $text)
                 .keyboardType(.emailAddress)
-                .textContentType(contentType ?? .emailAddress)
+                .textContentType(Self.resolvedContentType(kind: kind, override: contentType))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
         case .name:
             TextField("", text: $text)
-                .textContentType(.name)
+                .textContentType(Self.resolvedContentType(kind: kind, override: contentType))
                 .textInputAutocapitalization(.words)
         case .number:
             TextField("", text: $text)
                 .keyboardType(.numberPad)
+                .textContentType(Self.resolvedContentType(kind: kind, override: contentType))
         }
     }
 }

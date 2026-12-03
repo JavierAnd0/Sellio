@@ -32,8 +32,9 @@ final class LoginViewModel {
             await session.bootstrap()
         } catch where AuthErrorMessage.isEmailNotConfirmed(error) {
             // Falta confirmar el correo: se manda un código nuevo y se pasa a verificar.
-            try? await auth.resendSignupCode(email: email)
-            session.requireVerification(email: email)
+            var codeSent = true
+            do { try await auth.resendSignupCode(email: email) } catch { codeSent = false }
+            session.requireVerification(email: email, codeSent: codeSent)
         } catch {
             banner = AuthErrorMessage.message(for: error)
         }
