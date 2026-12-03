@@ -43,6 +43,7 @@ jobs:
           WOMPI_PRIVATE_KEY: prv_test_stub
           WOMPI_EVENTS_SECRET: stub-events-secret
           WOMPI_INTEGRITY_SECRET: stub-integrity-secret
+          WALLET_AUTH_SECRET: stub-wallet-auth-secret-for-ci
           RESEND_API_KEY: re_stub
           SENTRY_DSN: https://examplePublicKey@o0.ingest.sentry.io/0
           NEXT_PUBLIC_SENTRY_DSN: https://examplePublicKey@o0.ingest.sentry.io/0
@@ -62,6 +63,7 @@ jobs:
           WOMPI_PRIVATE_KEY: prv_test_stub
           WOMPI_EVENTS_SECRET: stub-events-secret
           WOMPI_INTEGRITY_SECRET: stub-integrity-secret
+          WALLET_AUTH_SECRET: stub-wallet-auth-secret-for-ci
           RESEND_API_KEY: re_stub
           SENTRY_DSN: https://examplePublicKey@o0.ingest.sentry.io/0
           NEXT_PUBLIC_SENTRY_DSN: https://examplePublicKey@o0.ingest.sentry.io/0
