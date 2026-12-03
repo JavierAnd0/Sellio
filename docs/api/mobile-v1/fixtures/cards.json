@@ -1,0 +1,24 @@
+{
+  "cards": [
+    {
+      "id": "e3c1a7d4-92b0-4f6e-8a15-6d0b4c2f7a98",
+      "name": "Tarjeta de cafés",
+      "description": "Cada café suma un sello.",
+      "pointsPerCheckin": 1,
+      "pointsForReward": 10,
+      "rewardDescription": "Un café gratis",
+      "maxMembers": null,
+      "active": true,
+      "design": {
+        "template": "classic",
+        "font": "syne",
+        "primaryColor": "#E8341A",
+        "cardType": "stamps",
+        "stampShape": "circle",
+        "stampIcon": "coffee"
+      },
+      "activeMembers": 42,
+      "publicUrl": "https://cards.sellio.co/check-in/cafe-aurora"
+    }
+  ]
+}

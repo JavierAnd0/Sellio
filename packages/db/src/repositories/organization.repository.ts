@@ -132,8 +132,8 @@ export class SupabaseOrganizationRepository implements IOrganizationRepository {
    * Organización que el usuario puede administrar (owner o admin). Los
    * cajeros no administran: devuelve null para ellos.
    */
-  async findManagedBy(userId: string): Promise<Organization | null> {
-    const member = await this.findForMember(userId);
+  async findManagedBy(userId: string, client?: SupabaseClient<Database>): Promise<Organization | null> {
+    const member = await this.findForMember(userId, client);
     return member && member.role !== 'cashier' ? member.org : null;
   }
 

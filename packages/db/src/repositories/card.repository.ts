@@ -4,9 +4,10 @@ import type {
   ICardRepository,
   UpdateCardInput,
 } from '@sellio/domain';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { createClient } from '../server';
-import type { Json, Tables } from '../types';
+import type { Database, Json, Tables } from '../types';
 
 type CardRow = Tables<'cards'>;
 
@@ -28,8 +29,9 @@ export function cardRowToEntity(row: CardRow): Card {
 }
 
 export class SupabaseCardRepository implements ICardRepository {
-  async create(input: CreateCardInput): Promise<Card> {
-    const db = await createClient();
+  /** `client` permite pasar un cliente con bearer (API móvil), que no tiene cookies. */
+  async create(input: CreateCardInput, client?: SupabaseClient<Database>): Promise<Card> {
+    const db = client ?? (await createClient());
 
     const { data, error } = await db
       .from('cards')
@@ -51,8 +53,8 @@ export class SupabaseCardRepository implements ICardRepository {
     return cardRowToEntity(data);
   }
 
-  async findById(id: string): Promise<Card | null> {
-    const db = await createClient();
+  async findById(id: string, client?: SupabaseClient<Database>): Promise<Card | null> {
+    const db = client ?? (await createClient());
 
     const { data, error } = await db
       .from('cards')
@@ -66,8 +68,8 @@ export class SupabaseCardRepository implements ICardRepository {
     return cardRowToEntity(data);
   }
 
-  async findByOrg(orgId: string): Promise<Card[]> {
-    const db = await createClient();
+  async findByOrg(orgId: string, client?: SupabaseClient<Database>): Promise<Card[]> {
+    const db = client ?? (await createClient());
 
     const { data, error } = await db
       .from('cards')
@@ -80,8 +82,8 @@ export class SupabaseCardRepository implements ICardRepository {
     return (data ?? []).map(cardRowToEntity);
   }
 
-  async update(id: string, input: UpdateCardInput): Promise<Card> {
-    const db = await createClient();
+  async update(id: string, input: UpdateCardInput, client?: SupabaseClient<Database>): Promise<Card> {
+    const db = client ?? (await createClient());
 
     const dbUpdates: Partial<CardRow> = {};
     if (input.name !== undefined) dbUpdates.name = input.name;
