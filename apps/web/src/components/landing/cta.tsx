@@ -1,32 +1,46 @@
-import Link from 'next/link';
+'use client';
+
+import { useState } from 'react';
+import { PHOTOS, photo } from './photos';
+import { Reveal } from './reveal';
+import { NameForm } from './name-form';
 
 export default function LandingCTA() {
+  const [name, setName] = useState('');
+
   return (
-    <section className="py-24 lg:py-[120px] px-4 sm:px-8 lg:px-[60px] bg-surface border-t border-border/8">
-      <div className="max-w-3xl mx-auto text-center">
-        {/* Logo mark */}
-        <div className="w-14 h-14 rounded-2xl bg-coral flex items-center justify-center font-display font-black text-2xl text-white mx-auto mb-8">
-          S
-        </div>
-
-        <h2
-          className="font-display font-black text-fg tracking-tighter leading-[1.05] mb-6"
-          style={{ fontSize: 'clamp(44px, 5.5vw, 60px)' }}
-        >
-          Tu primera tarjeta,<br />en 5 minutos.
-        </h2>
-
-        <p className="text-[16px] text-muted leading-[1.7] mb-12 max-w-[480px] mx-auto">
-          Sin comisiones. Sin tarjeta de crédito. Solo tú, tus clientes y su lealtad.
-        </p>
-
-        <Link
-          href="/register"
-          className="inline-flex items-center gap-3 font-display font-black text-[16px] text-white bg-coral px-11 py-5 rounded-xl tracking-[0.01em] transition-all duration-200 hover:-translate-y-1"
-          style={{ boxShadow: '0 8px 40px rgba(232,52,26,0.4)' }}
-        >
-          Crear cuenta gratis <span className="text-xl">→</span>
-        </Link>
+    <section className="px-2 pb-2">
+      <div className="relative min-h-[88svh] overflow-hidden rounded-[20px] bg-[#2A211B]">
+        <img
+          src={photo(PHOTOS.bakeryInterior, 1800)}
+          srcSet={`${photo(PHOTOS.bakeryInterior, 900)} 900w, ${photo(PHOTOS.bakeryInterior, 1800)} 1800w, ${photo(PHOTOS.bakeryInterior, 2600)} 2600w`}
+          sizes="100vw"
+          alt=""
+          loading="lazy"
+          className="ln-cta-zoom absolute inset-0 h-full w-full object-cover"
+        />
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(90deg, rgb(21 18 15 / 0.86) 0%, rgb(21 18 15 / 0.6) 40%, rgb(21 18 15 / 0.08) 75%), linear-gradient(0deg, rgb(21 18 15 / 0.6) 0%, rgb(21 18 15 / 0) 40%)',
+          }}
+          aria-hidden
+        />
+        <Reveal className="relative mx-auto flex min-h-[88svh] max-w-[1440px] flex-col justify-end px-5 pb-12 pt-24 sm:px-8 lg:px-12 lg:pb-20">
+          <h2
+            className="rv-text max-w-[11ch] text-balance font-extrabold leading-[0.92] tracking-[-0.04em] text-white"
+            style={{ fontSize: 'clamp(48px, 7vw, 96px)' }}
+          >
+            Tu próximo cliente fiel entra mañana.
+          </h2>
+          <p className="rv-text mt-6 max-w-[34ch] text-lg leading-snug text-white/85 sm:text-[22px]">
+            Crea tu tarjeta hoy y ten el QR en el mostrador antes de abrir.
+          </p>
+          <div className="rv-text mt-9">
+            <NameForm value={name} onChange={setName} />
+          </div>
+        </Reveal>
       </div>
     </section>
   );

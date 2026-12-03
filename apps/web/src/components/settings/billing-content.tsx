@@ -40,12 +40,12 @@ export function BillingContent({ currentPlan }: BillingContentProps) {
   };
 
   return (
-    <div className="rounded-2xl bg-surface shadow-sm border border-border/10 p-8">
+    <div className="rounded-2xl bg-surface border border-border/10 p-8">
       <div className="mb-8">
-        <h2 className="font-display text-[28px] font-black tracking-tight text-fg mb-1">
+        <h2 className="font-display text-2xl font-extrabold tracking-tight text-fg mb-1">
           Facturación
         </h2>
-        <p className="text-[15px] text-muted">
+        <p className="text-base text-muted">
           Gestiona tu plan, método de pago y facturas.
         </p>
       </div>
@@ -79,9 +79,9 @@ export function BillingContent({ currentPlan }: BillingContentProps) {
         <button
           onClick={() => setActiveTab('plan')}
           className={cn(
-            "px-6 py-2.5 text-[15px] font-bold rounded-lg transition-all",
+            "whitespace-nowrap px-3 py-2.5 text-sm font-semibold rounded-lg transition-colors sm:px-6 sm:text-base",
             activeTab === 'plan' 
-              ? "bg-surface text-fg shadow-sm"
+              ? "bg-surface text-fg"
               : "text-muted hover:text-fg"
           )}
         >
@@ -90,9 +90,9 @@ export function BillingContent({ currentPlan }: BillingContentProps) {
         <button
           onClick={() => setActiveTab('payment')}
           className={cn(
-            "px-6 py-2.5 text-[15px] font-bold rounded-lg transition-all",
+            "whitespace-nowrap px-3 py-2.5 text-sm font-semibold rounded-lg transition-colors sm:px-6 sm:text-base",
             activeTab === 'payment' 
-              ? "bg-surface text-fg shadow-sm"
+              ? "bg-surface text-fg"
               : "text-muted hover:text-fg"
           )}
         >
@@ -101,9 +101,9 @@ export function BillingContent({ currentPlan }: BillingContentProps) {
         <button
           onClick={() => setActiveTab('invoices')}
           className={cn(
-            "px-6 py-2.5 text-[15px] font-bold rounded-lg transition-all",
+            "whitespace-nowrap px-3 py-2.5 text-sm font-semibold rounded-lg transition-colors sm:px-6 sm:text-base",
             activeTab === 'invoices' 
-              ? "bg-surface text-fg shadow-sm"
+              ? "bg-surface text-fg"
               : "text-muted hover:text-fg"
           )}
         >
@@ -118,14 +118,14 @@ export function BillingContent({ currentPlan }: BillingContentProps) {
             {/* Starter (Free) */}
             <div className={cn(
               "rounded-3xl border p-8 flex flex-col transition-all",
-              currentPlan === 'free' ? "border-2 border-fg shadow-md bg-surface" : "border-border/20 shadow-sm"
+              currentPlan === 'free' ? "border-2 border-fg bg-surface" : "border-border/20"
             )}>
               <div className="mb-6">
                 <div className="flex items-center gap-3 mb-4">
-                  <h3 className="text-xs font-black tracking-widest text-muted uppercase">Gratuito</h3>
+                  <h3 className="font-display text-lg font-bold text-fg">Gratuito</h3>
                   {currentPlan === 'free' && (
-                    <span className="bg-fg text-white text-[10px] font-black tracking-wider uppercase px-2 py-0.5 rounded-full">
-                      ACTUAL
+                    <span className="bg-fg text-bg text-xs font-semibold px-2 py-0.5 rounded-full">
+                      Actual
                     </span>
                   )}
                 </div>
@@ -145,7 +145,7 @@ export function BillingContent({ currentPlan }: BillingContentProps) {
                 <FeatureItem text="Soporte básico por correo" />
               </div>
 
-              <button disabled className="w-full py-3.5 rounded-xl bg-surface-2 text-muted font-bold text-[15px] cursor-not-allowed">
+              <button disabled className="w-full py-3.5 rounded-xl bg-surface-2 text-muted font-bold text-base cursor-not-allowed">
                 {currentPlan === 'free' ? 'Plan actual' : 'Incluido'}
               </button>
             </div>
@@ -153,14 +153,14 @@ export function BillingContent({ currentPlan }: BillingContentProps) {
             {/* Basic (Pro) */}
             <div className={cn(
               "rounded-3xl border p-8 flex flex-col transition-all",
-              currentPlan === 'basic' ? "border-2 border-fg shadow-md bg-surface" : "border-border/20 shadow-sm"
+              currentPlan === 'basic' ? "border-2 border-fg bg-surface" : "border-border/20"
             )}>
               <div className="mb-6">
                 <div className="flex items-center gap-3 mb-4">
-                  <h3 className="text-xs font-black tracking-widest text-muted uppercase">Basic</h3>
+                  <h3 className="font-display text-lg font-bold text-fg">Basic</h3>
                   {currentPlan === 'basic' && (
-                    <span className="bg-fg text-white text-[10px] font-black tracking-wider uppercase px-2 py-0.5 rounded-full">
-                      ACTUAL
+                    <span className="bg-fg text-bg text-xs font-semibold px-2 py-0.5 rounded-full">
+                      Actual
                     </span>
                   )}
                 </div>
@@ -185,10 +185,10 @@ export function BillingContent({ currentPlan }: BillingContentProps) {
                 onClick={() => handleUpgrade('basic')}
                 disabled={currentPlan === 'basic' || loadingPlan !== null}
                 className={cn(
-                  "w-full py-3.5 rounded-xl font-bold text-[15px] flex items-center justify-center gap-2 transition-all",
+                  "w-full py-3.5 rounded-xl font-bold text-base flex items-center justify-center gap-2 transition-all",
                   currentPlan === 'basic'
                     ? "bg-surface-2 text-muted cursor-not-allowed"
-                    : "bg-[#E8341A] hover:bg-[#D02B13] text-white active:scale-[0.98]"
+                    : "bg-coral-deep hover:bg-coral-deeper text-white active:scale-[0.98]"
                 )}
               >
                 {loadingPlan === 'basic' && <Loader2 size={16} className="animate-spin" />}
@@ -199,14 +199,14 @@ export function BillingContent({ currentPlan }: BillingContentProps) {
             {/* Elite (Business) */}
             <div className={cn(
               "rounded-3xl border p-8 flex flex-col transition-all",
-              currentPlan === 'elite' ? "border-2 border-fg shadow-md bg-surface" : "border-border/20 shadow-sm"
+              currentPlan === 'elite' ? "border-2 border-fg bg-surface" : "border-border/20"
             )}>
               <div className="mb-6">
                 <div className="flex items-center gap-3 mb-4">
-                  <h3 className="text-xs font-black tracking-widest text-muted uppercase">Elite</h3>
+                  <h3 className="font-display text-lg font-bold text-fg">Elite</h3>
                   {currentPlan === 'elite' && (
-                    <span className="bg-fg text-white text-[10px] font-black tracking-wider uppercase px-2 py-0.5 rounded-full">
-                      ACTUAL
+                    <span className="bg-fg text-bg text-xs font-semibold px-2 py-0.5 rounded-full">
+                      Actual
                     </span>
                   )}
                 </div>
@@ -232,10 +232,10 @@ export function BillingContent({ currentPlan }: BillingContentProps) {
                 onClick={() => handleUpgrade('elite')}
                 disabled={currentPlan === 'elite' || loadingPlan !== null}
                 className={cn(
-                  "w-full py-3.5 rounded-xl font-bold text-[15px] flex items-center justify-center gap-2 transition-all",
+                  "w-full py-3.5 rounded-xl font-bold text-base flex items-center justify-center gap-2 transition-all",
                   currentPlan === 'elite'
                     ? "bg-surface-2 text-muted cursor-not-allowed"
-                    : "bg-[#E8341A] hover:bg-[#D02B13] text-white active:scale-[0.98]"
+                    : "bg-coral-deep hover:bg-coral-deeper text-white active:scale-[0.98]"
                 )}
               >
                 {loadingPlan === 'elite' && <Loader2 size={16} className="animate-spin" />}
@@ -265,9 +265,9 @@ function FeatureItem({ text }: { text: string }) {
   return (
     <div className="flex items-start gap-3">
       <div className="flex-shrink-0 mt-0.5 rounded-full bg-coral/10 p-1">
-        <Check size={12} strokeWidth={4} className="text-[#E8341A]" />
+        <Check size={12} strokeWidth={4} className="text-coral" />
       </div>
-      <span className="text-[15px] font-medium text-fg leading-tight">{text}</span>
+      <span className="text-base font-medium text-fg leading-tight">{text}</span>
     </div>
   );
 }

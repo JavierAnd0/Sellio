@@ -33,7 +33,7 @@ export default async function CardDetailPage({ params }: CardDetailPageProps) {
   const membershipRepo = new SupabaseMembershipRepository();
 
   const [org, card, memberCount] = await Promise.all([
-    new SupabaseOrganizationRepository().findByOwner(user.id),
+    new SupabaseOrganizationRepository().findManagedBy(user.id),
     new SupabaseCardRepository().findById(id),
     membershipRepo.countByCard(id),
   ]);
@@ -54,23 +54,23 @@ export default async function CardDetailPage({ params }: CardDetailPageProps) {
       <div className="mb-10 flex items-center justify-between border-b border-border/30 pb-6">
         <Link
           href="/app/cards"
-          className="flex w-[150px] items-center gap-2 text-[14px] font-bold text-muted transition-colors hover:text-fg"
+          className="flex w-[150px] items-center gap-2 text-sm font-bold text-muted transition-colors hover:text-fg"
         >
           <ChevronLeft size={16} /> Mis tarjetas
         </Link>
         
         <div className="flex flex-col items-center justify-center text-center">
-          <h1 className="font-display text-4xl font-black uppercase tracking-wider text-fg">
+          <h1 className="font-display text-2xl font-extrabold tracking-tight text-fg sm:text-4xl">
             {card.name}
           </h1>
-          <p className="mt-1 text-[16px] font-medium text-muted">
+          <p className="mt-1 text-base font-medium text-muted">
             {org.name} · {memberCount} clientes
           </p>
         </div>
 
         <div className="flex w-[150px] justify-end">
           <Link href={`/app/cards/${id}/builder`}>
-            <button className="flex items-center gap-2 rounded-xl border border-border/40 bg-[#E1DED5]/40 px-4 py-2.5 text-[14px] font-bold text-fg transition-colors hover:bg-[#E1DED5]/80 dark:bg-surface">
+            <button className="flex items-center gap-2 rounded-xl border border-border/40 bg-surface-2 px-4 py-2.5 text-sm font-bold text-fg transition-colors hover:bg-[#E1DED5]/80 dark:bg-surface">
               <Pencil size={15} /> Editar diseño
             </button>
           </Link>

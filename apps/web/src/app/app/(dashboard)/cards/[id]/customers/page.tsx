@@ -12,15 +12,19 @@ import {
 
 import { CustomerTable } from '@/components/cards/customer-table';
 import { ImportCustomersModal } from '@/components/customers/import-customers-modal';
+import { PLAN_CUSTOMER_LIMIT } from '@/lib/plans';
 
 export const metadata: Metadata = { title: 'Clientes de tarjeta' };
 
 interface CustomersPageProps {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ q?: string | string[] }>;
 }
 
-export default async function CardCustomersPage({ params }: CustomersPageProps) {
+export default async function CardCustomersPage({ params, searchParams }: CustomersPageProps) {
   const { id } = await params;
+  const { q } = await searchParams;
+  const initialSearch = (Array.isArray(q) ? q[0] : q)?.slice(0, 100) ?? '';
 
   const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   if (!UUID_REGEX.test(id)) {
@@ -34,42 +38,58 @@ export default async function CardCustomersPage({ params }: CustomersPageProps) 
 
   if (!user) redirect('/login');
 
-  const [org, card] = await Promise.all([
-    new SupabaseOrganizationRepository().findByOwner(user.id),
+  const [member, card] = await Promise.all([
+    new SupabaseOrganizationRepository().findForMember(user.id),
     new SupabaseCardRepository().findById(id),
   ]);
 
-  if (!org) redirect('/app/dashboard');
+  if (!member) redirect('/app/dashboard');
+  const { org, role } = member;
+  const canImport = role === 'owner' || role === 'admin';
   if (!card || card.orgId !== org.id) notFound();
 
   const customers = await new SupabaseCustomerRepository().findByCard(id);
-  const maxCustomers = org.plan === 'basic' ? 500 : org.plan === 'elite' ? null : 50;
+  const maxCustomers = PLAN_CUSTOMER_LIMIT[org.plan];
 
   return (
     <div className="flex flex-col gap-6 sm:gap-8 pb-12 w-full max-w-6xl mx-auto">
       {/* Header */}
       <div>
+        {role === 'cashier' ? (
+          <p className="mb-4 text-xs font-semibold text-muted">{card.name}</p>
+        ) : (
         <Link
           href={`/app/cards/${id}`}
-          className="mb-4 inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.15em] text-muted transition-colors hover:text-fg"
+          className="mb-4 inline-flex items-center gap-1.5 text-xs font-semibold text-muted transition-colors hover:text-fg"
         >
           <ChevronLeft size={14} strokeWidth={3} />
           {card.name}
         </Link>
+        )}
         <div className="flex items-end justify-between gap-4">
           <div>
-            <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-fg">
+            <h1 className="font-display text-2xl font-extrabold tracking-tight text-fg sm:text-4xl">
               Clientes
             </h1>
             <p className="mt-1 text-sm text-muted font-medium">
-              {customers.length}{maxCustomers ? `/${maxCustomers}` : ''} clientes
+              {maxCustomers
+                ? `${customers.length.toLocaleString('es-CO')} de ${maxCustomers.toLocaleString('es-CO')} clientes de tu plan`
+                : `${customers.length.toLocaleString('es-CO')} ${customers.length === 1 ? 'cliente' : 'clientes'}`}
             </p>
           </div>
-          <ImportCustomersModal cardId={id} />
+          {canImport && <ImportCustomersModal cardId={id} />}
         </div>
       </div>
 
-      <CustomerTable customers={customers} maxCustomers={maxCustomers} plan={org.plan} pointsPerCheckin={card.pointsPerCheckin} />
+      <CustomerTable
+        customers={customers}
+        maxCustomers={maxCustomers}
+        plan={org.plan}
+        pointsPerCheckin={card.pointsPerCheckin}
+        pointsForReward={card.pointsForReward}
+        rewardDescription={card.rewardDescription}
+        initialSearch={initialSearch}
+      />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 'use client';
 
 import { X } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -8,19 +9,17 @@ import { useTranslations } from 'next-intl';
 import { Logo, cn } from '@sellio/ui';
 import { useUiStore } from '@/lib/stores/ui.store';
 
-import type { OrgPlan } from '@sellio/db';
-import dynamic from 'next/dynamic';
-
-const DashboardTour = dynamic(
-  () => import('./dashboard-tour').then((mod) => mod.DashboardTour),
-  { ssr: false }
-);
+import type { OrgPlan, OrgRole } from '@sellio/db';
+import { PLAN_CUSTOMER_LIMIT } from '@/lib/plans';
+import { TRIAL_DAYS } from '@/lib/trial';
+// Carga normal (no diferida): así "Ayuda" responde desde el primer toque.
+import { DashboardTour } from './dashboard-tour';
 
 const PLAN_CONFIG: Record<OrgPlan, { label: string; maxCards: number | null; maxCustomers: number | null }> = {
-  free:       { label: 'Prueba gratuita', maxCards: 5,    maxCustomers: 500  },
-  basic:      { label: 'Plan Basic',      maxCards: 5,    maxCustomers: 500  },
-  elite:      { label: 'Plan Elite',      maxCards: null, maxCustomers: null },
-  enterprise: { label: 'Enterprise',      maxCards: null, maxCustomers: null },
+  free:       { label: 'Prueba gratuita', maxCards: 5,    maxCustomers: PLAN_CUSTOMER_LIMIT.free },
+  basic:      { label: 'Plan Basic',      maxCards: 5,    maxCustomers: PLAN_CUSTOMER_LIMIT.basic },
+  elite:      { label: 'Plan Elite',      maxCards: null, maxCustomers: PLAN_CUSTOMER_LIMIT.elite },
+  enterprise: { label: 'Enterprise',      maxCards: null, maxCustomers: PLAN_CUSTOMER_LIMIT.enterprise },
 };
 
 interface SidebarProps {
@@ -31,6 +30,9 @@ interface SidebarProps {
   firstCardId?: string;
   orgName?: string;
   userEmail?: string;
+  role?: OrgRole;
+  /** Tarjetas de la org; los cajeros ven un acceso a Clientes por tarjeta. */
+  cards?: { id: string; name: string }[];
 }
 
 // User Profile Icon
@@ -61,9 +63,22 @@ const DotCircleIcon = ({ active }: { active?: boolean }) => (
   </svg>
 );
 
+const GearIcon = () => (
+  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <circle cx="12" cy="12" r="3" />
+    <path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1L7 17M17 7l2.1-2.1" />
+  </svg>
+);
+
 const StarIcon = () => (
   <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" stroke="none">
     <path d="M12 2l2.4 7.4H22l-6 4.6 2.3 7.6L12 17.6l-6.3 4 2.3-7.6-6-4.6h7.6Z" />
+  </svg>
+);
+
+const MegaphoneIcon = () => (
+  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M3 11l19-9-9 19-2-8-8-2z" />
   </svg>
 );
 
@@ -79,24 +94,26 @@ function SidebarItem({ href, icon: Icon, children, badge, activeIcon: ActiveIcon
   return (
     <Link
       href={href}
+      aria-current={isActive ? 'page' : undefined}
       className={cn(
-        'group flex items-center justify-between rounded-xl px-4 py-3 text-[15px] transition-all',
+        'group flex min-h-11 items-center justify-between rounded-xl px-4 py-2.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral',
         isActive
-          ? 'bg-[#E8341A]/10 text-[#E8341A] font-bold shadow-sm'
+          ? 'bg-coral/10 text-fg font-bold'
           : 'text-muted hover:bg-surface-2 hover:text-fg font-medium'
       )}
     >
       <div className="flex items-center gap-4">
         <div className={cn(
-          "flex items-center justify-center transition-transform group-hover:scale-110",
-          isActive ? "text-[#E8341A]" : "text-muted/70 group-hover:text-fg"
+          "flex items-center justify-center",
+          isActive ? "text-coral" : "text-muted group-hover:text-fg"
         )}>
           <RenderIcon active={isActive} filled={isActive} />
         </div>
         <span>{children}</span>
       </div>
       {badge && (
-        <span className="rounded-full bg-border/40 px-2 py-0.5 text-[9px] font-black tracking-wider text-muted/80">
+        <span className="rounded-full border border-border/15 px-2 py-0.5 text-xs font-semibold text-fg">
+          <span className="sr-only">: disponible en el plan </span>
           {badge}
         </span>
       )}
@@ -104,9 +121,13 @@ function SidebarItem({ href, icon: Icon, children, badge, activeIcon: ActiveIcon
   );
 }
 
-export function Sidebar({ plan = 'free', trialDaysLeft, totalCards = 0, totalCustomers = 0, firstCardId, orgName, userEmail }: SidebarProps) {
+export function Sidebar({ plan = 'free', trialDaysLeft, totalCards = 0, totalCustomers = 0, firstCardId, orgName, userEmail, role = 'owner', cards = [] }: SidebarProps) {
   const pathname = usePathname();
   const { sidebarOpen, setSidebarOpen } = useUiStore();
+  // Al ir a otra página desde el menú del celular, el menú se cierra.
+  useEffect(() => {
+    setSidebarOpen(false);
+  }, [pathname, setSidebarOpen]);
   const tNav = useTranslations('nav');
   const tSidebar = useTranslations('sidebar');
   const config = PLAN_CONFIG[plan];
@@ -120,12 +141,62 @@ export function Sidebar({ plan = 'free', trialDaysLeft, totalCards = 0, totalCus
     : Math.min(100, Math.max(0, (totalCustomers / config.maxCustomers) * 100));
 
   const clientesHref = firstCardId ? `/app/cards/${firstCardId}/customers` : '/app/cards';
+  const isCashier = role === 'cashier';
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const asideRef = useRef<HTMLElement>(null);
+
+  // Menú abierto en el celular: el foco entra al menú y Esc lo cierra.
+  useEffect(() => {
+    if (!sidebarOpen || !window.matchMedia('(max-width: 767px)').matches) return;
+    // Tras el cambio de clase: mientras el menú sigue oculto no acepta el foco.
+    const raf = requestAnimationFrame(() => closeRef.current?.focus());
+    // Detrás del menú abierto: el contenido y la barra superior no se enfocan ni se desplazan.
+    const aside = asideRef.current;
+    const behind: Element[] = [];
+    for (const el of [document.querySelector('main'), document.querySelector('header')]) {
+      if (el && !asideRef.current?.contains(el)) behind.push(el);
+    }
+    behind.forEach((el) => el.setAttribute('inert', ''));
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Tab' && asideRef.current) {
+        const items = asideRef.current.querySelectorAll<HTMLElement>('a[href], button:not([disabled])');
+        const first = items[0];
+        const last = items[items.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last?.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first?.focus();
+        }
+        return;
+      }
+      if (e.key !== 'Escape') return;
+      setSidebarOpen(false);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      cancelAnimationFrame(raf);
+      behind.forEach((el) => el.removeAttribute('inert'));
+      // Al cerrarse, el foco vuelve al botón que abrió el menú (ya sin inert).
+      const active = document.activeElement;
+      if (!active || active === document.body || aside?.contains(active)) {
+        document.getElementById('open-nav')?.focus();
+      }
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [sidebarOpen, setSidebarOpen]);
 
   return (
     <>
       {/* Overlay mobile */}
       {sidebarOpen && (
+        // Fondo: tocarlo cierra el menú; para teclado ya están Esc y "Cerrar menú".
         <div
+          aria-hidden
           className="fixed inset-0 z-40 bg-bg/80 backdrop-blur-sm md:hidden"
           onClick={() => setSidebarOpen(false)}
         />
@@ -133,11 +204,20 @@ export function Sidebar({ plan = 'free', trialDaysLeft, totalCards = 0, totalCus
 
       {/* Sidebar */}
       <aside
+        ref={asideRef}
         id="tour-sidebar"
+        // Abierto en el celular es un diálogo: el foco no sale de él hasta cerrarlo.
+        role={sidebarOpen ? 'dialog' : undefined}
+        aria-modal={sidebarOpen || undefined}
+        aria-label={sidebarOpen ? 'Menú' : undefined}
         className={cn(
-          'fixed inset-y-0 left-0 z-50 flex h-screen w-[260px] flex-col border-r border-border/20 bg-surface transition-transform duration-300',
-          'md:sticky md:top-0 md:inset-auto md:z-auto md:shrink-0 md:translate-x-0',
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full',
+          'fixed inset-y-0 left-0 z-50 flex h-screen w-[260px] flex-col border-r border-border/20 bg-surface duration-300',
+          'md:visible md:sticky md:top-0 md:inset-auto md:z-auto md:shrink-0 md:translate-x-0',
+          // Cerrado en el celular: fuera de pantalla y fuera del orden de tabulación.
+          // Al abrir se hace visible de inmediato (para poder enfocarlo); al cerrar se oculta al final del deslizamiento.
+          sidebarOpen
+            ? 'visible translate-x-0 transition-transform'
+            : 'invisible -translate-x-full transition-[transform,visibility]',
         )}
       >
         {/* Header */}
@@ -145,7 +225,8 @@ export function Sidebar({ plan = 'free', trialDaysLeft, totalCards = 0, totalCus
           <Logo />
           <button
             type="button"
-            className="text-muted hover:text-fg transition-colors md:hidden"
+            ref={closeRef}
+            className="-mr-3 flex h-11 w-11 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral md:hidden"
             onClick={() => setSidebarOpen(false)}
             aria-label={tSidebar('closeMenu')}
           >
@@ -156,9 +237,29 @@ export function Sidebar({ plan = 'free', trialDaysLeft, totalCards = 0, totalCus
         {/* Nav */}
         <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-6">
           <div>
-            <p className="mb-2 px-4 text-[10px] font-bold uppercase tracking-[0.15em] text-muted/60">
+            <p className="mb-2 px-4 text-xs font-semibold text-muted">
               {tNav('menu')}
             </p>
+            {isCashier ? (
+              <nav className="flex flex-col gap-1">
+                {cards.length === 0 ? (
+                  <SidebarItem href="/app/caja" icon={DotCircleIcon} activeIcon={DotCircleIcon}>
+                    {tNav('customers')}
+                  </SidebarItem>
+                ) : (
+                  cards.map((card) => (
+                    <SidebarItem
+                      key={card.id}
+                      href={`/app/cards/${card.id}/customers`}
+                      icon={DotCircleIcon}
+                      activeIcon={DotCircleIcon}
+                    >
+                      {cards.length === 1 ? tNav('customers') : card.name}
+                    </SidebarItem>
+                  ))
+                )}
+              </nav>
+            ) : (
             <nav className="flex flex-col gap-1">
               <SidebarItem href="/app/dashboard" icon={HexIcon}>
                 {tNav('dashboard')}
@@ -181,27 +282,34 @@ export function Sidebar({ plan = 'free', trialDaysLeft, totalCards = 0, totalCus
               </SidebarItem>
 
               {hasAnalytics ? (
-                <div className="mt-2">
+                <div className="mt-2 flex flex-col gap-1">
                   <SidebarItem href="/app/analytics" icon={StarIcon}>
                     {tNav('analytics')}
                   </SidebarItem>
+                  <SidebarItem href="/app/campaigns" icon={MegaphoneIcon}>
+                    {tNav('campaigns')}
+                  </SidebarItem>
                 </div>
               ) : (
-                <div className="mt-2 pointer-events-none opacity-50 grayscale">
-                  <SidebarItem href="/app/analytics" icon={StarIcon} badge="ELITE">
+                // Sin el plan: llevan a mejorar el plan, legibles y con la etiqueta del plan que las incluye.
+                <div className="mt-2 flex flex-col gap-1">
+                  <SidebarItem href="/app/settings/billing" icon={StarIcon} badge="Elite" activePattern={/^$/}>
                     {tNav('analytics')}
+                  </SidebarItem>
+                  <SidebarItem href="/app/settings/billing" icon={MegaphoneIcon} badge="Elite" activePattern={/^$/}>
+                    {tNav('campaigns')}
                   </SidebarItem>
                 </div>
               )}
               <SidebarItem
                 href="/app/settings/profile"
-                icon={DiamondIcon}
-                activeIcon={DiamondIcon}
+                icon={GearIcon}
                 activePattern={/^\/app\/settings(\/.*)?$/}
               >
                 {tNav('settings')}
               </SidebarItem>
             </nav>
+            )}
           </div>
         </div>
 
@@ -214,15 +322,16 @@ export function Sidebar({ plan = 'free', trialDaysLeft, totalCards = 0, totalCus
               <UserIcon />
             </div>
             <div className="flex flex-col min-w-0">
-              <span className="truncate text-[14px] font-bold text-fg">{orgName || 'Mi Negocio'}</span>
-              <span className="truncate text-[12px] text-muted">{userEmail || 'usuario@ejemplo.com'}</span>
+              <span className="truncate text-sm font-bold text-fg">{orgName || 'Mi Negocio'}</span>
+              {userEmail && <span className="truncate text-xs text-muted">{userEmail}</span>}
             </div>
           </div>
 
-          {/* Plan Widget */}
-          <div className={`mx-4 rounded-[20px] p-5 shadow-sm ${isTrialExpired ? 'bg-coral-50 border border-coral/20 dark:bg-coral/10 dark:border-coral/20' : 'bg-coral-50 dark:bg-coral/10'}`}>
+          {/* Plan Widget (solo para quien administra el negocio) */}
+          {!isCashier && (
+          <div className={`mx-4 rounded-[20px] border p-5 ${isTrialExpired ? 'border-coral/30 bg-surface-2' : 'border-border/10 bg-surface-2'}`}>
             <div className="mb-2">
-              <p className="text-[10px] font-black uppercase tracking-[0.15em] text-[#D02B13] mb-1">
+              <p className={`mb-1 text-xs font-semibold ${isTrialExpired ? 'text-fg' : 'text-muted'}`}>
                 {isTrial ? tSidebar('freeTrial') : isTrialExpired ? tSidebar('trialExpired') : config.label}
               </p>
               {isTrial ? (
@@ -230,7 +339,7 @@ export function Sidebar({ plan = 'free', trialDaysLeft, totalCards = 0, totalCus
                   {trialDaysLeft === 1 ? tSidebar('oneDay') : tSidebar('daysLeft', { days: trialDaysLeft })}
                 </p>
               ) : isTrialExpired ? (
-                <p className="text-xs font-semibold text-[#D02B13]">
+                <p className="text-xs font-semibold text-fg">
                   {tSidebar('readOnly')}
                 </p>
               ) : isElite ? (
@@ -239,50 +348,56 @@ export function Sidebar({ plan = 'free', trialDaysLeft, totalCards = 0, totalCus
                 </p>
               ) : (
                 <p className="text-xs font-semibold text-muted">
-                  {totalCustomers}/{config.maxCustomers} {tSidebar('clients', { count: totalCustomers })} · {totalCards !== 1 ? tSidebar('cardsPlural', { count: totalCards }) : tSidebar('cards', { count: totalCards })}
+                  {totalCustomers}/{tSidebar('clients', { count: config.maxCustomers ?? 0 })} · {totalCards !== 1 ? tSidebar('cardsPlural', { count: totalCards }) : tSidebar('cards', { count: totalCards })}
                 </p>
               )}
             </div>
 
             {isTrial && (
               <>
-                <div className="h-1.5 w-full bg-[#D02B13]/20 rounded-full mb-3 overflow-hidden relative">
+                <div className="h-1.5 w-full bg-border/15 rounded-full mb-3 overflow-hidden relative">
                   <div
-                    className="absolute top-0 left-0 h-full bg-[#D02B13] rounded-full transition-all duration-1000"
-                    style={{ width: `${Math.round(((20 - (trialDaysLeft ?? 0)) / 20) * 100)}%` }}
+                    className="absolute top-0 left-0 h-full bg-fg/60 rounded-full transition-all duration-1000"
+                    style={{ width: `${Math.round(((TRIAL_DAYS - (trialDaysLeft ?? 0)) / TRIAL_DAYS) * 100)}%` }}
                   />
                 </div>
-                <p className="text-[11px] font-semibold text-[#D02B13]/70">
+                <p className="text-xs font-semibold text-muted">
                   {trialDaysLeft! <= 3 ? tSidebar('aboutToExpire') : tSidebar('upgradeWhenReady')}
                 </p>
+                <Link
+                  href="/app/settings/billing"
+                  className="-ml-1 mt-1 inline-flex min-h-11 items-center rounded-lg px-1 text-xs font-semibold text-fg underline decoration-border/30 underline-offset-4 hover:decoration-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral md:min-h-8"
+                >
+                  {tSidebar('upgradeButton')}
+                </Link>
               </>
             )}
 
             {isTrialExpired && (
-              <button className="mt-3 w-full rounded-xl bg-[#E8341A] py-2 text-[12px] font-bold text-white hover:bg-[#D02B13] transition-colors">
+              <Link
+                href="/app/settings/billing"
+                className="mt-3 flex min-h-11 w-full items-center justify-center rounded-xl bg-coral-deep text-sm font-bold text-white transition-colors hover:bg-coral-deeper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral focus-visible:ring-offset-2 focus-visible:ring-offset-surface md:min-h-10"
+              >
                 {tSidebar('upgradeButton')}
-              </button>
+              </Link>
             )}
 
             {!isTrial && !isTrialExpired && !isElite && (
-              <div className="h-1.5 w-full bg-[#D02B13]/20 rounded-full mb-3 overflow-hidden relative">
+              <div className="h-1.5 w-full bg-border/15 rounded-full mb-3 overflow-hidden relative">
                 <div
-                  className="absolute top-0 left-0 h-full bg-[#D02B13] rounded-full transition-all duration-1000"
+                  className="absolute top-0 left-0 h-full bg-fg/60 rounded-full transition-all duration-1000"
                   style={{ width: `${progressPercent}%` }}
-                />
-                <div
-                  className="absolute top-1/2 -translate-y-1/2 w-2 h-2 rounded-full bg-[#D02B13]"
-                  style={{ left: `calc(${progressPercent}% - 4px)` }}
                 />
               </div>
             )}
 
             {isElite && (
-              <p className="text-[11px] font-semibold text-[#D02B13]/70">
+              <p className="text-xs font-semibold text-muted">
                 {tSidebar('noLimits')}
               </p>
             )}
           </div>
+          )}
         </div>
       </aside>
       {pathname === '/app/dashboard' && <DashboardTour orgName={orgName ?? ''} />}

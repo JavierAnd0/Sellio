@@ -9,7 +9,14 @@
 
 /** @type {import('tailwindcss').Config} */
 module.exports = {
-  darkMode: 'class',
+  // `dark:` sigue la misma regla que los tokens de globals.css: oscuro por
+  // defecto (también con el sistema en oscuro o sin preferencia), salvo que
+  // <html> tenga .light; y oscuro si <html> tiene .dark aunque el sistema
+  // esté en claro. Con 'class' solo se activaba eligiendo "oscuro" a mano.
+  darkMode: [
+    'variant',
+    ['@media not all and (prefers-color-scheme: light) { &:not(.light *) }', '&:is(.dark *)'],
+  ],
   theme: {
     extend: {
       colors: {
@@ -17,6 +24,10 @@ module.exports = {
         coral: {
           DEFAULT: '#E8341A',
           dim: '#C42A12',
+          // Relleno de botones con texto blanco: el coral de marca da 4,3:1 con
+          // blanco; este tono, casi igual a la vista, llega a 5,2:1 (WCAG AA).
+          deep: '#D02B13',
+          deeper: '#B5240F',
           50: '#FEF2F0',
           100: '#FEE0DB',
           200: '#FCC5BC',

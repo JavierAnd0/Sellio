@@ -1,97 +1,68 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 
+/** Transparente y en blanco sobre la foto del inicio; blanca y en tinta al pasarla. */
 export default function LandingNav() {
+  const [onPhoto, setOnPhoto] = useState(true);
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
-    const handler = () => setScrolled(window.scrollY > 40);
-    window.addEventListener('scroll', handler);
-    return () => window.removeEventListener('scroll', handler);
+    const handler = () => {
+      const hero = document.getElementById('inicio');
+      setOnPhoto(hero ? hero.getBoundingClientRect().bottom > 72 : false);
+      setScrolled(window.scrollY > 8);
+    };
+    handler();
+    window.addEventListener('scroll', handler, { passive: true });
+    window.addEventListener('resize', handler);
+    return () => {
+      window.removeEventListener('scroll', handler);
+      window.removeEventListener('resize', handler);
+    };
   }, []);
+
+  const ink = onPhoto ? 'text-white' : 'text-[#15120F]';
+  const soft = onPhoto ? 'text-white/80 hover:text-white' : 'text-[#4A4540] hover:text-[#15120F]';
 
   return (
     <nav
-      className={`fixed top-0 left-0 right-0 z-50 flex items-center justify-between transition-all duration-300 px-8 lg:px-[60px] ${
-        scrolled ? 'py-[14px]' : 'py-[24px]'
+      className={`fixed inset-x-0 top-0 z-50 px-5 transition-[background-color,border-color] duration-300 sm:px-8 lg:px-14 ${
+        onPhoto
+          ? `border-b border-transparent ${scrolled ? 'bg-[rgb(21_18_15/0.92)]' : 'bg-transparent'}`
+          : 'border-b border-[#15120F]/10 bg-white/95'
       }`}
-      style={
-        scrolled
-          ? {
-              background: 'rgb(var(--bg) / 0.85)',
-              backdropFilter: 'blur(16px)',
-              WebkitBackdropFilter: 'blur(16px)',
-              borderBottom: '1px solid rgb(var(--border) / 0.06)',
-            }
-          : { background: 'transparent' }
-      }
     >
-      {/* Logo */}
-      <Link href="/" className="flex items-center gap-2.5">
-        <div
-          className="flex items-center justify-center font-display font-black text-sm text-white"
-          style={{ width: 32, height: 32, borderRadius: 8, background: '#E8341A' }}
-        >
-          S
-        </div>
-        <span
-          className="font-display font-black text-fg"
-          style={{ fontSize: 18, letterSpacing: '-0.02em' }}
-        >
-          Sellio<span className="text-coral">.</span>
-        </span>
-      </Link>
+      <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between lg:h-20">
+        <Link href="/" className="flex items-center gap-2.5" aria-label="Sellio, inicio">
+          <span className="flex h-8 w-8 items-center justify-center rounded-[8px] bg-[#E8341A] font-display text-sm font-black text-white">
+            S
+          </span>
+          <span className={`font-display text-lg font-black tracking-[-0.02em] transition-colors duration-300 ${ink}`}>
+            Sellio<span className="text-[#E8341A]">.</span>
+          </span>
+        </Link>
 
-      {/* Nav links */}
-      <div className="hidden md:flex items-center gap-9">
-        {[
-          { label: 'Producto', href: '#funcionalidades' },
-          { label: 'Precios', href: '#precios' },
-          { label: 'Empresas', href: '#' },
-        ].map((item) => (
-          <Link
-            key={item.label}
-            href={item.href}
-            className="text-[13px] font-medium text-fg/60 hover:text-fg transition-colors duration-150"
-          >
-            {item.label}
+        <div className="flex items-center gap-2 sm:gap-7">
+          <Link href="#visita" className={`hidden text-[15px] font-medium transition-colors md:inline ${soft}`}>
+            Cómo funciona
           </Link>
-        ))}
-
-        {/* CTA */}
-        <div className="flex items-center gap-5 border-l border-border/10 pl-5">
-          <Link
-            href="/login"
-            className="text-[13px] font-medium text-fg/80 hover:text-fg transition-colors duration-150"
-          >
-            Iniciar sesión
+          <Link href="#precios" className={`hidden text-[15px] font-medium transition-colors md:inline ${soft}`}>
+            Precios
+          </Link>
+          <Link href="/login" className={`px-2 text-[15px] font-semibold transition-colors ${ink}`}>
+            Entrar
           </Link>
           <Link
             href="/register"
-            className="font-display font-bold text-[13px] text-white bg-coral hover:opacity-85 transition-opacity duration-150"
-            style={{ padding: '9px 20px', borderRadius: 8, letterSpacing: '0.01em' }}
+            className={`inline-flex h-10 items-center rounded-[12px] px-4 text-[15px] font-semibold transition-colors ${
+              onPhoto ? 'bg-white text-[#15120F] hover:bg-white/90' : 'bg-[#15120F] text-white hover:bg-[#3A332D]'
+            }`}
           >
-            Registrarse
+            Crear cuenta
           </Link>
         </div>
-      </div>
-
-      {/* Mobile — solo CTA */}
-      <div className="md:hidden flex items-center gap-3">
-        <Link
-          href="/login"
-          className="text-[13px] font-medium text-fg/80"
-        >
-          Entrar
-        </Link>
-        <Link
-          href="/register"
-          className="font-display font-bold text-[13px] text-white bg-coral px-4 py-2 rounded-lg"
-        >
-          Registro
-        </Link>
       </div>
     </nav>
   );

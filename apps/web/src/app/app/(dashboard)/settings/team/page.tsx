@@ -17,11 +17,11 @@ export default async function TeamSettingsPage() {
   const org = await new SupabaseOrganizationRepository().findByOwner(user.id);
   if (!org) {
     return (
-      <div className="rounded-2xl bg-surface shadow-sm border border-border/10 p-8 max-w-[700px]">
-        <h2 className="font-display text-[24px] font-black tracking-tight text-fg mb-2">
+      <div className="rounded-2xl bg-surface border border-border/10 p-8 max-w-[700px]">
+        <h2 className="font-display text-2xl font-extrabold tracking-tight text-fg mb-2">
           Acceso no autorizado
         </h2>
-        <p className="text-[15px] text-muted">
+        <p className="text-base text-muted">
           Solo el propietario de la organización tiene permisos para administrar el equipo.
         </p>
       </div>

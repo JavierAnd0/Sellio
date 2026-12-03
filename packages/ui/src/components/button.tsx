@@ -4,12 +4,12 @@ import { forwardRef, type ButtonHTMLAttributes } from 'react';
 import { cn } from '../cn';
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md font-sans font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/40 disabled:pointer-events-none disabled:opacity-50',
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl font-sans font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/60 focus-visible:ring-offset-2 focus-visible:ring-offset-bg disabled:pointer-events-none disabled:opacity-50',
   {
     variants: {
       variant: {
         primary:
-          'bg-coral text-white hover:bg-coral-dim hover:-translate-y-px hover:shadow-lg hover:shadow-coral/30',
+          'bg-coral text-white hover:bg-[#D02B13] active:bg-coral-dim',
         secondary:
           'bg-surface-2 text-fg border border-border hover:bg-surface hover:border-muted',
         ghost: 'text-fg hover:bg-surface-2',

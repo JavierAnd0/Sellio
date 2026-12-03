@@ -40,7 +40,7 @@ function LockPill({ onUpgrade }: { tier: string; onUpgrade: () => void }) {
     <button
       type="button"
       onClick={onUpgrade}
-      style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: 'rgba(167,139,250,0.1)', border: '1px solid rgba(167,139,250,0.2)', borderRadius: 100, padding: '3px 8px', fontSize: 10, color: '#A78BFA', fontWeight: 600, cursor: 'pointer' }}
+      style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: 'transparent', border: '1px solid rgba(var(--cb-fg-rgb),0.2)', borderRadius: 100, padding: '3px 8px', fontSize: 10, color: 'var(--cb-fg)', fontWeight: 600, cursor: 'pointer' }}
     >
       <Lock size={9} /> Elite
     </button>
@@ -61,13 +61,13 @@ function Toggle({ on, onChange, disabled }: { on: boolean; onChange: () => void;
 
 function UpgradeBanner({ label, onUpgrade }: { tier: string; label: string; onUpgrade: () => void }) {
   return (
-    <div style={{ background: 'linear-gradient(135deg,rgba(167,139,250,0.08),rgba(167,139,250,0.04))', border: '1px solid rgba(167,139,250,0.18)', borderRadius: 10, padding: '12px 14px', marginTop: 10 }}>
-      <div style={{ fontSize: 12, fontWeight: 700, color: '#A78BFA', marginBottom: 4, fontFamily: 'Syne,sans-serif', display: 'flex', alignItems: 'center', gap: 5 }}><Lock size={11} /> Requiere Elite</div>
+    <div style={{ background: 'rgba(var(--cb-fg-rgb),0.04)', border: '1px solid rgba(var(--cb-fg-rgb),0.1)', borderRadius: 10, padding: '12px 14px', marginTop: 10 }}>
+      <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--cb-fg)', marginBottom: 4, fontFamily: 'Syne,sans-serif', display: 'flex', alignItems: 'center', gap: 5 }}><Lock size={11} /> Requiere Elite</div>
       <div style={{ fontSize: 11, color: 'var(--cb-muted)', lineHeight: 1.5, marginBottom: 10 }}>{label}</div>
       <button
         type="button"
         onClick={onUpgrade}
-        style={{ background: '#A78BFA', color: '#fff', border: 'none', borderRadius: 6, padding: '7px 14px', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'Syne,sans-serif', width: '100%' }}
+        style={{ background: '#D02B13', color: '#fff', border: 'none', borderRadius: 6, padding: '7px 14px', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'Syne,sans-serif', width: '100%' }}
       >
         Ver plan Elite →
       </button>
@@ -465,7 +465,7 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
   useEffect(() => {
     const sig = `${s.template}|${s.palette}|${s.customPrimary ?? ''}|${s.customGradient?.id ?? ''}|${s.font}`;
     prevDesignSig.current = sig;
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps — init only
+  }, []);
 
   useEffect(() => {
     const sig = `${s.template}|${s.palette}|${s.customPrimary ?? ''}|${s.customGradient?.id ?? ''}|${s.font}`;
@@ -549,8 +549,8 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
         <div style={{ width: 1, height: 24, background: 'rgba(var(--cb-fg-rgb),0.12)' }} />
         <span style={{
           fontSize: 9, fontWeight: 700, letterSpacing: '0.1em', padding: '3px 8px', borderRadius: 100, textTransform: 'uppercase',
-          background: tier === 'elite' ? 'rgba(167,139,250,0.15)' : 'rgba(193,125,60,0.15)',
-          color: tier === 'elite' ? '#A78BFA' : '#C17D3C',
+          background: tier === 'elite' ? 'rgba(232,52,26,0.15)' : 'rgba(193,125,60,0.15)',
+          color: tier === 'elite' ? '#E8341A' : '#C17D3C',
         }}>
           {tier === 'elite' ? 'Elite' : 'Basic'}
         </span>
@@ -615,10 +615,10 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
 
           {/* ── Modo Libre toggle ── */}
           {activeView === 'front' && typeConfirmed && (
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', borderBottom: '1px solid rgba(var(--cb-fg-rgb),0.07)', minWidth: 260, flexShrink: 0, background: s.freeLayout ? 'rgba(167,139,250,0.04)' : 'transparent', transition: 'background 0.2s' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 12px', borderBottom: '1px solid rgba(var(--cb-fg-rgb),0.07)', minWidth: 260, flexShrink: 0, background: s.freeLayout ? 'rgba(232,52,26,0.04)' : 'transparent', transition: 'background 0.2s' }}>
               <div>
-                <div style={{ fontSize: 10, fontWeight: 700, color: s.freeLayout ? '#A78BFA' : '#5A5450', letterSpacing: '0.1em', textTransform: 'uppercase' }}>Modo Libre</div>
-                <div style={{ fontSize: 8, color: s.freeLayout ? 'rgba(167,139,250,0.6)' : 'var(--cb-dim)', marginTop: 1 }}>
+                <div style={{ fontSize: 10, fontWeight: 700, color: s.freeLayout ? '#E8341A' : '#5A5450', letterSpacing: '0.1em', textTransform: 'uppercase' }}>Modo Libre</div>
+                <div style={{ fontSize: 8, color: s.freeLayout ? 'rgba(232,52,26,0.6)' : 'var(--cb-dim)', marginTop: 1 }}>
                   {s.freeLayout ? 'Arrastra los elementos · snap a zonas' : 'Posiciona libremente los elementos'}
                 </div>
               </div>
@@ -627,8 +627,8 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                 onClick={toggleFreeLayout}
                 style={{
                   width: 40, height: 22, borderRadius: 11, position: 'relative', cursor: 'pointer', flexShrink: 0,
-                  background: s.freeLayout ? '#A78BFA' : 'rgba(var(--cb-fg-rgb),0.1)',
-                  border: `1.5px solid ${s.freeLayout ? '#A78BFA' : 'rgba(var(--cb-fg-rgb),0.12)'}`,
+                  background: s.freeLayout ? '#E8341A' : 'rgba(var(--cb-fg-rgb),0.1)',
+                  border: `1.5px solid ${s.freeLayout ? '#E8341A' : 'rgba(var(--cb-fg-rgb),0.12)'}`,
                   transition: 'all 0.2s',
                 }}
               >
@@ -1123,7 +1123,7 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                         {s.freeLayout && activeView === 'front' && (
                           <div style={{ marginBottom: 16, padding: '10px 0 0' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-                              <div style={{ fontSize: 9, color: '#A78BFA', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' }}>Elementos</div>
+                              <div style={{ fontSize: 9, color: '#E8341A', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' }}>Elementos</div>
                               <button
                                 type="button"
                                 onClick={() => setS(prev => ({ ...prev, freeElems: defaultFreeElems(pal) }))}
@@ -1141,8 +1141,8 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                                   <div key={el.id} style={{ borderRadius: 8, background: 'rgba(var(--cb-fg-rgb),0.02)', border: '1px solid rgba(var(--cb-fg-rgb),0.05)', overflow: 'hidden' }}>
                                     {/* Row: icon + label + size + visibility + color */}
                                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 10px' }}>
-                                      <div style={{ width: 20, height: 20, borderRadius: 4, background: el.visible ? 'rgba(167,139,250,0.1)' : 'rgba(var(--cb-fg-rgb),0.03)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                                        <span style={{ fontSize: 9, color: el.visible ? '#A78BFA' : 'var(--cb-deep)', fontWeight: 700 }}>{iconMap[el.id] ?? 'T'}</span>
+                                      <div style={{ width: 20, height: 20, borderRadius: 4, background: el.visible ? 'rgba(232,52,26,0.1)' : 'rgba(var(--cb-fg-rgb),0.03)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                                        <span style={{ fontSize: 9, color: el.visible ? '#E8341A' : 'var(--cb-deep)', fontWeight: 700 }}>{iconMap[el.id] ?? 'T'}</span>
                                       </div>
                                       <span style={{ fontSize: 10, fontWeight: 500, color: el.visible ? '#A39D98' : 'var(--cb-deep)', flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{labelMap[el.id] ?? el.id}</span>
                                       {/* Font size badge */}
@@ -1174,7 +1174,7 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                                           step={1}
                                           value={Math.round(el.fontSize)}
                                           onChange={ev => updateElems(fe => ({ ...fe, fontSize: Number(ev.target.value) }))}
-                                          style={{ flex: 1, accentColor: '#A78BFA', height: 3 }}
+                                          style={{ flex: 1, accentColor: '#E8341A', height: 3 }}
                                         />
                                       </div>
                                     )}
@@ -1449,9 +1449,9 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                           onClick={() => locked ? upgrade('elite') : set('qrStyle', qs)}
                           style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 7, cursor: locked ? 'not-allowed' : 'pointer', background: isActive ? 'var(--cb-input)' : 'transparent', border: `1px solid ${isActive ? 'rgba(var(--cb-fg-rgb),0.12)' : 'transparent'}`, opacity: locked ? 0.4 : 1, transition: 'all 0.12s' }}
                         >
-                          <QR size={28} color={qs === 'colored' ? pal.primary : qs === 'logo' ? '#A78BFA' : 'rgba(255,255,255,0.6)'} />
+                          <QR size={28} color={qs === 'colored' ? pal.primary : qs === 'logo' ? '#E8341A' : 'rgba(255,255,255,0.6)'} />
                           <span style={{ fontSize: 12, color: isActive ? 'var(--cb-fg)' : '#A39D98' }}>{qs === 'simple' ? 'Simple (blanco)' : qs === 'colored' ? 'A color' : 'Con logo'}</span>
-                          {locked && <Lock size={9} style={{ marginLeft: 'auto', color: '#A78BFA' }} />}
+                          {locked && <Lock size={9} style={{ marginLeft: 'auto', color: '#E8341A' }} />}
                           {isActive && !locked && <span style={{ marginLeft: 'auto', color: '#E8341A', fontSize: 12 }}>✓</span>}
                         </div>
                       );
@@ -1752,7 +1752,7 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                               {(() => { const BgCard = CARD_RENDERERS[s.template] ?? ClassicCard; return <BgCard s={s} pal={pal} font={font} pattern={pattern} W={380} H={230} noShadow bgOnly />; })()}
                               {/* Snap point indicators — subtle dots visible during any drag */}
                               {freeDragRef.current && SNAP_POINTS.map(pt => (
-                                <div key={pt.id} style={{ position: 'absolute', left: pt.x, top: pt.y, width: 4, height: 4, borderRadius: '50%', background: 'rgba(167,139,250,0.35)', transform: 'translate(-50%,-50%)', pointerEvents: 'none' }} />
+                                <div key={pt.id} style={{ position: 'absolute', left: pt.x, top: pt.y, width: 4, height: 4, borderRadius: '50%', background: 'rgba(232,52,26,0.35)', transform: 'translate(-50%,-50%)', pointerEvents: 'none' }} />
                               ))}
                               {/* Draggable elements — hide points handle on stamps front */}
                               {freeElems.filter(el => el.visible && !(el.id === 'points' && s.cardType === 'stamps')).map(el => {
@@ -1816,10 +1816,10 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                                       position: 'absolute', left: ex, top: ey,
                                       width: isEditing ? undefined : bounds.w,
                                       height: isEditing ? undefined : bounds.h,
-                                      border: isEditing ? 'none' : isLive ? '1.5px solid #A78BFA' : isText ? '1.5px dashed rgba(167,139,250,0.3)' : '1.5px dashed rgba(167,139,250,0.18)',
+                                      border: isEditing ? 'none' : isLive ? '1.5px solid #E8341A' : isText ? '1.5px dashed rgba(232,52,26,0.3)' : '1.5px dashed rgba(232,52,26,0.18)',
                                       borderRadius: 5,
                                       cursor: isEditing ? 'text' : isText ? 'pointer' : 'grab',
-                                      background: isEditing ? 'transparent' : isLive ? 'rgba(167,139,250,0.08)' : 'transparent',
+                                      background: isEditing ? 'transparent' : isLive ? 'rgba(232,52,26,0.08)' : 'transparent',
                                       zIndex: isEditing ? 40 : isLive ? 30 : 20,
                                       transition: isLive ? 'none' : 'border-color 0.15s, background 0.15s',
                                       userSelect: 'none',
@@ -1843,7 +1843,7 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                                         onClick={e => e.stopPropagation()}
                                         style={{
                                           background: 'rgba(0,0,0,0.7)',
-                                          border: '1.5px solid #A78BFA',
+                                          border: '1.5px solid #E8341A',
                                           borderRadius: 5,
                                           color: '#fff',
                                           fontSize: Math.max(8, el.fontSize * 0.6),
@@ -1857,7 +1857,7 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                                         }}
                                       />
                                     ) : (
-                                      <span style={{ position: 'absolute', top: 2, left: 3, fontSize: 7, fontWeight: 700, color: isLive ? '#A78BFA' : isText ? 'rgba(167,139,250,0.65)' : 'rgba(167,139,250,0.45)', letterSpacing: '0.05em', pointerEvents: 'none', whiteSpace: 'nowrap', lineHeight: 1 }}>
+                                      <span style={{ position: 'absolute', top: 2, left: 3, fontSize: 7, fontWeight: 700, color: isLive ? '#E8341A' : isText ? 'rgba(232,52,26,0.65)' : 'rgba(232,52,26,0.45)', letterSpacing: '0.05em', pointerEvents: 'none', whiteSpace: 'nowrap', lineHeight: 1 }}>
                                         {isText ? '✎ ' : ''}{labelMap[el.id] ?? el.id}
                                       </span>
                                     )}
@@ -2032,7 +2032,7 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                   {/* flip label / free layout hint below card */}
                   {s.freeLayout ? (
                     <div style={{ display: 'flex', alignItems: 'center', gap: 5, opacity: 0.6 }}>
-                      <span style={{ fontSize: 9, fontWeight: 600, color: isFlipped ? '#E8341A' : '#A78BFA', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
+                      <span style={{ fontSize: 9, fontWeight: 600, color: isFlipped ? '#E8341A' : '#E8341A', letterSpacing: '0.08em', textTransform: 'uppercase' }}>
                         {isFlipped ? `Reverso · arrastra elementos · ↻ volver` : 'Frente · Modo Libre — arrastra · snap a zonas'}
                       </span>
                     </div>
@@ -2342,10 +2342,10 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
             <div style={{ fontSize: 10, fontWeight: 600, color: 'var(--cb-muted)', letterSpacing: '0.1em', textTransform: 'uppercase', marginBottom: 10 }}>Tipo de recompensa</div>
             {isEdit ? (
               // Editing: read-only badge
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderRadius: 10, background: s.cardType === 'stamps' ? 'rgba(232,52,26,0.08)' : 'rgba(167,139,250,0.08)', border: `1px solid ${s.cardType === 'stamps' ? 'rgba(232,52,26,0.22)' : 'rgba(167,139,250,0.22)'}` }}>
-                {s.cardType === 'stamps' ? <Ticket size={18} color="#E8341A" /> : <Star size={18} color="#A78BFA" />}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '10px 12px', borderRadius: 10, background: s.cardType === 'stamps' ? 'rgba(232,52,26,0.08)' : 'rgba(232,52,26,0.08)', border: `1px solid ${s.cardType === 'stamps' ? 'rgba(232,52,26,0.22)' : 'rgba(232,52,26,0.22)'}` }}>
+                {s.cardType === 'stamps' ? <Ticket size={18} color="#E8341A" /> : <Star size={18} color="#E8341A" />}
                 <div>
-                  <div style={{ fontSize: 12, fontWeight: 700, color: s.cardType === 'stamps' ? '#E8341A' : '#A78BFA' }}>{s.cardType === 'stamps' ? 'Tarjeta de Sellos' : 'Tarjeta de Puntos'}</div>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: s.cardType === 'stamps' ? '#E8341A' : '#E8341A' }}>{s.cardType === 'stamps' ? 'Tarjeta de Sellos' : 'Tarjeta de Puntos'}</div>
                   <div style={{ fontSize: 9.5, color: 'var(--cb-subtle)', marginTop: 1 }}>No se puede cambiar después de guardar</div>
                 </div>
               </div>
@@ -2354,7 +2354,7 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, alignItems: 'stretch' }}>
                 {([['stamps', 'Sellos', 'Visita por visita'], ['points', 'Puntos', 'Totalmente configurable']] as const).map(([type, label, sub]) => {
                   const active = s.cardType === type;
-                  const accentColor = type === 'stamps' ? '#E8341A' : '#A78BFA';
+                  const accentColor = type === 'stamps' ? '#E8341A' : '#E8341A';
                   return (
                     <button key={type} type="button"
                       onClick={() => { if (!typeConfirmed || type !== s.cardType) setPendingCardType(type); }}
@@ -2362,7 +2362,7 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                     >
                       {active && <div style={{ position: 'absolute', top: 7, right: 7, width: 6, height: 6, borderRadius: '50%', background: accentColor }} />}
                       <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 6 }}>
-                        {type === 'stamps' ? <Ticket size={22} color={active ? '#E8341A' : 'var(--cb-subtle)'} /> : <Star size={22} color={active ? '#A78BFA' : 'var(--cb-subtle)'} />}
+                        {type === 'stamps' ? <Ticket size={22} color={active ? '#E8341A' : 'var(--cb-subtle)'} /> : <Star size={22} color={active ? '#E8341A' : 'var(--cb-subtle)'} />}
                       </div>
                       <div style={{ fontFamily: 'Syne,sans-serif', fontWeight: 700, fontSize: 12, color: active ? accentColor : 'var(--cb-fg)', marginBottom: 3 }}>{label}</div>
                       <div style={{ fontSize: 9, color: 'var(--cb-subtle)', lineHeight: 1.3, textAlign: 'center' }}>{sub}</div>
@@ -2519,7 +2519,7 @@ function CardFrontPreview({ s, pal, font, pattern }: { s: BuilderState; pal: { p
 
 function CardTypeConfirmModal({ type, onAccept, onCancel }: { type: CardType; onAccept: () => void; onCancel: () => void }) {
   const isStamps = type === 'stamps';
-  const accent = isStamps ? '#E8341A' : '#A78BFA';
+  const accent = isStamps ? '#E8341A' : '#E8341A';
   return (
     <div
       style={{ position: 'fixed', inset: 0, zIndex: 60, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(6px)' }}
@@ -2530,7 +2530,7 @@ function CardTypeConfirmModal({ type, onAccept, onCancel }: { type: CardType; on
         onClick={(e) => e.stopPropagation()}
       >
         <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 12 }}>
-          {isStamps ? <Ticket size={32} color="#E8341A" /> : <Star size={32} color="#A78BFA" />}
+          {isStamps ? <Ticket size={32} color="#E8341A" /> : <Star size={32} color="#E8341A" />}
         </div>
         <div style={{ fontFamily: 'Syne,sans-serif', fontWeight: 800, fontSize: 19, color: 'var(--cb-fg)', marginBottom: 8, textAlign: 'center' }}>
           {isStamps ? 'Tarjeta de Sellos' : 'Tarjeta de Puntos'}

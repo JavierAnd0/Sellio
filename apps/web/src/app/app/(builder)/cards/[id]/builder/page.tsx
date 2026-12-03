@@ -25,7 +25,7 @@ export default async function CardBuilderPage({ params }: CardBuilderPageProps) 
   if (!user) redirect('/login');
 
   const [org, card, activeUserCount] = await Promise.all([
-    new SupabaseOrganizationRepository().findByOwner(user.id),
+    new SupabaseOrganizationRepository().findManagedBy(user.id),
     new SupabaseCardRepository().findById(id),
     new SupabaseMembershipRepository().countByCard(id).catch(() => 0),
   ]);
