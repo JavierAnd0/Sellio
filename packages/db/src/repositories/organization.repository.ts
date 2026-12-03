@@ -28,9 +28,16 @@ export function orgRowToEntity(row: OrgRow): Organization {
 }
 
 export class SupabaseOrganizationRepository implements IOrganizationRepository {
-  async create(input: CreateOrganizationInput): Promise<Organization> {
-    const { createClient } = await import('../server');
-    const db = await createClient();
+  async create(
+    input: CreateOrganizationInput,
+    client?: SupabaseClient<Database>,
+  ): Promise<Organization> {
+    // `client` permite crear la org sin sesión (registro con confirmación de email).
+    let db = client;
+    if (!db) {
+      const { createClient } = await import('../server');
+      db = await createClient();
+    }
     const orgId = crypto.randomUUID();
 
     const { error: orgError } = await db
