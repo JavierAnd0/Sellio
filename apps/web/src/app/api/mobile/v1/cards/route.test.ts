@@ -1,0 +1,218 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import cardFixture from '../../../../../../../../docs/api/mobile-v1/fixtures/card.json';
+import cardsFixture from '../../../../../../../../docs/api/mobile-v1/fixtures/cards.json';
+
+const getMobileContext = vi.fn();
+const findManagedBy = vi.fn();
+const create = vi.fn();
+const findById = vi.fn();
+const findByOrg = vi.fn();
+const update = vi.fn();
+const countByCard = vi.fn();
+
+vi.mock('@/lib/mobile/context', () => ({ getMobileContext }));
+vi.mock('@sellio/db/repositories', () => ({
+  SupabaseOrganizationRepository: class { findManagedBy = findManagedBy; },
+  SupabaseCardRepository: class { create = create; findById = findById; findByOrg = findByOrg; update = update; },
+  SupabaseMembershipRepository: class { countByCard = countByCard; },
+}));
+
+const org = {
+  id: 'org1', slug: 'cafe-aurora', name: 'Café Aurora', plan: 'basic', trialEndsAt: null, primaryColor: '#E8341A',
+};
+const dbStub = { from: vi.fn(() => ({ update: () => ({ eq: () => ({ is: () => Promise.resolve({}) }) }) })) };
+
+function ctx(overrides: Record<string, unknown> = {}) {
+  return { ok: true, ctx: { db: dbStub, user: { id: 'u1', email: 'a@b.co', fullName: null }, org, role: 'owner', ...overrides } };
+}
+
+const card = {
+  id: 'c1', orgId: 'org1', name: 'Café', description: null, pointsPerCheckin: 1, pointsForReward: 10,
+  rewardDescription: 'Un café', maxMembers: null, active: true, design: { template: 'classic' },
+};
+const body = { name: 'Café', pointsPerCheckin: 1, pointsForReward: 10, rewardDescription: 'Un café' };
+
+function req(method: string, payload?: unknown) {
+  return new Request('https://app.sellio.test/api/mobile/v1/cards', {
+    method,
+    headers: { authorization: 'Bearer t', 'content-type': 'application/json' },
+    body: payload === undefined ? undefined : JSON.stringify(payload),
+  });
+}
+const params = (id = 'c1') => ({ params: Promise.resolve({ id }) });
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  process.env.NEXT_PUBLIC_CARDS_URL = 'https://cards.sellio.co';
+  getMobileContext.mockResolvedValue(ctx());
+  findManagedBy.mockResolvedValue(org);
+  findById.mockResolvedValue(card);
+  findByOrg.mockResolvedValue([card]);
+  create.mockResolvedValue(card);
+  update.mockResolvedValue(card);
+  countByCard.mockResolvedValue(4);
+});
+
+describe('GET /cards', () => {
+  it('lists cards with the DTO shape of the fixture', async () => {
+    const { GET } = await import('./route');
+    const res = await GET(req('GET'));
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(Object.keys(json)).toEqual(Object.keys(cardsFixture));
+    expect(Object.keys(json.cards[0]).sort()).toEqual(Object.keys(cardsFixture.cards[0]!).sort());
+    expect(json.cards[0]).toMatchObject({ id: 'c1', activeMembers: 4, publicUrl: 'https://cards.sellio.co/check-in/cafe-aurora' });
+  });
+
+  it('passes the bearer client to the repositories', async () => {
+    const { GET } = await import('./route');
+    await GET(req('GET'));
+    expect(findByOrg).toHaveBeenCalledWith('org1', dbStub);
+  });
+
+  it('returns the auth failure response as-is', async () => {
+    getMobileContext.mockResolvedValue({ ok: false, response: Response.json({ error: { code: 'unauthorized', message: 'x' } }, { status: 401 }) });
+    const { GET } = await import('./route');
+    expect((await GET(req('GET'))).status).toBe(401);
+  });
+
+  it('returns 500 server_error on an unexpected throw', async () => {
+    findByOrg.mockRejectedValue(new Error('boom'));
+    const { GET } = await import('./route');
+    const res = await GET(req('GET'));
+    expect(res.status).toBe(500);
+    expect((await res.json()).error.code).toBe('server_error');
+  });
+});
+
+describe('POST /cards', () => {
+  it('creates a card and returns 201 with the DTO', async () => {
+    findByOrg.mockResolvedValueOnce([]).mockResolvedValue([card]);
+    const { POST } = await import('./route');
+    const res = await POST(req('POST', body));
+    expect(res.status).toBe(201);
+    const json = await res.json();
+    expect(Object.keys(json).sort()).toEqual(Object.keys(cardFixture).sort());
+  });
+
+  it('returns 402 when the trial expired', async () => {
+    findManagedBy.mockResolvedValue({ ...org, plan: 'free', trialEndsAt: new Date('2020-01-01') });
+    getMobileContext.mockResolvedValue(ctx({ org: { ...org, plan: 'free', trialEndsAt: new Date('2020-01-01') } }));
+    const { POST } = await import('./route');
+    const res = await POST(req('POST', body));
+    expect(res.status).toBe(402);
+    expect(await res.json()).toEqual({
+      error: { code: 'trial_expired', message: 'Tu prueba gratuita ha expirado. Actualiza tu plan para crear tarjetas.' },
+    });
+  });
+
+  it('returns 402 plan_limit with the app wording', async () => {
+    findByOrg.mockResolvedValue([card, card, card]);
+    const { POST } = await import('./route');
+    const res = await POST(req('POST', body));
+    expect(res.status).toBe(402);
+    expect((await res.json()).error).toEqual({
+      code: 'plan_limit',
+      message: 'Has alcanzado el límite de 3 tarjetas en el plan Basic. Mejora tu plan en la pestaña Plan.',
+    });
+  });
+
+  it('returns 403 forbidden for a cashier', async () => {
+    getMobileContext.mockResolvedValue(ctx({ role: 'cashier' }));
+    const { POST } = await import('./route');
+    const res = await POST(req('POST', body));
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: { code: 'forbidden', message: 'Tu rol no puede editar tarjetas.' } });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('returns 403 locked_option for a template above the plan', async () => {
+    const { POST } = await import('./route');
+    const res = await POST(req('POST', { ...body, design: { template: 'luxury' } }));
+    expect(res.status).toBe(403);
+    expect((await res.json()).error).toMatchObject({ code: 'locked_option', message: '«Luxury» es del plan Elite.' });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('returns 422 invalid_input with the field', async () => {
+    const { POST } = await import('./route');
+    const res = await POST(req('POST', { ...body, name: '' }));
+    expect(res.status).toBe(422);
+    expect((await res.json()).error).toMatchObject({ code: 'invalid_input', field: 'name' });
+  });
+
+  it('returns 422 for a body that is not JSON', async () => {
+    const { POST } = await import('./route');
+    const res = await POST(new Request('https://x.test/api/mobile/v1/cards', { method: 'POST', headers: { authorization: 'Bearer t' }, body: 'nope' }));
+    expect(res.status).toBe(422);
+  });
+});
+
+describe('GET /cards/[id]', () => {
+  it('returns the card DTO', async () => {
+    const { GET } = await import('./[id]/route');
+    const res = await GET(req('GET'), params());
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ id: 'c1', activeMembers: 4 });
+  });
+
+  it('returns 404 for a card of another org', async () => {
+    findById.mockResolvedValue({ ...card, orgId: 'other' });
+    const { GET } = await import('./[id]/route');
+    const res = await GET(req('GET'), params());
+    expect(res.status).toBe(404);
+    expect((await res.json()).error.code).toBe('not_found');
+  });
+});
+
+describe('PATCH /cards/[id]', () => {
+  it('merges the design and returns the DTO', async () => {
+    const { PATCH } = await import('./[id]/route');
+    const res = await PATCH(req('PATCH', { ...body, design: { template: 'bold' } }), params());
+    expect(res.status).toBe(200);
+    expect(update.mock.calls[0]![1].design).toEqual({ template: 'bold' });
+  });
+
+  it('keeps web-only keys stored on the card', async () => {
+    findById.mockResolvedValue({ ...card, design: { template: 'classic', freeElems: [{ id: 'a' }] } });
+    const { PATCH } = await import('./[id]/route');
+    await PATCH(req('PATCH', { ...body, design: { template: 'bold' } }), params());
+    expect(update.mock.calls[0]![1].design).toEqual({ template: 'bold', freeElems: [{ id: 'a' }] });
+  });
+
+  it('returns 404 for a card of another org', async () => {
+    findById.mockResolvedValue({ ...card, orgId: 'other' });
+    const { PATCH } = await import('./[id]/route');
+    const res = await PATCH(req('PATCH', body), params());
+    expect(res.status).toBe(404);
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('returns 403 forbidden for a cashier', async () => {
+    getMobileContext.mockResolvedValue(ctx({ role: 'cashier' }));
+    const { PATCH } = await import('./[id]/route');
+    expect((await PATCH(req('PATCH', body), params())).status).toBe(403);
+  });
+
+  it('allows keeping an elite template already saved on a basic plan', async () => {
+    findById.mockResolvedValue({ ...card, design: { template: 'luxury' } });
+    const { PATCH } = await import('./[id]/route');
+    const res = await PATCH(req('PATCH', { ...body, design: { template: 'luxury' } }), params());
+    expect(res.status).toBe(200);
+  });
+
+  it('returns 403 locked_option when switching to a locked template', async () => {
+    const { PATCH } = await import('./[id]/route');
+    const res = await PATCH(req('PATCH', { ...body, design: { template: 'luxury' } }), params());
+    expect(res.status).toBe(403);
+  });
+
+  it('returns 422 when changing the goal with active members', async () => {
+    const { PATCH } = await import('./[id]/route');
+    const res = await PATCH(req('PATCH', { ...body, pointsForReward: 12 }), params());
+    expect(res.status).toBe(422);
+    expect((await res.json()).error.field).toBe('pointsForReward');
+  });
+});

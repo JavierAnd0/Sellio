@@ -16,11 +16,25 @@ import {
   Image as ImageIcon
 } from 'lucide-react';
 
+import {
+  type Tier, type TemplateId, type GradientStyleId, type PointsStyleId, type StampShapeId,
+  type CustomGradient, type FontOption, type SpecialEffectId,
+  TIER_ORDER, canUse, BASE_PALETTES, GRADIENT_STYLES, SPECIAL_EFFECTS, FONTS, TEMPLATES,
+  POINTS_STYLES, STAMP_SHAPES,
+} from './builder-catalog';
+
+export type {
+  Tier, TemplateId, GradientStyleId, PointsStyleId, StampShapeId,
+  CustomGradient, FontOption, SpecialEffectId,
+};
+export type { Palette } from './builder-catalog';
+export {
+  TIER_ORDER, canUse, BASE_PALETTES, GRADIENT_STYLES, SPECIAL_EFFECTS, FONTS, TEMPLATES,
+  POINTS_STYLES, STAMP_SHAPES,
+};
+
 // ── Types ──────────────────────────────────────────────────────
 
-export type Tier = 'free' | 'basic' | 'elite' | 'enterprise';
-export type TemplateId = 'classic' | 'bold' | 'split' | 'luxury' | 'stamp' | 'minimal' | 'custom'
-  | 'night' | 'gold' | 'glass' | 'marble' | 'neon' | 'paper' | 'carbon' | 'canvas';
 
 // ── Free Layout ───────────────────────────────────────────────
 
@@ -63,16 +77,6 @@ export function defaultFreeElemsBack(pal: { primary: string }): FreeLayoutElem[]
   ];
 }
 export type CustomLayoutId = 'stack' | 'centered' | 'split';
-export type GradientStyleId = 'diagonal' | 'flat' | 'radial' | 'sweep' | 'bottom';
-export const GRADIENT_STYLES: Array<{ id: GradientStyleId; label: string }> = [
-  { id: 'diagonal', label: 'Diagonal' },
-  { id: 'flat',     label: 'Plano'    },
-  { id: 'radial',   label: 'Radial'   },
-  { id: 'sweep',    label: 'Barrido'  },
-  { id: 'bottom',   label: 'Inferior' },
-];
-export type PointsStyleId = 'number' | 'bar' | 'stamps' | 'stars';
-export type StampShapeId = 'square' | 'circle' | 'pill' | 'diamond' | 'hexagon';
 export type TabId = 'templates' | 'colors' | 'typography' | 'elements';
 export type StampIconId =
   | 'check' | 'star' | 'heart' | 'gift' | 'crown' | 'gem' | 'shield' | 'flame' | 'zap'
@@ -91,9 +95,6 @@ export type StampIconId =
   | 'trees' | 'apple' | 'wine' | 'beer' | 'candy' | 'lollipop' | 'wheat' | 'dices'
   | 'custom';
 
-export interface Palette { id: string; primary: string; dark: string; bg: string; name: string }
-export interface CustomGradient { id: string; primary: string; bg: string; name: string }
-export interface FontOption { id: string; display: string; body: string; name: string; tier: Tier }
 export type CardType = 'points' | 'stamps';
 
 export interface BuilderState {
@@ -137,18 +138,7 @@ export interface BuilderState {
 
 // ── Data ──────────────────────────────────────────────────────
 
-export const TIER_ORDER: Record<Tier, number> = { free: 0, basic: 1, elite: 2, enterprise: 3 };
-export const canUse = (tier: Tier, required: string) =>
-  TIER_ORDER[tier] >= TIER_ORDER[required as Tier];
 
-export const BASE_PALETTES: Palette[] = [
-  { id: 'coral',   primary: '#E8341A', dark: '#0E0604', bg: 'linear-gradient(135deg,#1A0806 0%,#3A1006 55%,#E8341A 100%)', name: 'Coral' },
-  { id: 'indigo',  primary: '#5B3FE8', dark: '#060412', bg: 'linear-gradient(135deg,#09061A 0%,#1A0D4A 55%,#5B3FE8 100%)', name: 'Índigo' },
-  { id: 'emerald', primary: '#1A8C5B', dark: '#020C06', bg: 'linear-gradient(135deg,#021208 0%,#083220 55%,#1A8C5B 100%)', name: 'Esmeralda' },
-  { id: 'amber',   primary: '#C17D3C', dark: '#080602', bg: 'linear-gradient(135deg,#100B04 0%,#2E1E08 55%,#C17D3C 100%)', name: 'Ámbar' },
-  { id: 'violet',  primary: '#9B3FE8', dark: '#060310', bg: 'linear-gradient(135deg,#0A0618 0%,#22084A 55%,#9B3FE8 100%)', name: 'Violeta' },
-  { id: 'teal',    primary: '#00A8A0', dark: '#020C0C', bg: 'linear-gradient(135deg,#021010 0%,#083030 55%,#00A8A0 100%)', name: 'Teal' },
-];
 
 export function buildGradientBg(primary: string, dark: string, baseBg: string, style: GradientStyleId): string {
   switch (style) {
@@ -161,12 +151,6 @@ export function buildGradientBg(primary: string, dark: string, baseBg: string, s
   }
 }
 
-export const SPECIAL_EFFECTS: Array<{ id: BuilderState['specialEffect']; label: string }> = [
-  { id: 'none',   label: 'Ninguno' },
-  { id: 'foil',   label: 'Foil'    },
-  { id: 'emboss', label: 'Emboss'  },
-  { id: 'glow',   label: 'Glow'    },
-];
 
 export function effectWrapperStyle(effect: BuilderState['specialEffect'], primary: string): React.CSSProperties {
   if (effect === 'glow') {
@@ -215,54 +199,10 @@ export const PATTERNS = [
   { id: 'diagonal', name: 'Diagonal',   css: 'repeating-linear-gradient(-45deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 1px, transparent 1px, transparent 8px)',              size: '' },
 ];
 
-export const FONTS: FontOption[] = [
-  { id: 'syne',       display: 'Syne',              body: 'Space Grotesk',    name: 'Syne + Space Grotesk',       tier: 'free'  },
-  { id: 'outfit',     display: 'Outfit',             body: 'Nunito',           name: 'Outfit + Nunito',             tier: 'free'  },
-  { id: 'raleway',    display: 'Raleway',            body: 'Lato',             name: 'Raleway + Lato',             tier: 'free'  },
-  { id: 'montserrat', display: 'Montserrat',         body: 'Inter',            name: 'Montserrat + Inter',         tier: 'basic' },
-  { id: 'poppins',    display: 'Poppins',            body: 'Nunito',           name: 'Poppins + Nunito',           tier: 'basic' },
-  { id: 'playfair',   display: 'Playfair Display',  body: 'DM Sans',          name: 'Playfair + DM Sans',         tier: 'basic' },
-  { id: 'cormorant',  display: 'Cormorant Garamond', body: 'Lato',            name: 'Cormorant + Lato',           tier: 'basic' },
-  { id: 'cabinet',    display: 'Plus Jakarta Sans',   body: 'Space Grotesk',   name: 'Jakarta + Grotesk',          tier: 'basic' },
-  { id: 'bebas',      display: 'Bebas Neue',         body: 'Inter',           name: 'Bebas Neue + Inter',         tier: 'basic' },
-  { id: 'fraunces',   display: 'Fraunces',           body: 'DM Sans',          name: 'Fraunces + DM Sans',         tier: 'elite' },
-  { id: 'josefin',    display: 'Josefin Sans',       body: 'Source Serif 4',  name: 'Josefin + Source Serif',     tier: 'elite' },
-  { id: 'cinzel',     display: 'Cinzel',             body: 'Lato',             name: 'Cinzel + Lato',              tier: 'elite' },
-  { id: 'mono',       display: 'Space Grotesk',      body: 'Space Grotesk',   name: 'Monoespaciado',              tier: 'elite' },
-];
 
-export const TEMPLATES: Array<{ id: TemplateId; name: string; tier: Tier }> = [
-  { id: 'classic', name: 'Classic',       tier: 'free'  },
-  { id: 'bold',    name: 'Bold',          tier: 'basic' },
-  { id: 'split',   name: 'Split',         tier: 'basic' },
-  { id: 'luxury',  name: 'Luxury',        tier: 'elite' },
-  { id: 'stamp',   name: 'Stamp',         tier: 'basic' },
-  { id: 'minimal', name: 'Minimal',       tier: 'basic' },
-  { id: 'night',   name: 'Night',         tier: 'basic' },
-  { id: 'gold',    name: 'Gold',          tier: 'basic' },
-  { id: 'glass',   name: 'Glass',         tier: 'elite' },
-  { id: 'marble',  name: 'Marble',        tier: 'elite' },
-  { id: 'neon',    name: 'Neon',          tier: 'basic' },
-  { id: 'paper',   name: 'Paper',         tier: 'basic' },
-  { id: 'carbon',  name: 'Carbon',        tier: 'elite' },
-  { id: 'custom',  name: 'Personalizada', tier: 'free'  },
-];
 
 export const BADGE_OPTIONS = ['Gold Member', 'Silver Member', 'Bronze Member', 'VIP', 'Founding Member', 'Loyal Customer'];
-export const POINTS_STYLES: Array<{ id: PointsStyleId; label: string; tier: Tier }> = [
-  { id: 'number', label: 'Número',    tier: 'free' },
-  { id: 'bar',    label: 'Barra',     tier: 'basic' },
-  { id: 'stamps', label: 'Sellos',    tier: 'basic' },
-  { id: 'stars',  label: 'Estrellas', tier: 'elite' },
-];
 
-export const STAMP_SHAPES: Array<{ id: StampShapeId; label: string; tier: Tier }> = [
-  { id: 'square',  label: 'Cuadrado', tier: 'basic' },
-  { id: 'circle',  label: 'Círculo',  tier: 'basic' },
-  { id: 'pill',    label: 'Píldora',  tier: 'basic' },
-  { id: 'diamond', label: 'Diamante', tier: 'elite' },
-  { id: 'hexagon', label: 'Hexágono', tier: 'elite' },
-];
 
 /** Returns the CSS needed to render a stamp cell in the given shape */
 export function stampShapeStyle(shape: StampShapeId, filled: boolean, primary: string, size: number): React.CSSProperties {
