@@ -24,6 +24,9 @@ function chain(result: unknown = { data: null, error: null }) {
 describe('Wompi webhook route', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => {});
   });
 
   it('rejects invalid signatures before touching the database', async () => {
@@ -89,5 +92,51 @@ describe('Wompi webhook route', () => {
     expect(from).toHaveBeenCalledWith('organizations');
     expect(from).toHaveBeenCalledWith('subscriptions');
     expect(from).toHaveBeenCalledWith('invoices');
+  });
+
+  it('takes over a previous Apple subscription row when Wompi gets paid', async () => {
+    verifyWebhook.mockReturnValue({
+      ok: true,
+      event: {
+        eventId: 'txn_456',
+        eventType: 'transaction.updated',
+        createdAt: new Date('2026-12-03T00:00:00Z'),
+        data: {
+          transaction: {
+            id: 'txn_456',
+            amount_in_cents: 3500000,
+            reference: 'b2f4d8a0-5e6c-4b7a-8c1d-3a9e0f12c345_1710000000000',
+            status: 'APPROVED',
+            currency: 'COP',
+          },
+        },
+      },
+    });
+
+    const subUpdates: unknown[] = [];
+    from.mockImplementation((table: string) => {
+      if (table === 'subscriptions') {
+        const sub = chain({ data: { id: 'sub_9', provider: 'apple' }, error: null });
+        sub.update = vi.fn((values: unknown) => {
+          subUpdates.push(values);
+          return sub;
+        });
+        return sub;
+      }
+      return chain({ data: null, error: null });
+    });
+
+    const { POST } = await import('./route');
+    const response = await POST(
+      new Request('https://app.sellio.test/api/webhooks/wompi', {
+        method: 'POST',
+        body: JSON.stringify({ event: 'transaction.updated' }),
+        headers: { 'x-event-checksum': 'ok' },
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    expect(subUpdates[0]).toMatchObject({ provider: 'wompi', status: 'active', plan: 'basic' });
+    expect((subUpdates[0] as { provider_subscription_id: string }).provider_subscription_id).toMatch(/^sub_b2f4d8a0-5e6c-4b7a-8c1d-3a9e0f12c345_\d+$/);
   });
 });

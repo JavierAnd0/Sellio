@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import fixture from '../../../../../../../../docs/api/mobile-v1/fixtures/me.json';
 
@@ -54,6 +54,9 @@ function authed() {
 describe('GET /api/mobile/v1/me', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-03T12:00:00Z'));
+    vi.spyOn(console, 'error').mockImplementation(() => {});
     getUser.mockResolvedValue({
       data: { user: { id: '7c1f3a52-0d0e-4a39-9a55-2b1d7f6c9e01', email: 'dueno@cafeaurora.co', user_metadata: { full_name: 'Camila Rojas' } } },
       error: null,
@@ -63,6 +66,10 @@ describe('GET /api/mobile/v1/me', () => {
       data: { provider: 'wompi', status: 'active', current_period_end: '2026-12-28T00:00:00.000Z' },
       error: null,
     });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it('returns 401 without a bearer token', async () => {
@@ -111,6 +118,31 @@ describe('GET /api/mobile/v1/me', () => {
     const body = await (await GET(authed())).json();
     expect(body.billing.provider).toBe('apple');
     expect(body.billing.managedIn).toBe('app_store');
+  });
+
+  it('reports managedIn null for an active row whose paid period already ended', async () => {
+    maybeSingle.mockResolvedValue({
+      data: { provider: 'wompi', status: 'active', current_period_end: '2026-12-01T00:00:00.000Z' },
+      error: null,
+    });
+    const { GET } = await import('./route');
+    const body = await (await GET(authed())).json();
+    expect(body.billing).toEqual({
+      provider: 'wompi',
+      status: 'active',
+      currentPeriodEnd: '2026-12-01T00:00:00.000Z',
+      managedIn: null,
+    });
+  });
+
+  it('reports managedIn null while an apple subscription is past_due', async () => {
+    maybeSingle.mockResolvedValue({
+      data: { provider: 'apple', status: 'past_due', current_period_end: '2026-12-28T00:00:00.000Z' },
+      error: null,
+    });
+    const { GET } = await import('./route');
+    const body = await (await GET(authed())).json();
+    expect(body.billing.managedIn).toBeNull();
   });
 
   it('reads billing for an admin (RLS only lets owners read subscriptions)', async () => {

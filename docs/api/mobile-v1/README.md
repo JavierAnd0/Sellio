@@ -18,5 +18,17 @@ Perfil del usuario, su negocio, plan efectivo y estado de cobro.
 
 - Body: ninguno.
 - Respuesta 200: ver [fixtures/me.json](fixtures/me.json).
-- `billing.managedIn`: `app_store` si el proveedor es Apple y está activo, `web` si es Wompi y está activo, si no `null`.
+- `billing.managedIn`: `app_store` si el proveedor es Apple, `web` si es Wompi, siempre que la suscripción esté `active` y su `currentPeriodEnd` no haya pasado; si no `null` (por ejemplo `past_due` durante el periodo de gracia de Apple).
 - Errores: 401 `unauthorized` (sin token o token inválido), 403 `forbidden` ("No encontramos tu negocio.").
+
+## POST /billing/apple
+
+Activa el plan comprado con StoreKit 2. Solo el dueño. La compra debe hacerse con
+`appAccountToken` = id de la org (`org.id` de `/me`).
+
+- Body: `{ "signedTransaction": "<JWS de Transaction.jsonRepresentation>" }`.
+- Respuesta 200: el objeto `billing` de [fixtures/me.json](fixtures/me.json) (con `managedIn: "app_store"` si quedó activo).
+- Errores: 403 `forbidden` ("Solo el dueño del negocio puede cambiar el plan." o "Esta compra no pertenece a tu negocio."),
+  409 `managed_elsewhere` ("Tu plan ya se paga desde la web. Puedes seguir usándolo aquí."),
+  422 `invalid_input` (la firma de Apple no valida o el producto no es de Sellio), 500 `server_error`.
+- Apple también avisa cada renovación, vencimiento o reembolso a `POST /api/webhooks/apple` (App Store Server Notifications V2).
