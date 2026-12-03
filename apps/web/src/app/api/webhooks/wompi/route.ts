@@ -116,7 +116,7 @@ export async function POST(request: Request) {
             // Fetch or create subscription record
             const { data: existingSub, error: findSubErr } = await db
               .from('subscriptions')
-              .select('id')
+              .select('id, provider')
               .eq('org_id', orgId)
               .maybeSingle();
 
@@ -131,6 +131,10 @@ export async function POST(request: Request) {
                   .update({
                     plan,
                     status: 'active',
+                    // La fila pudo ser de App Store (una sola por org): ahora la cobra Wompi.
+                    ...(existingSub.provider !== 'wompi'
+                      ? { provider: 'wompi' as const, provider_subscription_id: `sub_${orgId}_${Date.now()}` }
+                      : {}),
                     current_period_start: periodStart.toISOString(),
                     current_period_end: periodEnd.toISOString(),
                     cancel_at_period_end: false,

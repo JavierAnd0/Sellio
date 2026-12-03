@@ -41,6 +41,13 @@ const optionalIntegrations = {
     'APPLE_PASS_CERTIFICATE_PWD',
     'APPLE_WWDR_CERTIFICATE',
   ],
+  // Cobro por App Store. APPLE_IAP_APP_APPLE_ID, ISSUER_ID, KEY_ID y PRIVATE_KEY
+  // quedan fuera del chequeo: el ID solo hace falta en Production (se valida al
+  // usarlo) y las llaves son para la App Store Server API, que aún no se llama.
+  appStoreBilling: [
+    'APPLE_IAP_BUNDLE_ID',
+    'APPLE_IAP_ENVIRONMENT',
+  ],
 };
 
 const envName = process.env.SELLIO_ENV ?? process.env.NODE_ENV ?? 'development';
@@ -56,6 +63,13 @@ for (const [name, keys] of Object.entries(optionalIntegrations)) {
   if (present.length > 0 && present.length < keys.length) {
     missing.push(`${name}: partial config (${keys.filter((key) => !process.env[key]).join(', ')})`);
   }
+}
+
+if (process.env.APPLE_IAP_ENVIRONMENT && !['Sandbox', 'Production'].includes(process.env.APPLE_IAP_ENVIRONMENT)) {
+  missing.push('APPLE_IAP_ENVIRONMENT: must be Sandbox or Production');
+}
+if (process.env.APPLE_IAP_ENVIRONMENT === 'Production' && !process.env.APPLE_IAP_APP_APPLE_ID) {
+  missing.push('appStoreBilling: APPLE_IAP_APP_APPLE_ID is required in Production');
 }
 
 if (missing.length > 0) {

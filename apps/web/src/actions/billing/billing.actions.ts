@@ -1,8 +1,11 @@
 'use server';
 
+import { createAdminClient } from '@sellio/db/admin';
 import { createClient } from '@sellio/db/server';
 import { SupabaseOrganizationRepository } from '@sellio/db/repositories';
 import { getPaymentProvider } from '@sellio/payments';
+
+import { getActiveBilling } from '@/lib/billing/billing-guard';
 
 export type CheckoutActionResult =
   | { ok: true; url: string }
@@ -26,6 +29,15 @@ export async function createCheckoutSessionAction(
 
     if (!org) {
       return { ok: false, error: 'Organización no encontrada.' };
+    }
+
+    // Con App Store activo, Apple cobra el plan: pagar también por Wompi sería cobrar dos veces.
+    const active = await getActiveBilling(createAdminClient(), org.id, new Date());
+    if (active?.provider === 'apple') {
+      return {
+        ok: false,
+        error: 'Tu plan se paga con App Store desde tu iPhone. Cámbialo o cancélalo allí.',
+      };
     }
 
     // Initialize Wompi payment provider (CO -> Wompi)

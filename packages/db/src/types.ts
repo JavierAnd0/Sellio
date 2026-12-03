@@ -16,7 +16,7 @@ export type SubscriptionStatus =
   | 'past_due'
   | 'canceled'
   | 'incomplete';
-export type PaymentProvider = 'wompi' | 'stripe';
+export type PaymentProvider = 'wompi' | 'stripe' | 'apple';
 export type PointTxType = 'earn' | 'redeem' | 'adjust' | 'expire';
 export type PointTxSource = 'checkin' | 'manual' | 'referral' | 'admin' | 'import';
 

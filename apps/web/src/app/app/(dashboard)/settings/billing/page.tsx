@@ -1,9 +1,11 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
 
+import { createAdminClient } from '@sellio/db/admin';
 import { createClient } from '@sellio/db/server';
 import { SupabaseOrganizationRepository } from '@sellio/db/repositories';
 import { BillingContent } from '@/components/settings/billing-content';
+import { getActiveBilling } from '@/lib/billing/billing-guard';
 
 export const metadata: Metadata = { title: 'Facturación | Configuración' };
 
@@ -14,6 +16,7 @@ export default async function BillingPage() {
   } = await db.auth.getUser();
 
   let currentPlan = 'free';
+  let managedByAppStore = false;
   if (user) {
     const member = await new SupabaseOrganizationRepository().findForMember(user.id);
     if (member && member.role !== 'owner') {
@@ -30,12 +33,14 @@ export default async function BillingPage() {
     }
     if (member) {
       currentPlan = member.org.plan;
+      const active = await getActiveBilling(createAdminClient(), member.org.id, new Date());
+      managedByAppStore = active?.provider === 'apple';
     }
   }
 
   return (
     <Suspense fallback={<div className="p-8 text-center text-muted">Cargando facturación...</div>}>
-      <BillingContent currentPlan={currentPlan} />
+      <BillingContent currentPlan={currentPlan} managedByAppStore={managedByAppStore} />
     </Suspense>
   );
 }
