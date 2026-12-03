@@ -407,6 +407,7 @@ export interface Database {
           status: SubscriptionStatus;
           provider: PaymentProvider;
           provider_subscription_id: string | null;
+          provider_latest_transaction_id: string | null;
           provider_customer_id: string | null;
           current_period_start: string | null;
           current_period_end: string | null;
@@ -422,6 +423,7 @@ export interface Database {
           status: SubscriptionStatus;
           provider: PaymentProvider;
           provider_subscription_id?: string | null;
+          provider_latest_transaction_id?: string | null;
           provider_customer_id?: string | null;
           current_period_start?: string | null;
           current_period_end?: string | null;
@@ -437,6 +439,7 @@ export interface Database {
           status?: SubscriptionStatus;
           provider?: PaymentProvider;
           provider_subscription_id?: string | null;
+          provider_latest_transaction_id?: string | null;
           provider_customer_id?: string | null;
           current_period_start?: string | null;
           current_period_end?: string | null;

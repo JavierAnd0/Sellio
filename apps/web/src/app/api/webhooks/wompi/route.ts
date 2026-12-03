@@ -4,6 +4,8 @@ import * as Sentry from '@sentry/nextjs';
 import { createAdminClient } from '@sellio/db/admin';
 import { getPaymentProvider } from '@sellio/payments';
 
+import { billingManagedBy } from '@/lib/billing/billing-guard';
+
 export async function POST(request: Request) {
   try {
     const rawBody = await request.text();
@@ -116,15 +118,35 @@ export async function POST(request: Request) {
             // Fetch or create subscription record
             const { data: existingSub, error: findSubErr } = await db
               .from('subscriptions')
-              .select('id, provider')
+              .select('id, provider, provider_subscription_id, status, current_period_end')
               .eq('org_id', orgId)
               .maybeSingle();
+
+            // Una sola fila por org: si App Store maneja el plan (activa o reintentando
+            // cobrar), no se reemplaza, o Apple quedaría cobrando sin fila que actualizar.
+            const appStoreManaged =
+              !findSubErr && existingSub !== null && billingManagedBy(existingSub, new Date()) === 'apple';
 
             if (findSubErr) {
               businessError = findSubErr;
             } else {
               let subId: string | null = null;
-              if (existingSub) {
+              if (appStoreManaged) {
+                console.error('[Wompi Webhook] Wompi payment while App Store manages the plan', {
+                  orgId,
+                  transactionId: transaction.id,
+                });
+                Sentry.captureMessage('Wompi payment received while App Store manages the plan (refund manually)', {
+                  level: 'error',
+                  tags: { provider: 'wompi' },
+                  extra: {
+                    orgId,
+                    appleOriginalTransactionId: existingSub.provider_subscription_id,
+                    wompiTransactionId: transaction.id,
+                    eventId: event.eventId,
+                  },
+                });
+              } else if (existingSub) {
                 subId = existingSub.id;
                 const { error: updateSubErr } = await db
                   .from('subscriptions')
@@ -168,7 +190,8 @@ export async function POST(request: Request) {
                 }
               }
 
-              if (!businessError && subId) {
+              // Con App Store manejando el plan, la factura de Wompi queda sin suscripción asociada.
+              if (!businessError && (subId || appStoreManaged)) {
                 // Record the payment invoice
                 const { error: insertInvoiceErr } = await db.from('invoices').insert({
                   org_id: orgId,

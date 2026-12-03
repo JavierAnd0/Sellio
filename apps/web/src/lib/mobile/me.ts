@@ -2,7 +2,7 @@ import { createAdminClient } from '@sellio/db/admin';
 import type { OrgPlan, OrgRole } from '@sellio/db/types';
 
 import type { Tier } from '@/components/cards/card-renderer';
-import { isActiveSubscription } from '@/lib/billing/billing-guard';
+import { billingManagedBy } from '@/lib/billing/billing-guard';
 import { getEffectiveTier, getTrialDaysLeft, isTrialExpired } from '@/lib/trial';
 
 import type { MobileContext } from './context';
@@ -34,8 +34,8 @@ const NO_BILLING: BillingSummary = {
 
 /**
  * Resumen de cobro de una org. `managedIn` usa la misma regla que
- * `getActiveBilling` (activa y con periodo vigente) para que `/me`, el cobro
- * por App Store y el checkout de Wompi nunca se contradigan.
+ * `getActiveBilling` (`billingManagedBy`) para que `/me`, el cobro por App
+ * Store y el checkout de Wompi nunca se contradigan.
  */
 export async function loadBillingSummary(orgId: string, now: Date = new Date()): Promise<BillingSummary> {
   // Service role: la RLS solo deja leer `subscriptions` al owner, pero un admin
@@ -52,8 +52,8 @@ export async function loadBillingSummary(orgId: string, now: Date = new Date()):
 
   const row = data as { provider: string; status: BillingSummary['status']; current_period_end: string | null };
   const provider = row.provider === 'wompi' || row.provider === 'apple' ? row.provider : null;
-  const active = provider !== null && isActiveSubscription(row, now);
-  const managedIn = !active ? null : provider === 'apple' ? 'app_store' : 'web';
+  const managedBy = billingManagedBy(row, now);
+  const managedIn = managedBy === 'apple' ? 'app_store' : managedBy === 'wompi' ? 'web' : null;
 
   return {
     provider,

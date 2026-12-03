@@ -37,6 +37,7 @@ const tx = {
   transactionId: '2000000999',
   productId: 'co.sellio.app.elite.monthly',
   appAccountToken: ORG,
+  purchaseDate: NOW,
   expiresDate: new Date('2027-01-03T12:00:00Z'),
   revocationDate: null,
   environment: 'Sandbox',
@@ -145,6 +146,35 @@ describe('POST /api/mobile/v1/billing/apple', () => {
       },
     });
     expect(applyAppleTransaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects when the plan is already paid by another Apple account', async () => {
+    getActiveBilling.mockResolvedValue({
+      provider: 'apple',
+      currentPeriodEnd: new Date('2026-12-28T00:00:00Z'),
+      providerSubscriptionId: '1999999999',
+    });
+    const { POST } = await import('./route');
+    const res = await POST(post());
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({
+      error: {
+        code: 'managed_elsewhere',
+        message: 'Tu negocio ya tiene una suscripción activa con otra cuenta de Apple.',
+      },
+    });
+    expect(applyAppleTransaction).not.toHaveBeenCalled();
+  });
+
+  it('accepts a renewal of the same Apple subscription', async () => {
+    getActiveBilling.mockResolvedValue({
+      provider: 'apple',
+      currentPeriodEnd: new Date('2026-12-28T00:00:00Z'),
+      providerSubscriptionId: '2000000111',
+    });
+    const { POST } = await import('./route');
+    expect((await POST(post())).status).toBe(200);
+    expect(applyAppleTransaction).toHaveBeenCalledTimes(1);
   });
 
   it('returns 422 when the signature does not validate', async () => {
