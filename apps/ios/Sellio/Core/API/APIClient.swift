@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 protocol APIClientProtocol: Sendable {
     func send<R: Decodable>(_ e: Endpoint<R>) async throws -> R
@@ -35,9 +36,14 @@ final class APIClient: APIClientProtocol, @unchecked Sendable {
             let token: String
             do {
                 token = try await tokenProvider()
-            } catch {
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch TokenError.noSession, TokenError.rejected {
                 await onUnauthorized()
                 throw APIError.unauthorized
+            } catch {
+                // Sin red o fallo del servidor de auth al refrescar: no es una sesión inválida, no se cierra.
+                throw APIError.network
             }
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
@@ -63,7 +69,8 @@ final class APIClient: APIClientProtocol, @unchecked Sendable {
 
         if http.statusCode == 401 {
             await onUnauthorized()
-            throw (try? JSONDecoder.sellio.decode(APIErrorEnvelope.self, from: data).error) ?? APIError.unauthorized
+            // Siempre el error canónico: `isUnauthorized` no debe depender del `code` que mande el cuerpo.
+            throw APIError.unauthorized
         }
 
         guard (200..<300).contains(http.statusCode) else {
@@ -76,9 +83,22 @@ final class APIClient: APIClientProtocol, @unchecked Sendable {
         do {
             return try JSONDecoder.sellio.decode(R.self, from: data)
         } catch {
+            Self.logger.error("No se pudo decodificar \(R.self, privacy: .public): \(String(describing: error), privacy: .public)")
             throw APIError.server
         }
     }
+
+    private static let logger = Logger(subsystem: "co.sellio.app", category: "APIClient")
+}
+
+/// Por qué no hay token. `APIClient` solo cierra la sesión con `.noSession` y `.rejected`.
+enum TokenError: Error {
+    /// No hay sesión guardada.
+    case noSession
+    /// El servidor de auth rechazó el refresco (token inválido o revocado).
+    case rejected
+    /// Falla de red o del servidor al refrescar: la sesión puede seguir siendo válida.
+    case transport(Error)
 }
 
 private struct AnyEncodable: Encodable {

@@ -17,10 +17,14 @@ struct AppConfig: Sendable {
 
     init(info: [String: Any]) throws {
         func url(_ key: String) throws -> URL {
+            if let text = info[key] as? String, text.contains("REPLACE_WITH") { throw ConfigError.placeholder(key) }
             guard let text = info[key] as? String, let url = URL(string: text), url.scheme != nil, url.host != nil else {
                 throw ConfigError.invalid(key)
             }
             return url
+        }
+        if let anon = info["SUPABASE_ANON_KEY"] as? String, anon.contains("REPLACE_WITH") {
+            throw ConfigError.placeholder("SUPABASE_ANON_KEY")
         }
         guard let anon = info["SUPABASE_ANON_KEY"] as? String, !anon.isEmpty else {
             throw ConfigError.invalid("SUPABASE_ANON_KEY")
@@ -30,9 +34,11 @@ struct AppConfig: Sendable {
 
     enum ConfigError: Error, CustomStringConvertible {
         case invalid(String)
+        case placeholder(String)
         var description: String {
             switch self {
             case .invalid(let key): "Config inválida: \(key). Revisa apps/ios/Config (README)."
+            case .placeholder(let key): "\(key) todavía tiene el valor de ejemplo (REPLACE_WITH_…). Créalo en apps/ios/Config/Debug.local.xcconfig (ver README)."
             }
         }
     }
@@ -41,6 +47,14 @@ struct AppConfig: Sendable {
         do {
             return try AppConfig(info: bundle.infoDictionary ?? [:])
         } catch {
+            // El host de tests arranca la app sin Debug.local.xcconfig: ahí se usa una config de mentira.
+            if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
+                return AppConfig(
+                    apiBaseURL: URL(string: "http://localhost:3000")!,
+                    supabaseURL: URL(string: "http://127.0.0.1:54321")!,
+                    supabaseAnonKey: "test"
+                )
+            }
             fatalError("\(error)")
         }
     }
