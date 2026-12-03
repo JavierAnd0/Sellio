@@ -8,7 +8,7 @@ final class FakeAuth: AuthServiceProtocol {
     var storedSession = true
     var signOutCalls = 0
     func hasStoredSession() async -> Bool { storedSession }
-    func signIn(email: String, password: String) async throws {}
+    func signIn(email: String, password: String) async throws { storedSession = true }
     func signUp(_ input: RegisterInput) async throws {}
     func verify(email: String, code: String) async throws {}
     func sendPasswordReset(email: String) async throws {}
@@ -138,7 +138,43 @@ final class FakeAPI: APIClientProtocol, @unchecked Sendable {
     }
 }
 
+extension SessionStoreTests {
+    @Test func signInThenMeFailsOfflineClosesFreshSessionWithNotice() async throws {
+        let auth = FakeAuth(); auth.storedSession = false
+        let store = SessionStore(auth: auth, api: FakeAPI(.failure(APIError.network)))
+        await store.bootstrap()
+        try await auth.signIn(email: "a@b.co", password: "x")
+        await store.refreshMe()
+        #expect(auth.signOutCalls == 1)
+        #expect(auth.storedSession == false)
+        #expect(store.state == .signedOut(notice: APIError.network.message))
+    }
+
+    @Test func signInThenMe401ClosesFreshSessionWithExpiredNotice() async throws {
+        let auth = FakeAuth(); auth.storedSession = false
+        let store = SessionStore(auth: auth, api: FakeAPI(.failure(APIError.unauthorized)))
+        await store.bootstrap()
+        try await auth.signIn(email: "a@b.co", password: "x")
+        await store.refreshMe()
+        #expect(auth.signOutCalls == 1)
+        #expect(store.state == .signedOut(notice: SessionStore.expiredNotice))
+    }
+}
+
 @Suite struct AuthAndConfigTests {
+    private func api(_ status: Int) -> AuthError {
+        let response = HTTPURLResponse(url: URL(string: "https://x.test")!, statusCode: status, httpVersion: nil, headerFields: nil)!
+        return .api(message: "m", errorCode: .unknown, underlyingData: Data(), underlyingResponse: response)
+    }
+
+    @Test(arguments: [400, 401]) func rejectedStatuses(status: Int) {
+        guard case .rejected = AuthService.classify(api(status)) else { Issue.record("\(status) debió ser rejected"); return }
+    }
+
+    @Test(arguments: [429, 500]) func transportStatuses(status: Int) {
+        guard case .transport = AuthService.classify(api(status)) else { Issue.record("\(status) debió ser transport"); return }
+    }
+
     @Test func classifiesSupabaseErrors() {
         guard case .noSession = AuthService.classify(AuthError.sessionMissing) else { Issue.record("sessionMissing"); return }
         guard case .transport = AuthService.classify(URLError(.notConnectedToInternet)) else { Issue.record("URLError"); return }
