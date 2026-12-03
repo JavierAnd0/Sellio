@@ -33,6 +33,8 @@ export function PreviewClient() {
     onResize();
     window.addEventListener('resize', onResize);
     window.sellioSetPreview = (next) => setPayload(next);
+    // Tell the native side it can push the design now (it waits for this before calling sellioSetPreview).
+    window.webkit?.messageHandlers?.sellioPreview?.postMessage('mounted');
     return () => {
       window.removeEventListener('resize', onResize);
       delete window.sellioSetPreview;
