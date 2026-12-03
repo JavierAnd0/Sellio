@@ -53,3 +53,6 @@ coverage/
 
 # Misc
 *.tgz
+
+# SDD working files
+.superpowers/

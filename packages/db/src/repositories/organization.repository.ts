@@ -5,7 +5,9 @@ import type {
   UpdateOrganizationInput,
 } from '@sellio/domain';
 
-import type { OrgRole, Tables } from '../types';
+import type { SupabaseClient } from '@supabase/supabase-js';
+
+import type { Database, OrgRole, Tables } from '../types';
 
 type OrgRow = Tables<'organizations'>;
 
@@ -93,9 +95,16 @@ export class SupabaseOrganizationRepository implements IOrganizationRepository {
    * Organización a la que pertenece el usuario con cualquier rol (owner,
    * admin o cashier) y su rol. Si pertenece a varias, prioriza la que es suya.
    */
-  async findForMember(userId: string): Promise<{ org: Organization; role: OrgRole } | null> {
-    const { createClient } = await import('../server');
-    const db = await createClient();
+  async findForMember(
+    userId: string,
+    client?: SupabaseClient<Database>,
+  ): Promise<{ org: Organization; role: OrgRole } | null> {
+    // `client` permite pasar un cliente con bearer (API móvil), que no tiene cookies.
+    let db = client;
+    if (!db) {
+      const { createClient } = await import('../server');
+      db = await createClient();
+    }
 
     const { data, error } = await db
       .from('organizations')

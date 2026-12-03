@@ -42,7 +42,8 @@ Sellio permite a un comercio pequeño montar su propio programa de puntos digita
 - **Cliente:** check-in público con consentimiento de privacidad y límite de intentos. Tarjeta pública. Pases de Apple Wallet (con actualización por push) y de Google Wallet.
 - **Planes:** Basic ($35.000 COP/mes), Elite ($95.000 COP/mes) y Enterprise. El número de tarjetas que se pueden crear depende del plan.
 - **Stack:** Next.js (App Router) + Tailwind, Supabase (Postgres, Auth, RLS), Wompi, Resend, Sentry. Monorepo con Turborepo y pnpm.
-- **Fuera de alcance en V1:** app nativa, multi-sucursal complejo, marketplace para que el cliente descubra negocios y CRM completo.
+- **App de iPhone para el comercio:** app nativa (solo iPhone) para que el dueño o administrador vea su negocio, gestione tarjetas y cobre su plan con la App Store. La caja sigue en la web. Ver ADR-0003.
+- **Fuera de alcance en V1:** app para Android, multi-sucursal complejo, marketplace para que el cliente descubra negocios y CRM completo.
 - **Terminología:** "comercio" (el negocio), "cliente" (quien acumula puntos), "tarjeta" (el programa de puntos), "campaña" (mensaje que llega al Wallet), "teléfonos" (la unidad de alcance de una campaña: dispositivos con la tarjeta en su Wallet).
 
 ## Compromisos de marca

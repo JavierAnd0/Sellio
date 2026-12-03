@@ -1,0 +1,15 @@
+{
+  "user": { "id": "7c1f3a52-0d0e-4a39-9a55-2b1d7f6c9e01", "email": "dueno@cafeaurora.co", "fullName": "Camila Rojas" },
+  "org": { "id": "b2f4d8a0-5e6c-4b7a-8c1d-3a9e0f12c345", "name": "Café Aurora", "slug": "cafe-aurora", "primaryColor": "#E8341A" },
+  "role": "owner",
+  "plan": "basic",
+  "tier": "basic",
+  "trialDaysLeft": null,
+  "trialExpired": false,
+  "billing": {
+    "provider": "wompi",
+    "status": "active",
+    "currentPeriodEnd": "2026-12-28T00:00:00.000Z",
+    "managedIn": "web"
+  }
+}
