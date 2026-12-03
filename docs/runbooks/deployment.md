@@ -118,6 +118,13 @@ psql $DATABASE_URL -f packages/db/migrations/<nombre>_down.sql
 irreversiblemente. Si sí los hay, crear una migración **forward** que corrija,
 en vez de rollback.
 
+## Plantillas de email de Supabase
+
+`packages/db/supabase/templates/confirmation.html` solo aplica en local. Cuando
+cambie, hay que pegar el mismo contenido en Supabase → Auth → Email Templates →
+"Confirm signup" del proyecto en la nube (staging y producción). La app móvil
+depende de que el correo incluya el código `{{ .Token }}`.
+
 ## Post-deploy checklist
 
 Tras cada deploy a producción:
