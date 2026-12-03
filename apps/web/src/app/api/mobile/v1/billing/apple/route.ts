@@ -68,6 +68,13 @@ export async function POST(request: Request) {
         409,
       );
     }
+    if (active?.provider === 'apple' && active.providerSubscriptionId !== tx.originalTransactionId) {
+      return mobileError(
+        'managed_elsewhere',
+        'Tu negocio ya tiene una suscripción activa con otra cuenta de Apple.',
+        409,
+      );
+    }
 
     await applyAppleTransaction(admin, ctx.org.id, tx, now);
     return mobileJson(await loadBillingSummary(ctx.org.id, now));

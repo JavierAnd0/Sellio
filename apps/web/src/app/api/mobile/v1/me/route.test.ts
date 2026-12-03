@@ -135,9 +135,24 @@ describe('GET /api/mobile/v1/me', () => {
     });
   });
 
-  it('reports managedIn null while an apple subscription is past_due', async () => {
+  it('reports managedIn app_store while Apple retries a past_due subscription', async () => {
     maybeSingle.mockResolvedValue({
-      data: { provider: 'apple', status: 'past_due', current_period_end: '2026-12-28T00:00:00.000Z' },
+      data: { provider: 'apple', status: 'past_due', current_period_end: '2026-11-28T00:00:00.000Z' },
+      error: null,
+    });
+    const { GET } = await import('./route');
+    const body = await (await GET(authed())).json();
+    expect(body.billing).toEqual({
+      provider: 'apple',
+      status: 'past_due',
+      currentPeriodEnd: '2026-11-28T00:00:00.000Z',
+      managedIn: 'app_store',
+    });
+  });
+
+  it('reports managedIn null once the Apple retry window (60 days) is over', async () => {
+    maybeSingle.mockResolvedValue({
+      data: { provider: 'apple', status: 'past_due', current_period_end: '2026-09-01T00:00:00.000Z' },
       error: null,
     });
     const { GET } = await import('./route');

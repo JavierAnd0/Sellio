@@ -2,7 +2,7 @@ import type { Database } from '@sellio/db/types';
 import { planForProduct, type AppleTx } from '@sellio/payments/apple';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-import { isActiveSubscription } from './billing-guard';
+import { billingManagedBy } from './billing-guard';
 
 export interface ApplePlanDecision {
   plan: 'basic' | 'elite' | 'free';
@@ -29,6 +29,7 @@ export function decideApplePlan(tx: AppleTx, now: Date): ApplePlanDecision {
 interface ExistingSubscription {
   provider: string;
   provider_subscription_id: string | null;
+  provider_latest_transaction_id?: string | null;
   status: string;
   current_period_end: string | null;
 }
@@ -39,9 +40,14 @@ interface ExistingSubscription {
  * misma transacción sin duplicar nada.
  *
  * Reglas de protección:
- * - Si la org tiene activa otra suscripción (Wompi u otra de Apple), no se toca nada.
+ * - Si la org tiene otra suscripción que maneja el plan (Wompi activa, u otra
+ *   cuenta de Apple activa o en reintento de cobro), no se toca nada.
+ * - Una transacción vencida o revocada solo cambia algo si es de la misma
+ *   suscripción de Apple que ya está guardada: nunca crea filas ni baja el plan
+ *   de una org que no pagaba por App Store.
  * - Una transacción más vieja que el periodo guardado (notificación atrasada) se
- *   ignora, salvo que sea un reembolso/revocación.
+ *   ignora. Un reembolso solo se aplica si es de la última transacción guardada
+ *   o cubre el periodo guardado; el de una transacción vieja solo se registra.
  *
  * El monto lo cobra Apple: la factura se guarda con `amount_cents = 0` y
  * `currency = 'COP'`; el monto real está en App Store Connect.
@@ -53,44 +59,44 @@ export async function applyAppleTransaction(
   now: Date,
   options: { event?: AppleBillingEvent } = {},
 ): Promise<void> {
+  const log = { orgId, originalTransactionId: tx.originalTransactionId, transactionId: tx.transactionId };
   const productPlan = planForProduct(tx.productId);
   if (!productPlan) {
-    console.warn('[apple-sync] Unknown product, ignoring', { orgId, productId: tx.productId });
+    console.warn('[apple-sync] Unknown product, ignoring', { ...log, productId: tx.productId });
     return;
   }
 
   const { data: existingData, error: findErr } = await adminDb
     .from('subscriptions')
-    .select('provider, provider_subscription_id, status, current_period_end')
+    .select('provider, provider_subscription_id, provider_latest_transaction_id, status, current_period_end')
     .eq('org_id', orgId)
     .maybeSingle();
   if (findErr) throw new Error(findErr.message);
   const existing = existingData as ExistingSubscription | null;
 
-  if (existing) {
-    const sameSubscription =
-      existing.provider === 'apple' && existing.provider_subscription_id === tx.originalTransactionId;
-    if (!sameSubscription && isActiveSubscription(existing, now)) {
-      console.warn('[apple-sync] Org already has another active subscription, not touching it', {
-        orgId,
-        activeProvider: existing.provider,
-        originalTransactionId: tx.originalTransactionId,
-      });
+  const sameSubscription =
+    existing?.provider === 'apple' && existing.provider_subscription_id === tx.originalTransactionId;
+  const storedEnd = existing?.current_period_end ? new Date(existing.current_period_end).getTime() : null;
+
+  if (existing && !sameSubscription && billingManagedBy(existing, now)) {
+    console.warn('[apple-sync] Org already has another subscription managing the plan, not touching it', {
+      ...log,
+      managingProvider: existing.provider,
+    });
+    return;
+  }
+
+  if (tx.revocationDate) {
+    const isLatest = sameSubscription && existing?.provider_latest_transaction_id === tx.transactionId;
+    const coversStoredPeriod =
+      sameSubscription && storedEnd !== null && tx.expiresDate !== null && tx.expiresDate.getTime() >= storedEnd;
+    if (!isLatest && !coversStoredPeriod) {
+      console.warn('[apple-sync] Refund/revocation of an older transaction, recorded without plan changes', log);
       return;
     }
-    if (
-      sameSubscription &&
-      !tx.revocationDate &&
-      tx.expiresDate &&
-      existing.current_period_end &&
-      tx.expiresDate.getTime() < new Date(existing.current_period_end).getTime()
-    ) {
-      console.warn('[apple-sync] Stale transaction older than the stored period, ignoring', {
-        orgId,
-        transactionId: tx.transactionId,
-      });
-      return;
-    }
+  } else if (sameSubscription && storedEnd !== null && tx.expiresDate && tx.expiresDate.getTime() < storedEnd) {
+    console.warn('[apple-sync] Stale transaction older than the stored period, ignoring', log);
+    return;
   }
 
   const decided = decideApplePlan(tx, now);
@@ -111,6 +117,11 @@ export async function applyAppleTransaction(
     }
   }
 
+  if (status !== 'active' && !sameSubscription) {
+    console.warn('[apple-sync] Inactive transaction for an org without this Apple subscription, ignoring', log);
+    return;
+  }
+
   const { data: sub, error: upsertErr } = await adminDb
     .from('subscriptions')
     .upsert(
@@ -120,6 +131,8 @@ export async function applyAppleTransaction(
         status,
         provider: 'apple',
         provider_subscription_id: tx.originalTransactionId,
+        provider_latest_transaction_id: tx.transactionId,
+        current_period_start: tx.purchaseDate ? tx.purchaseDate.toISOString() : null,
         current_period_end: tx.expiresDate ? tx.expiresDate.toISOString() : null,
         cancel_at_period_end: false,
       },
@@ -147,6 +160,7 @@ export async function applyAppleTransaction(
       provider: 'apple',
       provider_invoice_id: `apple_${tx.transactionId}`,
       paid_at: now.toISOString(),
+      period_start: tx.purchaseDate ? tx.purchaseDate.toISOString() : null,
       period_end: tx.expiresDate ? tx.expiresDate.toISOString() : null,
     });
     if (invoiceErr && invoiceErr.code !== '23505') throw new Error(invoiceErr.message);

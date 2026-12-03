@@ -2,6 +2,7 @@ import {
   Environment,
   SignedDataVerifier,
   VerificationException,
+  VerificationStatus,
   type JWSTransactionDecodedPayload,
 } from '@apple/app-store-server-library';
 
@@ -12,6 +13,7 @@ export interface AppleTx {
   transactionId: string;
   productId: string;
   appAccountToken: string | null;
+  purchaseDate: Date | null;
   expiresDate: Date | null;
   revocationDate: Date | null;
   environment: 'Sandbox' | 'Production';
@@ -32,48 +34,94 @@ export class AppleVerificationError extends Error {
   }
 }
 
-let cached: { key: string; verifier: SignedDataVerifier } | null = null;
+interface AppleConfig {
+  bundleId: string;
+  environment: 'Sandbox' | 'Production';
+  appAppleId: number | undefined;
+}
+
+const verifiers = new Map<string, SignedDataVerifier>();
 
 /**
- * Crea (una vez por configuración) el verificador oficial con la raíz G3.
- * Solo se aceptan `Sandbox` o `Production`: los entornos Xcode/LocalTesting de
- * la librería no verifican la firma en absoluto, así que nunca se habilitan.
- * Si falta configuración lanza un Error normal (no AppleVerificationError):
- * es un fallo del servidor, no de la compra.
+ * Lee la configuración. Solo se aceptan `Sandbox` o `Production`: los entornos
+ * Xcode/LocalTesting de la librería no verifican la firma en absoluto, así que
+ * nunca se usan. Si falta configuración lanza un Error normal (no
+ * AppleVerificationError): es un fallo del servidor, no de la compra.
  */
-function getVerifier(): SignedDataVerifier {
+function readConfig(): AppleConfig {
   const bundleId = process.env.APPLE_IAP_BUNDLE_ID;
-  const envName = process.env.APPLE_IAP_ENVIRONMENT;
+  const environment = process.env.APPLE_IAP_ENVIRONMENT;
   const appAppleIdRaw = process.env.APPLE_IAP_APP_APPLE_ID;
 
   if (!bundleId) throw new Error('Missing APPLE_IAP_BUNDLE_ID');
-  if (envName !== 'Sandbox' && envName !== 'Production') {
+  if (environment !== 'Sandbox' && environment !== 'Production') {
     throw new Error('APPLE_IAP_ENVIRONMENT must be "Sandbox" or "Production"');
   }
-  const environment = envName === 'Production' ? Environment.PRODUCTION : Environment.SANDBOX;
-
   let appAppleId: number | undefined;
   if (appAppleIdRaw) {
     appAppleId = Number(appAppleIdRaw);
     if (!Number.isSafeInteger(appAppleId)) throw new Error('APPLE_IAP_APP_APPLE_ID must be a number');
-  } else if (environment === Environment.PRODUCTION) {
+  } else if (environment === 'Production') {
     throw new Error('Missing APPLE_IAP_APP_APPLE_ID (required in Production)');
   }
+  return { bundleId, environment, appAppleId };
+}
 
-  const key = `${bundleId}|${envName}|${appAppleId ?? ''}`;
-  if (cached?.key !== key) {
-    cached = {
-      key,
-      verifier: new SignedDataVerifier(
-        [Buffer.from(APPLE_ROOT_CA_G3_BASE64, 'base64')],
-        true, // enableOnlineChecks: revocación OCSP y vigencia con la fecha actual
-        environment,
-        bundleId,
-        appAppleId,
-      ),
-    };
+/** Verificador oficial con la raíz G3, uno por (bundle, entorno, app id). */
+function verifierFor(config: AppleConfig, environment: 'Sandbox' | 'Production'): SignedDataVerifier {
+  const key = `${config.bundleId}|${environment}|${config.appAppleId ?? ''}`;
+  let verifier = verifiers.get(key);
+  if (!verifier) {
+    verifier = new SignedDataVerifier(
+      [Buffer.from(APPLE_ROOT_CA_G3_BASE64, 'base64')],
+      true, // enableOnlineChecks: revocación OCSP y vigencia con la fecha actual
+      environment === 'Production' ? Environment.PRODUCTION : Environment.SANDBOX,
+      config.bundleId,
+      config.appAppleId,
+    );
+    verifiers.set(key, verifier);
   }
-  return cached.verifier;
+  return verifier;
+}
+
+function isStatus(err: unknown, status: VerificationStatus): boolean {
+  return err instanceof VerificationException && err.status === status;
+}
+
+/** Entorno que dice (sin verificar) el payload de una notificación; solo sirve para elegir verificador. */
+function claimedNotificationEnvironment(signedPayload: string): string | null {
+  try {
+    const payload = JSON.parse(Buffer.from(signedPayload.split('.')[1] ?? '', 'base64url').toString('utf8')) as {
+      data?: { environment?: unknown };
+    };
+    return typeof payload.data?.environment === 'string' ? payload.data.environment : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Con APPLE_IAP_ENVIRONMENT=Production verifica primero en Production y, solo si
+ * Apple la firmó para Sandbox (App Review y TestFlight compran en Sandbox contra el
+ * servidor de producción), la verifica completa otra vez con un verificador de
+ * Sandbox. En Sandbox nunca hay segundo intento.
+ */
+async function withSandboxFallback<T>(
+  what: string,
+  run: (verifier: SignedDataVerifier) => Promise<T>,
+  isSandboxMismatch: (err: unknown) => boolean,
+): Promise<T> {
+  const config = readConfig();
+  try {
+    return await run(verifierFor(config, config.environment));
+  } catch (err) {
+    if (config.environment !== 'Production' || !isSandboxMismatch(err)) return wrap(err);
+  }
+  const result = await run(verifierFor(config, 'Sandbox')).catch(wrap);
+  console.warn(`[apple-verify] Accepted a Sandbox ${what} on the Production server`, {
+    bundleId: config.bundleId,
+  });
+  return result;
 }
 
 function toAppleTx(decoded: JWSTransactionDecodedPayload): AppleTx {
@@ -89,6 +137,7 @@ function toAppleTx(decoded: JWSTransactionDecodedPayload): AppleTx {
     transactionId,
     productId,
     appAccountToken: decoded.appAccountToken ? decoded.appAccountToken.toLowerCase() : null,
+    purchaseDate: typeof decoded.purchaseDate === 'number' ? new Date(decoded.purchaseDate) : null,
     expiresDate: typeof decoded.expiresDate === 'number' ? new Date(decoded.expiresDate) : null,
     revocationDate: typeof decoded.revocationDate === 'number' ? new Date(decoded.revocationDate) : null,
     environment,
@@ -104,15 +153,28 @@ function wrap(err: unknown): never {
 
 /** Verifica un `signedTransaction` (JWS) que manda el iPhone o una notificación. */
 export async function verifyAppleTransaction(signedTransaction: string): Promise<AppleTx> {
-  const verifier = getVerifier();
-  const decoded = await verifier.verifyAndDecodeTransaction(signedTransaction).catch(wrap);
+  const decoded = await withSandboxFallback(
+    'transaction',
+    (verifier) => verifier.verifyAndDecodeTransaction(signedTransaction),
+    (err) => isStatus(err, VerificationStatus.INVALID_ENVIRONMENT),
+  );
   return toAppleTx(decoded);
 }
 
 /** Verifica un `signedPayload` de App Store Server Notifications V2. */
 export async function verifyAppleNotification(signedPayload: string): Promise<AppleNotification> {
-  const verifier = getVerifier();
-  const decoded = await verifier.verifyAndDecodeNotification(signedPayload).catch(wrap);
+  const decoded = await withSandboxFallback(
+    'notification',
+    (verifier) => verifier.verifyAndDecodeNotification(signedPayload),
+    // Las notificaciones de Sandbox no traen appAppleId, así que en Production fallan
+    // como INVALID_APP_IDENTIFIER antes de llegar al chequeo de entorno. Solo se
+    // reintenta si el payload dice ser de Sandbox; el verificador de Sandbox vuelve
+    // a validar firma, bundle y entorno.
+    (err) =>
+      isStatus(err, VerificationStatus.INVALID_ENVIRONMENT) ||
+      (isStatus(err, VerificationStatus.INVALID_APP_IDENTIFIER) &&
+        claimedNotificationEnvironment(signedPayload) === 'Sandbox'),
+  );
   if (!decoded.notificationUUID || !decoded.notificationType) {
     throw new AppleVerificationError('Apple notification is missing its id or type');
   }

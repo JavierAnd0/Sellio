@@ -14,6 +14,7 @@ function tx(overrides: Partial<AppleTx> = {}): AppleTx {
     transactionId: '2000000999',
     productId: 'co.sellio.app.elite.monthly',
     appAccountToken: ORG,
+    purchaseDate: NOW,
     expiresDate: FUTURE,
     revocationDate: null,
     environment: 'Sandbox',
@@ -119,8 +120,10 @@ describe('applyAppleTransaction', () => {
       status: 'active',
       provider: 'apple',
       provider_subscription_id: '2000000111',
+      current_period_start: NOW.toISOString(),
       current_period_end: FUTURE.toISOString(),
       cancel_at_period_end: false,
+      provider_latest_transaction_id: '2000000999',
     });
 
     const org = write(writes, 'organizations')!;
@@ -136,6 +139,7 @@ describe('applyAppleTransaction', () => {
       status: 'paid',
       provider: 'apple',
       provider_invoice_id: 'apple_2000000999',
+      period_start: NOW.toISOString(),
       period_end: FUTURE.toISOString(),
     });
   });
@@ -224,13 +228,63 @@ describe('applyAppleTransaction', () => {
     expect(writes).toEqual([]);
   });
 
-  it('still applies a revocation even if it carries an older period', async () => {
+  it('does not downgrade for the refund of an older transaction', async () => {
     const later = new Date('2027-02-03T12:00:00Z');
     const { db, writes } = fakeDb({
-      existing: { provider: 'apple', provider_subscription_id: '2000000111', status: 'active', current_period_end: later.toISOString() },
+      existing: {
+        provider: 'apple',
+        provider_subscription_id: '2000000111',
+        provider_latest_transaction_id: '2000001500',
+        status: 'active',
+        current_period_end: later.toISOString(),
+      },
+    });
+    await applyAppleTransaction(db, ORG, tx({ transactionId: '2000000999', expiresDate: FUTURE, revocationDate: PAST }), NOW);
+    expect(writes).toEqual([]);
+  });
+
+  it('downgrades for the refund of the current transaction', async () => {
+    const { db, writes } = fakeDb({
+      existing: {
+        provider: 'apple',
+        provider_subscription_id: '2000000111',
+        provider_latest_transaction_id: '2000000999',
+        status: 'active',
+        current_period_end: FUTURE.toISOString(),
+      },
     });
     await applyAppleTransaction(db, ORG, tx({ revocationDate: PAST }), NOW);
+    expect(write(writes, 'subscriptions')!.values).toMatchObject({ status: 'canceled' });
     expect(write(writes, 'organizations')!.values).toEqual({ plan: 'free' });
+  });
+
+  it('downgrades for a refund that covers the stored period even without a stored transaction id', async () => {
+    const { db, writes } = fakeDb({
+      existing: { provider: 'apple', provider_subscription_id: '2000000111', status: 'active', current_period_end: FUTURE.toISOString() },
+    });
+    await applyAppleTransaction(db, ORG, tx({ transactionId: 'other', revocationDate: PAST }), NOW);
+    expect(write(writes, 'organizations')!.values).toEqual({ plan: 'free' });
+  });
+
+  it.each([
+    ['no subscription row', null],
+    ['an expired Wompi row', { provider: 'wompi', provider_subscription_id: 'sub_x', status: 'active', current_period_end: PAST.toISOString() }],
+    ['an old Apple row from another account', { provider: 'apple', provider_subscription_id: '42', status: 'canceled', current_period_end: PAST.toISOString() }],
+  ])('ignores an expired or revoked transaction when the org has %s', async (_label, existing) => {
+    for (const t of [tx({ expiresDate: PAST }), tx({ revocationDate: PAST })]) {
+      const { db, writes } = fakeDb({ existing: existing as Row });
+      await applyAppleTransaction(db, ORG, t, NOW);
+      await applyAppleTransaction(db, ORG, t, NOW, { event: 'expired' });
+      expect(writes).toEqual([]);
+    }
+  });
+
+  it('does not let another Apple account take over a past_due App Store subscription', async () => {
+    const { db, writes } = fakeDb({
+      existing: { provider: 'apple', provider_subscription_id: '999', status: 'past_due', current_period_end: PAST.toISOString() },
+    });
+    await applyAppleTransaction(db, ORG, tx(), NOW);
+    expect(writes).toEqual([]);
   });
 
   it('does nothing for a product Sellio does not sell', async () => {
