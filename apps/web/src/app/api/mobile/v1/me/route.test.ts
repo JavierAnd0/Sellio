@@ -18,8 +18,11 @@ function subscriptionsQuery() {
 vi.mock('@sellio/db/bearer', () => ({
   createBearerClient: vi.fn(() => ({
     auth: { getUser },
-    from: vi.fn(() => subscriptionsQuery()),
   })),
+}));
+
+vi.mock('@sellio/db/admin', () => ({
+  createAdminClient: vi.fn(() => ({ from: vi.fn(() => subscriptionsQuery()) })),
 }));
 
 vi.mock('@sellio/db/repositories', () => ({
@@ -108,6 +111,32 @@ describe('GET /api/mobile/v1/me', () => {
     const body = await (await GET(authed())).json();
     expect(body.billing.provider).toBe('apple');
     expect(body.billing.managedIn).toBe('app_store');
+  });
+
+  it('reads billing for an admin (RLS only lets owners read subscriptions)', async () => {
+    findForMember.mockResolvedValue({ org, role: 'admin' });
+    const { GET } = await import('./route');
+    const body = await (await GET(authed())).json();
+    expect(body.role).toBe('admin');
+    expect(body.billing.managedIn).toBe('web');
+  });
+
+  it('returns 500 server_error when the subscription query fails', async () => {
+    maybeSingle.mockResolvedValue({ data: null, error: { message: 'db down' } });
+    const { GET } = await import('./route');
+    const res = await GET(authed());
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({
+      error: { code: 'server_error', message: 'No pudimos cargar tu información. Intenta de nuevo.' },
+    });
+  });
+
+  it('returns the standard 500 body on an unexpected throw', async () => {
+    findForMember.mockRejectedValue(new Error('boom'));
+    const { GET } = await import('./route');
+    const res = await GET(authed());
+    expect(res.status).toBe(500);
+    expect((await res.json()).error.code).toBe('server_error');
   });
 
   it('returns empty billing and null provider for unknown providers', async () => {
