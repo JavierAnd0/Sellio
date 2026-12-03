@@ -25,7 +25,10 @@ struct StatsView: View {
         case .failed(let message):
             LoadFailedView(message: message) { Task { await model.load() } }
         case .locked:
-            StatsLockedView(seePlans: seePlans)
+            ScrollView {
+                StatsLockedView(seePlans: seePlans)
+            }
+            .refreshable { await model.load() }
         case .loaded(let stats):
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
@@ -33,9 +36,9 @@ struct StatsView: View {
                         Text(error).font(Theme.body(.footnote)).foregroundStyle(Theme.error)
                     }
                     kpis(stats)
-                    StatsChartSection(title: "Altas por día", subtitle: "Clientes nuevos este mes", series: stats.membersByDay)
-                    StatsChartSection(title: "Actividad por hora", subtitle: "Movimientos del mes", series: stats.txByHour)
-                    StatsChartSection(title: "Actividad por día de la semana", subtitle: "Movimientos del mes", series: stats.txByDayOfWeek)
+                    StatsChartSection(title: "Altas por día", subtitle: "Clientes nuevos, últimos 30 días", series: stats.membersByDay)
+                    StatsChartSection(title: "Actividad por hora", subtitle: "Movimientos, últimos 30 días", series: stats.txByHour)
+                    StatsChartSection(title: "Actividad por día de la semana", subtitle: "Movimientos, últimos 30 días", series: stats.txByDayOfWeek)
                     sources(stats.sourceBreakdown)
                     cards(stats.cardStats)
                     cohorts(stats.cohorts)
@@ -102,7 +105,7 @@ struct StatsView: View {
                 panel {
                     ForEach(items, id: \.cohortMonth) { c in
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("\(Self.monthName(c.cohortMonth)) · \(KpiTile.format(c.newUsers)) nuevos")
+                            Text("\(Self.monthName(c.cohortMonth)) · \(KpiTile.format(c.newUsers)) \(c.newUsers == 1 ? "nuevo" : "nuevos")")
                                 .font(Theme.body(.body, weight: .bold)).foregroundStyle(Theme.fg)
                             Text("Mes 1: \(Self.retention(c.m1, c)) · Mes 2: \(Self.retention(c.m2, c)) · Mes 3: \(Self.retention(c.m3, c))")
                                 .font(Theme.body(.footnote)).foregroundStyle(Theme.muted)
@@ -131,17 +134,18 @@ struct StatsView: View {
     }
 
     /// Igual que la web: "—" si no hubo clientes nuevos o la retención es 0.
-    static func retention(_ pct: Int, _ c: AnalyticsSummary.Cohort) -> String {
-        c.newUsers > 0 && pct > 0 ? "\(pct) %" : "—"
+    static func retention(_ pct: Double, _ c: AnalyticsSummary.Cohort) -> String {
+        guard c.newUsers > 0, pct > 0 else { return "—" }
+        return pct.formatted(.number.precision(.fractionLength(0...1)).locale(Locale(identifier: "es_CO"))) + " %"
     }
 
     /// "2026-10-01" → "octubre de 2026".
     static func monthName(_ iso: String) -> String {
         let parser = DateFormatter()
         parser.locale = Locale(identifier: "en_US_POSIX")
-        parser.dateFormat = "yyyy-MM-dd"
+        parser.dateFormat = iso.count >= 10 ? "yyyy-MM-dd" : "yyyy-MM"
         parser.timeZone = TimeZone(identifier: "UTC")
-        guard let date = parser.date(from: String(iso.prefix(10))) else { return iso }
+        guard let date = parser.date(from: iso) else { return iso }
         let out = DateFormatter()
         out.locale = Locale(identifier: "es_CO")
         out.timeZone = TimeZone(identifier: "UTC")
@@ -205,10 +209,16 @@ struct StatsChartSection: View {
         .accessibilityLabel(summary)
     }
 
-    /// Posiciones con etiqueta, adelgazadas para que no se amontonen.
-    private var labelIndices: [Int] {
-        let labeled = series.indices.filter { !series[$0].label.isEmpty }
-        let step = max(1, Int((Double(labeled.count) / 7).rounded(.up)))
+    /// Posiciones con etiqueta para el eje X. El servidor etiqueta solo algunas (horas 0, 6, 12, 18);
+    /// si hay más de `maxTicks` con etiqueta (días del mes) se adelgazan parejo.
+    var labelIndices: [Int] {
+        Self.labelIndices(for: series.map(\.label))
+    }
+
+    static func labelIndices(for labels: [String], maxTicks: Int = 6) -> [Int] {
+        let labeled = labels.indices.filter { !labels[$0].isEmpty }
+        guard labeled.count > maxTicks else { return labeled }
+        let step = Int((Double(labeled.count) / Double(maxTicks)).rounded(.up))
         return labeled.enumerated().filter { $0.offset % step == 0 }.map(\.element)
     }
 
@@ -251,7 +261,7 @@ struct StatsLockedView: View {
             PrimaryButton(title: "Ver planes", action: seePlans)
         }
         .padding(24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 }
 

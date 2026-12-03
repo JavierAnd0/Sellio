@@ -49,4 +49,30 @@ import Testing
         _ = await (a, b)
         #expect(api.callCount("/analytics") == 1)
     }
+
+    @Test func statsCancelledLoadIsSilent() async throws {
+        let api = ScriptedAPI()
+        api.set("/analytics", data: try fixture("analytics"))
+        let model = StatsViewModel(api: api)
+        await model.load()
+        api.set("/analytics", error: CancellationError())
+        await model.load()
+        guard case .loaded = model.phase else { Issue.record("cambió la fase: \(model.phase)"); return }
+        #expect(model.refreshError == nil)
+        let fresh = StatsViewModel(api: api)
+        await fresh.load()
+        #expect(fresh.phase == .loading)
+    }
+
+    @Test func labelIndicesForHoursUseServerLabels() {
+        let hours = (0..<24).map { $0 % 6 == 0 ? "\($0)h" : "" }
+        #expect(StatsChartSection.labelIndices(for: hours) == [0, 6, 12, 18])
+    }
+
+    @Test func labelIndicesThinDaysOfMonth() {
+        let days = (1...30).map { String(format: "%02d", $0) }
+        let ticks = StatsChartSection.labelIndices(for: days)
+        #expect(ticks == [0, 5, 10, 15, 20, 25])
+        #expect(StatsChartSection.labelIndices(for: []).isEmpty)
+    }
 }

@@ -29,6 +29,7 @@ final class StatsViewModel {
         } catch let error as APIError where error.code == "plan_required" {
             phase = .locked
         } catch {
+            if isCancellation(error) { return }
             let message = (error as? APIError)?.message ?? loadFailureMessage
             if case .loaded = phase { refreshError = message } else { phase = .failed(message) }
         }
