@@ -21,6 +21,7 @@ final class SessionStore {
     /// Cambia con cada transición de estado; sirve para descartar respuestas o avisos de una sesión anterior.
     @ObservationIgnored private(set) var generation = 0
 
+    @ObservationIgnored private var signOutInFlight = false
     @ObservationIgnored private let auth: AuthServiceProtocol
     @ObservationIgnored private let api: APIClientProtocol
 
@@ -39,11 +40,17 @@ final class SessionStore {
     }
 
     /// Cierra la sesión (la local y la de Supabase) y deja un aviso opcional para el login.
-    /// Idempotente: si ya está cerrada no hace nada (ni repite `auth.signOut()` ni pisa el aviso).
+    /// Idempotente: `auth.signOut()` corre una sola vez por sesión viva. Si la UI ya estaba en login pero
+    /// hay una sesión recién creada (inicio de sesión cuya carga de `/me` falló), igual se cierra y se muestra el aviso.
     func signOut(notice: String?) async {
-        if case .signedOut = state { return }
+        guard !signOutInFlight else { return }
+        signOutInFlight = true
+        defer { signOutInFlight = false }
+
+        let hasSession = await auth.hasStoredSession()
+        if case .signedOut = state, !hasSession { return }
         state = .signedOut(notice: notice)
-        await auth.signOut()
+        if hasSession { await auth.signOut() }
     }
 
     /// La API respondió 401. Solo cierra si no cambió la sesión desde que se detectó (`generation`).
