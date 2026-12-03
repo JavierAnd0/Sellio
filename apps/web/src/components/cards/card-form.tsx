@@ -17,7 +17,7 @@ import {
   canUse, BASE_PALETTES, PATTERNS, FONTS, TEMPLATES,
   BADGE_OPTIONS, POINTS_STYLES, STAMP_SHAPES, STAMP_CATEGORIES, STAMP_ICONS_EXTENDED, DEFAULT_BUILDER, QR, ClassicCard, CARD_RENDERERS,
   stampShapeStyle, buildGradientBg, GRADIENT_STYLES, SPECIAL_EFFECTS, SpecialEffectOverlay, effectWrapperStyle,
-  type FreeLayoutElem, defaultFreeElems, defaultFreeElemsBack, FreeLayoutOverlay, SNAP_POINTS,
+  type FreeLayoutElem, defaultFreeElems, defaultFreeElemsBack, FreeLayoutOverlay, SNAP_POINTS, CardBackFace,
 } from './card-renderer';
 
 // ── Types ──────────────────────────────────────────────────────
@@ -1886,90 +1886,13 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
 
                         {/* ── BACK: points → template renderer | stamps → stamp grid over template bg ── */}
                         <div style={faceStyle(isFlipped)}>
-                          {(() => {
-                            const backPal = { ...pal, bg: backFaceBg };
-                            return s.cardType === 'points' ? (
-                            (() => {
-                              const BackCard = CARD_RENDERERS[s.template] ?? ClassicCard;
-                              return (
-                                <div style={{ position: 'relative', ...effectWrapperStyle(s.specialEffect, pal.primary) }}>
-                                  <BackCard s={s} pal={backPal} font={font} pattern={pattern} W={380} H={230} noShadow hidePoints={false} />
-                                  <SpecialEffectOverlay effect={s.specialEffect} primary={pal.primary} />
-                                </div>
-                              );
-                            })()
-                          ) : (
-                            (() => {
-                              const IconComp = STAMP_ICONS_EXTENDED.find(x => x.id === s.stampIcon)?.icon ?? STAMP_ICONS_EXTENDED[0]!.icon;
-                              const totalStamps = Math.min(pointsForReward, 20);
-                              const filled = Math.round(totalStamps * 0.7);
-                              let cols = Math.min(totalStamps, 5);
-                              let minWaste = cols * Math.ceil(totalStamps / cols) - totalStamps;
-                              for (let c = Math.min(totalStamps, 7); c >= 2; c--) {
-                                const w = c * Math.ceil(totalStamps / c) - totalStamps;
-                                if (w < minWaste) { minWaste = w; cols = c; }
-                                if (w === 0) break;
-                              }
-                              const rows = Math.ceil(totalStamps / cols);
-                              const iconSize = cols <= 3 ? 20 : cols <= 4 ? 17 : cols <= 5 ? 14 : cols <= 6 ? 12 : 10;
-                              // Back face element positions (free layout or defaults)
-                              const backBizElem = freeElemsBack.find(e => e.id === 'biz') ?? { x: 18, y: 14, fontSize: 10, color: pal.primary, fontWeight: 800, visible: true, id: 'biz' as const };
-                              const backGridElem = freeElemsBack.find(e => e.id === 'points') ?? { x: 18, y: 50, fontSize: 44, color: pal.primary, fontWeight: 900, visible: true, id: 'points' as const };
-                              const cellPx = cols <= 3 ? 64 : cols <= 4 ? 54 : cols <= 5 ? 46 : cols <= 6 ? 38 : 32;
-                              return (
-                                <div style={{ position: 'relative', width: 380, height: 230, ...effectWrapperStyle(s.specialEffect, pal.primary) }}>
-                                  <div style={{ position: 'absolute', inset: 0, borderRadius: 20, background: backFaceBg }}>
-                                    {pattern.id !== 'none' && <div style={{ position: 'absolute', inset: 0, backgroundImage: pattern.css, backgroundSize: pattern.size || undefined, borderRadius: 20 }} />}
-                                  </div>
-                                  {/* Business name — absolutely positioned */}
-                                  {backBizElem.visible && (() => {
-                                    const liveBiz = freeLivePosBack?.id === 'biz';
-                                    const bx = liveBiz ? freeLivePosBack!.x : backBizElem.x;
-                                    const by = liveBiz ? freeLivePosBack!.y : backBizElem.y;
-                                    return (
-                                      <div style={{ position: 'absolute', left: bx, top: by }}>
-                                        <div style={{ fontSize: backBizElem.fontSize, fontWeight: backBizElem.fontWeight, fontFamily: `'${font.display}',sans-serif`, color: backBizElem.color, letterSpacing: '-0.01em', whiteSpace: 'nowrap' }}>{s.businessName || 'Tu Negocio'}</div>
-                                        <div style={{ fontSize: Math.round(backBizElem.fontSize * 0.7), color: 'rgba(255,255,255,0.35)', letterSpacing: '0.12em', textTransform: 'uppercase', marginTop: 1 }}>Stamp Card</div>
-                                      </div>
-                                    );
-                                  })()}
-                                  {/* Stamp grid — absolutely positioned */}
-                                  {backGridElem.visible && (() => {
-                                    const liveGrid = freeLivePosBack?.id === 'points';
-                                    const gx = liveGrid ? freeLivePosBack!.x : backGridElem.x;
-                                    const gy = liveGrid ? freeLivePosBack!.y : backGridElem.y;
-                                    return (
-                                      <div style={{ position: 'absolute', left: gx, top: gy, display: 'flex', flexDirection: 'column', gap: s.stampShape === 'pill' ? 3 : 5 }}>
-                                        {Array.from({ length: rows }, (_, r) => (
-                                          <div key={r} style={{ display: 'flex', gap: s.stampShape === 'pill' ? 4 : 5 }}>
-                                            {Array.from({ length: cols }, (_, c) => {
-                                              const i = r * cols + c;
-                                              if (i >= totalStamps) return <div key={c} style={{ width: s.stampShape === 'pill' ? cellPx * 1.5 : cellPx }} />;
-                                              const isFilled = i < filled;
-                                              const shapeStyle = stampShapeStyle(s.stampShape, isFilled, pal.primary, cellPx);
-                                              return (
-                                                <div key={c} style={shapeStyle}>
-                                                  {s.pointsStyle === 'stars'
-                                                    ? <span style={{ fontSize: iconSize, color: isFilled ? '#fff' : 'rgba(255,255,255,0.2)', transform: s.stampShape === 'diamond' ? 'rotate(-45deg)' : undefined, display: 'inline-block', lineHeight: 1 }}>★</span>
-                                                    : <IconComp size={iconSize} color={isFilled ? '#fff' : 'rgba(255,255,255,0.22)'} style={s.stampShape === 'diamond' ? { transform: 'rotate(-45deg)' } as React.CSSProperties : undefined} />
-                                                  }
-                                                </div>
-                                              );
-                                            })}
-                                          </div>
-                                        ))}
-                                      </div>
-                                    );
-                                  })()}
-                                  {/* Fixed footer */}
-                                  <div style={{ position: 'absolute', bottom: 12, left: 18, right: 18, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                    <div style={{ fontSize: 8.5, color: 'rgba(255,255,255,0.3)', fontFamily: `'${font.display}',sans-serif` }}>
-                                      {filled}/{totalStamps} · <span style={{ color: pal.primary, fontWeight: 700 }}>{totalStamps - filled} para la recompensa</span>
-                                    </div>
-                                    <div style={{ fontSize: 7, fontWeight: 800, color: 'rgba(255,255,255,0.1)', letterSpacing: '0.12em' }}>SELLIO</div>
-                                  </div>
-                                  {/* Drag handles for back elements (free layout mode only) */}
-                                  {s.freeLayout && freeElemsBack.filter(e => e.visible).map(el => {
+                          <CardBackFace
+                            s={s} pal={pal} font={font} pattern={pattern} pointsForReward={pointsForReward}
+                            livePos={freeLivePosBack}
+                            renderOverlay={({ cols, rows, cellPx }) => (
+                              <>
+                                {/* Drag handles for back elements (free layout mode only) */}
+                                {s.freeLayout && freeElemsBack.filter(e => e.visible).map(el => {
                                     const isLive = freeLivePosBack?.id === el.id;
                                     const ex = isLive ? freeLivePosBack!.x : el.x;
                                     const ey = isLive ? freeLivePosBack!.y : el.y;
@@ -2017,12 +1940,9 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                                       </div>
                                     );
                                   })}
-                                  <SpecialEffectOverlay effect={s.specialEffect} primary={pal.primary} />
-                                </div>
-                              );
-                            })()
-                          );
-                          })()}
+                              </>
+                            )}
+                          />
                         </div>
 
                       </div>
