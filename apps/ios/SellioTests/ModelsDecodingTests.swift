@@ -132,4 +132,12 @@ import Testing
         #expect(!text.contains("10.0"))
         #expect(text.contains("customFontUrl"))
     }
+
+    @Test func analyticsCohortsAcceptDecimalRetentionAndMonthOnlyDates() throws {
+        let json = #"{"totalMembers":1,"newThisMonth":1,"checkinsThisMonth":1,"pointsIssuedThisMonth":1,"redemptionsThisMonth":0,"activeMembers":1,"activityRate":100,"totalCustomers":1,"membersByDay":[],"txByHour":[],"txByDayOfWeek":[],"sourceBreakdown":[],"cardStats":[],"cohorts":[{"cohortMonth":"2026-11","newUsers":13,"m1":76.9,"m2":0,"m3":0}]}"#
+        let stats = try JSONDecoder.sellio.decode(AnalyticsSummary.self, from: Data(json.utf8))
+        #expect(stats.cohorts[0].m1 == 76.9)
+        #expect(StatsView.monthName("2026-11") == "noviembre de 2026")
+        #expect(StatsView.retention(76.9, stats.cohorts[0]) == "76,9 %")
+    }
 }

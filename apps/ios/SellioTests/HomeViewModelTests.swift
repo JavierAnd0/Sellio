@@ -76,4 +76,46 @@ import Testing
         await model.load()
         #expect(model.hasCards == nil)
     }
+
+    @Test func cancelledLoadIsSilent() async throws {
+        let api = try makeAPI()
+        let model = HomeViewModel(api: api)
+        await model.load()
+        api.set("/home", error: CancellationError())
+        await model.load()
+        guard case .loaded = model.phase else { Issue.record("cambió la fase: \(model.phase)"); return }
+        #expect(model.refreshError == nil)
+        api.set("/home", error: URLError(.cancelled))
+        await model.load()
+        #expect(model.refreshError == nil)
+    }
+
+    @Test func cancelledFirstLoadStaysLoading() async throws {
+        let api = try makeAPI()
+        api.set("/home", error: URLError(.cancelled))
+        let model = HomeViewModel(api: api)
+        await model.load()
+        #expect(model.phase == .loading)
+    }
+
+    @Test func emptyStateOnlyWhenNoCards() async throws {
+        let api = try makeAPI()
+        let model = HomeViewModel(api: api)
+        #expect(model.showsEmptyState == false)
+        await model.load()
+        #expect(model.showsEmptyState == true)
+
+        let unknown = try makeAPI()
+        unknown.set("/cards", error: APIError.network)
+        let m2 = HomeViewModel(api: unknown)
+        await m2.load()
+        #expect(m2.showsEmptyState == false)
+
+        let some = try makeAPI()
+        some.set("/cards", data: try fixture("cards"))
+        let m3 = HomeViewModel(api: some)
+        await m3.load()
+        #expect(m3.hasCards == true)
+        #expect(m3.showsEmptyState == false)
+    }
 }

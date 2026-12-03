@@ -213,11 +213,13 @@ struct AnalyticsSummary: Decodable, Equatable, Sendable {
         let active: Int
     }
     struct Cohort: Decodable, Equatable, Sendable {
+        /// "2026-10" o "2026-10-01".
         let cohortMonth: String
         let newUsers: Int
-        let m1: Int
-        let m2: Int
-        let m3: Int
+        /// Retención en % con un decimal (76.9); 0 si no hubo.
+        let m1: Double
+        let m2: Double
+        let m3: Double
     }
 
     let totalMembers: Int

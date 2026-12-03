@@ -4,6 +4,11 @@ import Observation
 /// Mensaje cuando la falla no trae uno de la API (sin conexión, respuesta ilegible…).
 let loadFailureMessage = "No pudimos cargar los datos. Revisa tu conexión e inténtalo de nuevo."
 
+/// Una carga cancelada (la vista se fue, o un refresh nuevo la reemplazó) no es una falla: no se avisa.
+func isCancellation(_ error: Error) -> Bool {
+    error is CancellationError || (error as? URLError)?.code == .cancelled
+}
+
 @MainActor
 @Observable
 final class HomeViewModel {
@@ -16,6 +21,12 @@ final class HomeViewModel {
     private(set) var phase: Phase = .loading
     /// `nil` si no se pudo saber (no se muestra el estado vacío en ese caso).
     private(set) var hasCards: Bool?
+    /// Sin tarjetas solo se muestra el saludo y el llamado a crear la primera (las cifras serían ceros).
+    var showsEmptyState: Bool {
+        if case .loaded = phase { return hasCards == false }
+        return false
+    }
+
     /// Aviso cuando una recarga falló pero seguimos mostrando los datos anteriores.
     private(set) var refreshError: String?
 
@@ -35,6 +46,7 @@ final class HomeViewModel {
             phase = .loaded(home)
             refreshError = nil
         } catch {
+            if isCancellation(error) { return }
             let message = (error as? APIError)?.message ?? loadFailureMessage
             if case .loaded = phase { refreshError = message } else { phase = .failed(message) }
         }

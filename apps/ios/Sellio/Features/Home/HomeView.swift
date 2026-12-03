@@ -47,14 +47,15 @@ struct HomeView: View {
                             .font(Theme.body(.footnote))
                             .foregroundStyle(Theme.error)
                     }
-                    if model.hasCards == false {
+                    if model.showsEmptyState {
                         VStack(spacing: 16) {
                             EmptyState(title: "Aún no tienes tarjetas", message: "Crea tu primera tarjeta y empieza a fidelizar clientes.")
                             PrimaryButton(title: "Crear mi primera tarjeta", action: goToCards)
                         }
+                    } else {
+                        kpis(home)
+                        movements(home)
                     }
-                    kpis(home)
-                    movements(home)
                 }
                 .padding(20)
             }
