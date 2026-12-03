@@ -54,7 +54,7 @@ export default async function MetricsPage() {
       <div className="max-w-5xl mx-auto">
         {/* Header */}
         <div className="mb-10">
-          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-muted mb-1">
+          <p className="text-xs font-semibold text-muted mb-1">
             Solo visible para el fundador
           </p>
           <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight">
@@ -101,7 +101,7 @@ export default async function MetricsPage() {
         <div className="grid sm:grid-cols-2 gap-8">
           {/* Recent payments */}
           <section>
-            <h2 className="text-sm font-bold uppercase tracking-widest text-muted mb-4">
+            <h2 className="text-sm font-semibold text-muted mb-4">
               Últimos pagos
             </h2>
             <div className="rounded-2xl border border-border/40 bg-surface overflow-hidden">
@@ -134,7 +134,7 @@ export default async function MetricsPage() {
 
           {/* Recent NPS */}
           <section>
-            <h2 className="text-sm font-bold uppercase tracking-widest text-muted mb-4">
+            <h2 className="text-sm font-semibold text-muted mb-4">
               Últimas respuestas NPS
             </h2>
             <div className="rounded-2xl border border-border/40 bg-surface overflow-hidden">
@@ -191,7 +191,7 @@ function KpiCard({
 
   return (
     <div className="rounded-2xl border border-border/40 bg-surface p-6">
-      <p className="text-[11px] font-bold uppercase tracking-widest text-muted mb-3">{label}</p>
+      <p className="text-xs font-semibold text-muted mb-3">{label}</p>
       <p className={`font-display text-4xl font-extrabold tracking-tighter leading-none mb-1 ${valClass}`}>
         {value}
       </p>

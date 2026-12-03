@@ -197,16 +197,16 @@ export function NewCardSetup({ orgName, primaryColor }: NewCardSetupProps) {
                   gap: 16,
                 }}
                 onMouseEnter={(e) => {
-                  (e.currentTarget as HTMLButtonElement).style.borderColor = '#A78BFA';
-                  (e.currentTarget as HTMLButtonElement).style.background = 'rgba(167,139,250,0.05)';
+                  (e.currentTarget as HTMLButtonElement).style.borderColor = '#E8341A';
+                  (e.currentTarget as HTMLButtonElement).style.background = 'rgba(232,52,26,0.05)';
                 }}
                 onMouseLeave={(e) => {
                   (e.currentTarget as HTMLButtonElement).style.borderColor = 'rgba(245,240,235,0.1)';
                   (e.currentTarget as HTMLButtonElement).style.background = '#111009';
                 }}
               >
-                <div style={{ width: 48, height: 48, borderRadius: 12, background: 'rgba(167,139,250,0.12)', border: '1px solid rgba(167,139,250,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <Hash size={22} color="#A78BFA" />
+                <div style={{ width: 48, height: 48, borderRadius: 12, background: 'rgba(232,52,26,0.12)', border: '1px solid rgba(232,52,26,0.25)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <Hash size={22} color="#E8341A" />
                 </div>
                 <div>
                   <div style={{ fontFamily: 'Syne, sans-serif', fontWeight: 800, fontSize: 18, color: '#F5F0EB', marginBottom: 6 }}>Puntos</div>
@@ -215,10 +215,10 @@ export function NewCardSetup({ orgName, primaryColor }: NewCardSetupProps) {
                   </div>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 4, marginTop: 4 }}>
-                  <span style={{ fontFamily: 'Syne, sans-serif', fontWeight: 800, fontSize: 28, color: '#A78BFA' }}>247</span>
-                  <span style={{ fontSize: 11, color: 'rgba(167,139,250,0.5)', fontWeight: 600 }}>/ 500 pts</span>
+                  <span style={{ fontFamily: 'Syne, sans-serif', fontWeight: 800, fontSize: 28, color: '#E8341A' }}>247</span>
+                  <span style={{ fontSize: 11, color: 'rgba(232,52,26,0.5)', fontWeight: 600 }}>/ 500 pts</span>
                 </div>
-                <div style={{ fontSize: 11, color: '#A78BFA', fontWeight: 600 }}>Ideal para tiendas, spas, academias →</div>
+                <div style={{ fontSize: 11, color: '#E8341A', fontWeight: 600 }}>Ideal para tiendas, spas, academias →</div>
               </button>
             </div>
 
@@ -254,7 +254,7 @@ export function NewCardSetup({ orgName, primaryColor }: NewCardSetupProps) {
         </div>
         <div style={{ width: 1, height: 24, background: 'rgba(245,240,235,0.12)' }} />
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <div style={{ padding: '2px 8px', borderRadius: 5, background: isStamps ? `${primaryColor}20` : 'rgba(167,139,250,0.12)', border: `1px solid ${isStamps ? `${primaryColor}40` : 'rgba(167,139,250,0.25)'}`, fontSize: 10, fontWeight: 700, color: isStamps ? primaryColor : '#A78BFA', letterSpacing: '0.06em' }}>
+          <div style={{ padding: '2px 8px', borderRadius: 5, background: isStamps ? `${primaryColor}20` : 'rgba(232,52,26,0.12)', border: `1px solid ${isStamps ? `${primaryColor}40` : 'rgba(232,52,26,0.25)'}`, fontSize: 10, fontWeight: 700, color: isStamps ? primaryColor : '#E8341A', letterSpacing: '0.06em' }}>
             {isStamps ? 'SELLOS' : 'PUNTOS'}
           </div>
           <span style={{ fontSize: 12, color: '#88827D' }}>Paso 2 de 2</span>
@@ -419,8 +419,8 @@ export function NewCardSetup({ orgName, primaryColor }: NewCardSetupProps) {
               ) : (
                 <>
                   <span style={{ color: '#F5F0EB', fontWeight: 600 }}>Lógica:</span>{' '}
-                  cada visita suma <span style={{ color: '#A78BFA', fontWeight: 700 }}>{pointsPerCheckin} {pointsPerCheckin === 1 ? 'punto' : 'puntos'}</span>.
-                  Al llegar a <span style={{ color: '#A78BFA', fontWeight: 700 }}>{pointsForReward}</span>, el cliente gana{' '}
+                  cada visita suma <span style={{ color: '#E8341A', fontWeight: 700 }}>{pointsPerCheckin} {pointsPerCheckin === 1 ? 'punto' : 'puntos'}</span>.
+                  Al llegar a <span style={{ color: '#E8341A', fontWeight: 700 }}>{pointsForReward}</span>, el cliente gana{' '}
                   <span style={{ color: '#F5F0EB', fontWeight: 600 }}>{rewardDescription || '(tu recompensa)'}</span>.
                 </>
               )}
@@ -450,7 +450,7 @@ export function NewCardSetup({ orgName, primaryColor }: NewCardSetupProps) {
               disabled={isPending || (isStamps && !stampConfirmed)}
               style={{
                 display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
-                background: isPending || (isStamps && !stampConfirmed) ? '#3A3530' : isStamps ? primaryColor : '#A78BFA',
+                background: isPending || (isStamps && !stampConfirmed) ? '#3A3530' : isStamps ? primaryColor : '#E8341A',
                 color: isPending || (isStamps && !stampConfirmed) ? '#88827D' : '#fff',
                 border: 'none', borderRadius: 10, padding: '14px 24px',
                 fontFamily: 'Syne, sans-serif', fontWeight: 800, fontSize: 15,

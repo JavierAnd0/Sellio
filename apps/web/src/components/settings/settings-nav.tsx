@@ -6,7 +6,7 @@ import { useTranslations } from 'next-intl';
 import { User, Lock, Shield, CreditCard, Trash2, Users } from 'lucide-react';
 import { cn } from '@sellio/ui';
 
-export function SettingsNav() {
+export function SettingsNav({ isOwner = true }: { isOwner?: boolean }) {
   const pathname = usePathname();
   const t = useTranslations('settings.nav');
 
@@ -14,12 +14,17 @@ export function SettingsNav() {
     { label: t('general'),  href: '/app/settings/profile', icon: User      },
     { label: t('password'), href: '/app/settings/security', icon: Lock     },
     { label: t('privacy'),  href: '/app/settings/privacy',  icon: Shield   },
-    { label: t('billing'),  href: '/app/settings/billing',  icon: CreditCard },
-    { label: t('team'),     href: '/app/settings/team',     icon: Users    },
+    // Facturación y equipo son del dueño (RLS de subscriptions y organization_members).
+    ...(isOwner
+      ? [
+          { label: t('billing'), href: '/app/settings/billing', icon: CreditCard },
+          { label: t('team'), href: '/app/settings/team', icon: Users },
+        ]
+      : []),
   ];
 
   return (
-    <nav className="flex flex-col rounded-2xl bg-surface shadow-sm border border-border/10 overflow-hidden">
+    <nav className="flex flex-col rounded-2xl bg-surface border border-border/10 overflow-hidden">
       {NAV_ITEMS.map((item) => {
         const isActive = pathname === item.href;
         const Icon = item.icon;
@@ -32,15 +37,15 @@ export function SettingsNav() {
             <Link
               href={item.href}
               className={cn(
-                'flex items-center gap-4 px-6 py-4 text-[15px] font-medium transition-colors',
+                'flex items-center gap-4 px-6 py-4 text-base font-medium transition-colors',
                 isActive
-                  ? 'text-[#E8341A] font-bold'
+                  ? 'text-coral font-bold'
                   : 'text-fg hover:bg-surface-2'
               )}
             >
               <Icon
                 size={18}
-                className={cn(isActive ? "text-[#E8341A]" : "text-muted")}
+                className={cn(isActive ? "text-coral" : "text-muted")}
               />
               {item.label}
             </Link>
@@ -51,9 +56,9 @@ export function SettingsNav() {
       <div className="border-t border-border/10">
         <button
           type="button"
-          className="flex w-full items-center gap-4 px-6 py-4 text-[15px] font-medium text-[#E8341A] hover:bg-coral/10 transition-colors text-left"
+          className="flex w-full items-center gap-4 px-6 py-4 text-base font-medium text-coral hover:bg-coral/10 transition-colors text-left"
         >
-          <Trash2 size={18} className="text-[#E8341A]" />
+          <Trash2 size={18} className="text-coral" />
           {t('deleteAccount')}
         </button>
       </div>

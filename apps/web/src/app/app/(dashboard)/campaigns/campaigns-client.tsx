@@ -122,7 +122,7 @@ export function CampaignsClient({ campaigns: initial, cards, orgName, reach }: P
     <div className="mx-auto max-w-3xl pb-16">
       <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="font-display text-3xl font-extrabold tracking-tight text-fg">Campañas</h1>
+          <h1 className="font-display text-2xl font-extrabold tracking-tight text-fg sm:text-4xl">Campañas</h1>
           <p className="mt-1 max-w-md text-pretty text-sm text-muted">
             Tus clientes reciben el mensaje como notificación en el celular, desde la tarjeta de {orgName} en su
             Apple Wallet o Google Wallet.
@@ -188,7 +188,7 @@ export function CampaignsClient({ campaigns: initial, cards, orgName, reach }: P
         <section aria-labelledby="drafts-heading" className="mb-10">
           <h2
             id="drafts-heading"
-            className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-muted"
+            className="mb-3 flex items-center gap-2 text-xs font-semibold text-muted"
           >
             <Clock size={12} aria-hidden />
             Borradores
@@ -227,7 +227,7 @@ export function CampaignsClient({ campaigns: initial, cards, orgName, reach }: P
         <section aria-labelledby="sent-heading">
           <h2
             id="sent-heading"
-            className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-muted"
+            className="mb-3 flex items-center gap-2 text-xs font-semibold text-muted"
           >
             <CheckCircle2 size={12} aria-hidden />
             Enviadas

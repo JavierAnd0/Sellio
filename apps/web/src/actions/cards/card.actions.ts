@@ -63,7 +63,7 @@ export async function createCardAction(formData: FormData): Promise<CreateCardRe
 
   if (!user) redirect('/login');
 
-  const org = await new SupabaseOrganizationRepository().findByOwner(user.id);
+  const org = await new SupabaseOrganizationRepository().findManagedBy(user.id);
   if (!org) return { ok: false, error: 'Organización no encontrada.' };
 
   if (isTrialExpired(org)) {
@@ -148,7 +148,7 @@ export async function updateCardAction(
 
   if (!card) return { ok: false, error: 'Tarjeta no encontrada.' };
 
-  const org = await new SupabaseOrganizationRepository().findByOwner(user.id);
+  const org = await new SupabaseOrganizationRepository().findManagedBy(user.id);
   if (!org || card.orgId !== org.id) return { ok: false, error: 'Sin permisos.' };
 
   if (isTrialExpired(org)) {
@@ -208,7 +208,7 @@ export async function deleteCardAction(id: string): Promise<never> {
 
   if (!card) redirect('/app/cards');
 
-  const org = await new SupabaseOrganizationRepository().findByOwner(user.id);
+  const org = await new SupabaseOrganizationRepository().findManagedBy(user.id);
   if (!org || card.orgId !== org.id) throw new Error('Sin permisos.');
 
   await cardRepo.delete(id);

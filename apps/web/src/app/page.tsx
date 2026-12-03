@@ -1,32 +1,31 @@
 import LandingNav from '@/components/landing/nav';
 import LandingHero from '@/components/landing/hero';
-import LandingLogoBar from '@/components/landing/logo-bar';
-import LandingHowItWorks from '@/components/landing/how-it-works';
-import LandingFeatures from '@/components/landing/features';
+import LandingVisit from '@/components/landing/visit';
 import LandingPricing from '@/components/landing/pricing';
 import LandingCTA from '@/components/landing/cta';
 import LandingFooter from '@/components/landing/footer';
 import type { Metadata } from 'next';
+import { landingFont } from '@/components/landing/fonts';
+import { SmoothScroll } from '@/components/landing/smooth-scroll';
 
 export const metadata: Metadata = {
-  title: 'Sellio — Loyalty Cards para tu negocio',
+  title: 'Sellio — Tarjetas de sellos en el Wallet de tus clientes',
   description:
-    'Crea tarjetas de lealtad digitales en minutos — sin código, sin complicaciones. Fideliza a tus clientes con Sellio.',
+    'Crea la tarjeta de sellos de tu negocio y tus clientes la guardan en Apple Wallet o Google Wallet. Sin apps y gratis para empezar.',
   openGraph: {
-    title: 'Sellio — Loyalty Cards para tu negocio',
+    title: 'Sellio — Tarjetas de sellos en el Wallet de tus clientes',
     description:
-      'Crea tarjetas de lealtad digitales en minutos — sin código, sin complicaciones.',
+      'Tu tarjeta de sellos, con tu marca, en el Wallet de tus clientes.',
   },
 };
 
 export default function HomePage() {
   return (
-    <main>
+    <main className={`landing ${landingFont.variable} bg-white text-[#15120F]`} style={{ fontFamily: 'var(--font-landing), ui-sans-serif, system-ui, sans-serif' }}>
+      <SmoothScroll />
       <LandingNav />
       <LandingHero />
-      <LandingLogoBar />
-      <LandingHowItWorks />
-      <LandingFeatures />
+      <LandingVisit />
       <LandingPricing />
       <LandingCTA />
       <LandingFooter />

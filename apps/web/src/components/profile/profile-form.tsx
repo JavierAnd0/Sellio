@@ -43,12 +43,12 @@ export function ProfileForm({ initialProfile, initialOrg, userEmail = '' }: Prof
   };
 
   return (
-    <div className="rounded-2xl bg-surface shadow-sm border border-border/10 p-8 max-w-[700px]">
+    <div className="rounded-2xl bg-surface border border-border/10 p-8 max-w-[700px]">
       <div className="mb-8">
-        <h2 className="font-display text-[28px] font-black tracking-tight text-fg mb-1">
+        <h2 className="font-display text-2xl font-extrabold tracking-tight text-fg mb-1">
           {t('title')}
         </h2>
-        <p className="text-[15px] text-muted">
+        <p className="text-base text-muted">
           {t('subtitle')}
         </p>
       </div>
@@ -68,19 +68,19 @@ export function ProfileForm({ initialProfile, initialOrg, userEmail = '' }: Prof
       <form onSubmit={handleSubmit} className="flex flex-col gap-8">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-6">
           <div className="flex flex-col gap-2">
-            <label className="text-[15px] font-bold text-fg">
+            <label className="text-base font-bold text-fg">
               {t('username')} <span className="text-muted font-normal ml-1">{t('notEditable')}</span>
             </label>
             <Input
               readOnly
               disabled
               value={initialOrg?.slug || ''}
-              className="h-[46px] rounded-xl border-border/20 shadow-sm px-4 bg-surface-2/60 cursor-not-allowed opacity-80"
+              className="h-[46px] rounded-xl border-border/20 px-4 bg-surface-2/60 cursor-not-allowed opacity-80"
             />
           </div>
 
           <div className="flex flex-col gap-2">
-            <label htmlFor="email" className="text-[15px] font-bold text-fg">
+            <label htmlFor="email" className="text-base font-bold text-fg">
               {t('email')}
             </label>
             <Input
@@ -89,12 +89,12 @@ export function ProfileForm({ initialProfile, initialOrg, userEmail = '' }: Prof
               type="email"
               readOnly
               value={userEmail}
-              className="h-[46px] rounded-xl border-border/20 shadow-sm px-4 bg-surface-2/30 cursor-default"
+              className="h-[46px] rounded-xl border-border/20 px-4 bg-surface-2/30 cursor-default"
             />
           </div>
 
           <div className="flex flex-col gap-2">
-            <label htmlFor="orgName" className="text-[15px] font-bold text-fg">
+            <label htmlFor="orgName" className="text-base font-bold text-fg">
               {t('businessName')}
             </label>
             <Input
@@ -103,7 +103,7 @@ export function ProfileForm({ initialProfile, initialOrg, userEmail = '' }: Prof
               type="text"
               defaultValue={initialOrg?.name || ''}
               error={!!fieldErrors.orgName}
-              className="h-[46px] rounded-xl border-border/20 shadow-sm px-4"
+              className="h-[46px] rounded-xl border-border/20 px-4"
             />
             {fieldErrors.orgName && (
               <p className="text-xs text-error">{fieldErrors.orgName}</p>
@@ -111,7 +111,7 @@ export function ProfileForm({ initialProfile, initialOrg, userEmail = '' }: Prof
           </div>
 
           <div className="flex flex-col gap-2">
-            <label htmlFor="phone" className="text-[15px] font-bold text-fg">
+            <label htmlFor="phone" className="text-base font-bold text-fg">
               {t('phone')}
             </label>
             <Input
@@ -120,7 +120,7 @@ export function ProfileForm({ initialProfile, initialOrg, userEmail = '' }: Prof
               type="tel"
               defaultValue={initialProfile?.phone || ''}
               error={!!fieldErrors.phone}
-              className="h-[46px] rounded-xl border-border/20 shadow-sm px-4"
+              className="h-[46px] rounded-xl border-border/20 px-4"
             />
             {fieldErrors.phone && (
               <p className="text-xs text-error">{fieldErrors.phone}</p>
@@ -132,7 +132,7 @@ export function ProfileForm({ initialProfile, initialOrg, userEmail = '' }: Prof
           <Button
             type="submit"
             loading={isPending}
-            className="bg-[#E8341A] hover:bg-[#D02B13] text-white font-bold px-6 py-3.5 h-auto rounded-xl shadow-sm transition-colors text-[15px]"
+            className="bg-coral-deep hover:bg-coral-deeper text-white font-bold px-6 py-3.5 h-auto rounded-xl transition-colors text-base"
           >
             {t('saveChanges')}
           </Button>
@@ -141,8 +141,8 @@ export function ProfileForm({ initialProfile, initialOrg, userEmail = '' }: Prof
 
       {/* Preferencias */}
       <div className="mt-8 pt-8 border-t border-border/10">
-        <h3 className="text-[15px] font-bold text-fg mb-1">{tPref('title')}</h3>
-        <p className="text-[13px] text-muted mb-2">{tPref('subtitle')}</p>
+        <h3 className="text-base font-bold text-fg mb-1">{tPref('title')}</h3>
+        <p className="text-sm text-muted mb-2">{tPref('subtitle')}</p>
         <div className="divide-y divide-border/10">
           <ThemeToggle />
           <LanguageToggle />

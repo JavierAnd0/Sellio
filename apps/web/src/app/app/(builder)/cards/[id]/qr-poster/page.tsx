@@ -35,7 +35,7 @@ export default async function QRPosterPage({ params }: QRPosterPageProps) {
   if (!user) redirect('/login');
 
   const [org, card] = await Promise.all([
-    new SupabaseOrganizationRepository().findByOwner(user.id),
+    new SupabaseOrganizationRepository().findManagedBy(user.id),
     new SupabaseCardRepository().findById(id),
   ]);
 

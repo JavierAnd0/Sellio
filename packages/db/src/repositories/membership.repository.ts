@@ -1,7 +1,8 @@
 import type { IMembershipRepository, Membership } from '@sellio/domain';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { createClient } from '../server';
-import type { PointTxSource, Tables } from '../types';
+import type { Database, Json, PointTxSource, PointTxType, Tables } from '../types';
 
 type MembershipRow = Tables<'memberships'>;
 
@@ -104,7 +105,40 @@ export class SupabaseMembershipRepository implements IMembershipRepository {
     source: Extract<PointTxSource, 'manual' | 'admin'>,
     createdBy?: string,
   ): Promise<number> {
-    const db = await createClient();
+    const { newPoints } = await this.recordPointTransaction(membershipId, {
+      type: 'earn',
+      points,
+      source,
+      createdBy,
+    });
+    return newPoints;
+  }
+
+  /**
+   * Añade una fila al ledger (append-only) y sincroniza la caché de puntos.
+   * `points` es positivo para earn y negativo para redeem/adjust.
+   * Lanza `InsufficientPointsError` si el saldo quedaría negativo, y
+   * `DuplicatePointTransactionError` si `idempotencyKey` ya se usó.
+   */
+  async recordPointTransaction(
+    membershipId: string,
+    tx: {
+      type: PointTxType;
+      points: number;
+      source: PointTxSource;
+      createdBy?: string;
+      idempotencyKey?: string;
+      metadata?: Json;
+    },
+    /**
+     * Cliente con el que escribir. `memberships` no tiene política de UPDATE,
+     * así que con el cliente de sesión la caché de puntos no se actualiza:
+     * los server actions autorizan primero y pasan el cliente de servicio
+     * (mismo patrón que el check-in).
+     */
+    client?: SupabaseClient<Database>,
+  ): Promise<{ txId: string; newPoints: number }> {
+    const db = client ?? (await createClient());
 
     const { data: current, error: fetchError } = await db
       .from('memberships')
@@ -114,26 +148,52 @@ export class SupabaseMembershipRepository implements IMembershipRepository {
 
     if (fetchError || !current) throw new Error('Membership not found');
 
-    const newPoints = current.points + points;
+    if (current.points + tx.points < 0) throw new InsufficientPointsError(current.points);
 
-    const { error: txError } = await db.from('point_transactions').insert({
-      membership_id: membershipId,
-      type: 'earn' as const,
-      points,
-      source,
-      idempotency_key: crypto.randomUUID(),
-      created_by: createdBy ?? null,
-    });
+    const { data: inserted, error: txError } = await db
+      .from('point_transactions')
+      .insert({
+        membership_id: membershipId,
+        type: tx.type,
+        points: tx.points,
+        source: tx.source,
+        idempotency_key: tx.idempotencyKey ?? crypto.randomUUID(),
+        created_by: tx.createdBy ?? null,
+        metadata: tx.metadata ?? {},
+      })
+      .select('id')
+      .single();
 
-    if (txError) throw new Error(txError.message);
+    if (txError) {
+      // 23505 = unique_violation sobre idempotency_key
+      if (txError.code === '23505') throw new DuplicatePointTransactionError();
+      throw new Error(txError.message);
+    }
 
-    const { error: updateError } = await db
+    // El trigger `pt_sync_membership` suma el movimiento a la caché de forma
+    // atómica; leer el saldo resultante en vez de escribirlo evita perder
+    // sumas concurrentes (dos cajas a la vez).
+    const { data: after, error: afterError } = await db
       .from('memberships')
-      .update({ points: newPoints, last_activity_at: new Date().toISOString() })
-      .eq('id', membershipId);
+      .select('points')
+      .eq('id', membershipId)
+      .single();
+    if (afterError || !after) throw new Error(afterError?.message ?? 'Membership not found');
 
-    if (updateError) throw new Error(updateError.message);
+    return { txId: inserted.id, newPoints: after.points };
+  }
+}
 
-    return newPoints;
+export class InsufficientPointsError extends Error {
+  constructor(readonly currentPoints: number) {
+    super('Insufficient points');
+    this.name = 'InsufficientPointsError';
+  }
+}
+
+export class DuplicatePointTransactionError extends Error {
+  constructor() {
+    super('Duplicate point transaction');
+    this.name = 'DuplicatePointTransactionError';
   }
 }
