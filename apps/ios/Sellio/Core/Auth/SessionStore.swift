@@ -14,7 +14,12 @@ final class SessionStore {
 
     static let expiredNotice = "Tu sesión venció. Ingresa de nuevo."
 
-    private(set) var state: State = .loading
+    private(set) var state: State = .loading {
+        didSet { generation &+= 1 }
+    }
+
+    /// Cambia con cada transición de estado; sirve para descartar respuestas o avisos de una sesión anterior.
+    @ObservationIgnored private(set) var generation = 0
 
     @ObservationIgnored private let auth: AuthServiceProtocol
     @ObservationIgnored private let api: APIClientProtocol
@@ -34,9 +39,17 @@ final class SessionStore {
     }
 
     /// Cierra la sesión (la local y la de Supabase) y deja un aviso opcional para el login.
+    /// Idempotente: si ya está cerrada no hace nada (ni repite `auth.signOut()` ni pisa el aviso).
     func signOut(notice: String?) async {
-        await auth.signOut()
+        if case .signedOut = state { return }
         state = .signedOut(notice: notice)
+        await auth.signOut()
+    }
+
+    /// La API respondió 401. Solo cierra si no cambió la sesión desde que se detectó (`generation`).
+    func expireSession(ifGeneration expected: Int) async {
+        guard generation == expected else { return }
+        await signOut(notice: Self.expiredNotice)
     }
 
     /// Vuelve a pedir `/me`. Si ya hay sesión y falla por red, conserva el estado actual.
@@ -55,14 +68,19 @@ final class SessionStore {
     }
 
     private func loadMe(signOutOnFailure: Bool) async {
+        let started = generation
         do {
-            state = .signedIn(try await api.send(.me))
+            let me = try await api.send(.me)
+            guard generation == started else { return } // la sesión cambió mientras tanto
+            state = .signedIn(me)
         } catch let error as APIError where error.isUnauthorized {
-            await signOut(notice: Self.expiredNotice)
+            await expireSession(ifGeneration: started)
         } catch let error as APIError {
-            if signOutOnFailure { await signOut(notice: error.message) }
+            guard signOutOnFailure, generation == started else { return }
+            await signOut(notice: error.message)
         } catch {
-            if signOutOnFailure { await signOut(notice: APIError.network.message) }
+            guard signOutOnFailure, generation == started else { return }
+            await signOut(notice: APIError.network.message)
         }
     }
 }

@@ -10,7 +10,7 @@ struct SellioApp: App {
         let relay = UnauthorizedRelay()
         let publicAPI = APIClient(
             baseURL: config.mobileAPIURL,
-            tokenProvider: { throw APIError.unauthorized },
+            tokenProvider: { throw TokenError.noSession },
             onUnauthorized: {}
         )
         let auth = AuthService(config: config, publicAPI: publicAPI)
@@ -46,6 +46,8 @@ private final class UnauthorizedRelay {
 
     func fire() {
         guard let store else { return }
-        Task { await store.signOut(notice: SessionStore.expiredNotice) }
+        // La generación se lee ya (en MainActor): si antes de que corra la Task hay un inicio de sesión nuevo, no la cierra.
+        let generation = store.generation
+        Task { await store.expireSession(ifGeneration: generation) }
     }
 }

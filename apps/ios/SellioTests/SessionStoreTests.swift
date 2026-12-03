@@ -1,3 +1,4 @@
+import Auth
 import Foundation
 import Testing
 @testable import Sellio
@@ -101,5 +102,55 @@ final class FakeAPI: APIClientProtocol, @unchecked Sendable {
         let store = SessionStore(auth: FakeAuth(), api: FakeAPI(.failure(APIError(code: "x", message: "x"))))
         store.requireVerification(email: "a@b.co")
         #expect(store.state == .needsVerification(email: "a@b.co"))
+    }
+
+    @Test func signOutIsIdempotent() async throws {
+        let auth = FakeAuth()
+        let store = SessionStore(auth: auth, api: FakeAPI(.success(try loadMe())))
+        await store.bootstrap()
+        await store.signOut(notice: SessionStore.expiredNotice)
+        await store.signOut(notice: "otro aviso")
+        #expect(auth.signOutCalls == 1)
+        #expect(store.state == .signedOut(notice: SessionStore.expiredNotice))
+    }
+
+    @Test func staleUnauthorizedDoesNotSignOutFreshSession() async throws {
+        let auth = FakeAuth(); auth.storedSession = false
+        let me = try loadMe()
+        let store = SessionStore(auth: auth, api: FakeAPI(.success(me)))
+        await store.bootstrap()
+        let stale = store.generation // un 401 detectado en la sesión anterior
+        await store.refreshMe()      // el usuario inicia sesión de nuevo
+        await store.expireSession(ifGeneration: stale)
+        #expect(store.state == .signedIn(me))
+        #expect(auth.signOutCalls == 0)
+    }
+
+    @Test func unauthorizedWhileRefreshingSignsOutWithExpiredNotice() async throws {
+        let api = FakeAPI(.success(try loadMe()))
+        let auth = FakeAuth()
+        let store = SessionStore(auth: auth, api: api)
+        await store.bootstrap()
+        api.result = .failure(APIError.unauthorized)
+        await store.refreshMe()
+        #expect(store.state == .signedOut(notice: SessionStore.expiredNotice))
+        #expect(auth.signOutCalls == 1)
+    }
+}
+
+@Suite struct AuthAndConfigTests {
+    @Test func classifiesSupabaseErrors() {
+        guard case .noSession = AuthService.classify(AuthError.sessionMissing) else { Issue.record("sessionMissing"); return }
+        guard case .transport = AuthService.classify(URLError(.notConnectedToInternet)) else { Issue.record("URLError"); return }
+    }
+
+    @Test func rejectsPlaceholderConfig() {
+        let info: [String: Any] = [
+            "API_BASE_URL": "http://localhost:3000", "SUPABASE_URL": "http://127.0.0.1:54321",
+            "SUPABASE_ANON_KEY": "REPLACE_WITH_LOCAL_ANON_KEY",
+        ]
+        #expect(throws: AppConfig.ConfigError.self) { try AppConfig(info: info) }
+        var ok = info; ok["SUPABASE_ANON_KEY"] = "abc"
+        #expect(throws: Never.self) { try AppConfig(info: ok) }
     }
 }

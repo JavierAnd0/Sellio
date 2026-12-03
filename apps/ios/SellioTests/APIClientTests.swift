@@ -81,18 +81,59 @@ import Testing
         #expect(body["businessName"] as? String == "Café")
     }
 
-    @Test func missingTokenCountsAsUnauthorized() async throws {
+    @Test func noSessionIsUnauthorized() async throws {
         var called = false
         let stub = URLSession.stubbed(status: 200)
-        let client = makeClient(stub, token: { throw URLError(.userAuthenticationRequired) }, onUnauthorized: { called = true })
+        let client = makeClient(stub, token: { throw TokenError.noSession }, onUnauthorized: { called = true })
         do {
             _ = try await client.send(.me)
             Issue.record("Debió lanzar")
         } catch let error as APIError {
-            #expect(error.code == "unauthorized")
+            #expect(error.isUnauthorized)
         }
         #expect(called)
         #expect(stub.requests.isEmpty)
+    }
+
+    @Test func rejectedRefreshIsUnauthorized() async throws {
+        var called = false
+        let client = makeClient(URLSession.stubbed(status: 200), token: { throw TokenError.rejected }, onUnauthorized: { called = true })
+        await #expect(throws: APIError.self) { try await client.send(.me) }
+        #expect(called)
+    }
+
+    @Test func offlineDuringTokenRefreshIsNetworkErrorAndKeepsSession() async throws {
+        var called = false
+        let stub = URLSession.stubbed(status: 200)
+        let client = makeClient(
+            stub, token: { throw TokenError.transport(URLError(.notConnectedToInternet)) }, onUnauthorized: { called = true }
+        )
+        do {
+            _ = try await client.send(.me)
+            Issue.record("Debió lanzar")
+        } catch let error as APIError {
+            #expect(error == APIError.network)
+        }
+        #expect(!called)
+        #expect(stub.requests.isEmpty)
+
+        let bare = makeClient(stub, token: { throw URLError(.notConnectedToInternet) }, onUnauthorized: { called = true })
+        await #expect(throws: APIError.self) { try await bare.send(.me) }
+        #expect(!called)
+    }
+
+    @Test func http401IsCanonicalUnauthorizedWhateverTheBody() async throws {
+        var called = false
+        let stub = URLSession.stubbed(status: 401, body: Data(#"{"error":{"code":"weird","message":"otra cosa"}}"#.utf8))
+        let client = makeClient(stub, onUnauthorized: { called = true })
+        do {
+            _ = try await client.send(.me)
+            Issue.record("Debió lanzar")
+        } catch let error as APIError {
+            #expect(error.isUnauthorized)
+            #expect(error == APIError.unauthorized)
+        }
+        #expect(called)
     }
 
     @Test func mapsTransportFailureToNetworkError() async throws {

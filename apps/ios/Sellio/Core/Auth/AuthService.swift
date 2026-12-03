@@ -51,10 +51,31 @@ final class AuthService: AuthServiceProtocol {
     }
 
     func accessToken() async throws -> String {
-        try await supabase.auth.session.accessToken
+        do {
+            return try await supabase.auth.session.accessToken
+        } catch {
+            throw Self.classify(error)
+        }
+    }
+
+    /// Distingue "la sesión ya no sirve" de "no pude llegar al servidor".
+    static func classify(_ error: Error) -> TokenError {
+        if let authError = error as? AuthError {
+            switch authError {
+            case .sessionMissing:
+                return .noSession
+            case .api(_, _, _, let response):
+                // 400/401/403/404 del servidor de auth = refresh token inválido, usado o revocado. 5xx/429 = reintentable.
+                return [400, 401, 403, 404].contains(response.statusCode) ? .rejected : .transport(error)
+            default:
+                return .transport(error)
+            }
+        }
+        return .transport(error)
     }
 
     func signOut() async {
+        // Si falla (sin red) igual se cierra la sesión local: supabase-swift borra el Keychain al salir.
         try? await supabase.auth.signOut()
     }
 }
