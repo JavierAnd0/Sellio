@@ -8,6 +8,8 @@ protocol AuthServiceProtocol: Sendable {
     /// Registra con `POST /register`; después hay que verificar el correo con `verify`.
     func signUp(_ input: RegisterInput) async throws
     func verify(email: String, code: String) async throws
+    /// Manda un código de confirmación nuevo al correo del registro.
+    func resendSignupCode(email: String) async throws
     func sendPasswordReset(email: String) async throws
     /// Token de acceso vigente: la librería lo refresca si hace falta y lo guarda en el Keychain.
     func accessToken() async throws -> String
@@ -44,6 +46,10 @@ final class AuthService: AuthServiceProtocol {
 
     func verify(email: String, code: String) async throws {
         try await supabase.auth.verifyOTP(email: email, token: code, type: .signup)
+    }
+
+    func resendSignupCode(email: String) async throws {
+        try await supabase.auth.resend(email: email, type: .signup)
     }
 
     func sendPasswordReset(email: String) async throws {

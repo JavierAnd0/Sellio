@@ -59,3 +59,9 @@ struct AppConfig: Sendable {
         }
     }
 }
+
+/// Links públicos que la app abre en el navegador. Confirmar que existen antes de publicar (runbook de la Task 13).
+enum Links {
+    static let terms = URL(string: "https://sellio.co/terminos")!
+    static let privacy = URL(string: "https://sellio.co/privacidad")!
+}

@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct SellioApp: App {
     @State private var session: SessionStore
+    private let auth: AuthServiceProtocol
 
     init() {
         let config = AppConfig.load()
@@ -22,19 +23,13 @@ struct SellioApp: App {
         let store = SessionStore(auth: auth, api: api)
         relay.store = store
         _session = State(initialValue: store)
+        self.auth = auth
     }
 
     var body: some Scene {
         WindowGroup {
-            // Placeholder: la Task 9 lo reemplaza por el RootRouter.
-            ZStack {
-                Theme.bg.ignoresSafeArea()
-                Text("Sellio")
-                    .font(Theme.display(34))
-                    .foregroundStyle(Theme.fg)
-            }
-            .preferredColorScheme(.dark)
-            .task { await session.bootstrap() }
+            RootView(session: session, auth: auth)
+                .task { await session.bootstrap() }
         }
     }
 }

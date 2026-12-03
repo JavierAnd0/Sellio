@@ -37,6 +37,12 @@ struct SellioTextField: View {
     @Binding var text: String
     var error: String?
     var kind: Kind = .name
+    /// Para el autorrelleno de iOS (`.username` en login, `.newPassword` en registro). Si es `nil` se usa el del tipo.
+    var contentType: UITextContentType?
+    var submitLabel: SubmitLabel = .done
+    /// Permite que la pantalla pase el foco al siguiente campo.
+    var isFocused: Binding<Bool>?
+    var onSubmit: (() -> Void)?
 
     @FocusState private var focused: Bool
 
@@ -50,6 +56,14 @@ struct SellioTextField: View {
                 .foregroundStyle(Theme.fg)
                 .tint(Theme.coral)
                 .focused($focused)
+                .submitLabel(submitLabel)
+                .onSubmit { onSubmit?() }
+                .onChange(of: focused) { _, now in
+                    if isFocused?.wrappedValue != now { isFocused?.wrappedValue = now }
+                }
+                .onChange(of: isFocused?.wrappedValue) { _, now in
+                    if let now, now != focused { focused = now }
+                }
                 .padding(.horizontal, 14)
                 .frame(minHeight: 48)
                 .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.input))
@@ -76,11 +90,11 @@ struct SellioTextField: View {
         switch kind {
         case .password:
             SecureField("", text: $text)
-                .textContentType(.password)
+                .textContentType(contentType ?? .password)
         case .email:
             TextField("", text: $text)
                 .keyboardType(.emailAddress)
-                .textContentType(.emailAddress)
+                .textContentType(contentType ?? .emailAddress)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
         case .name:
