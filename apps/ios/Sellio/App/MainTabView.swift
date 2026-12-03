@@ -1,47 +1,96 @@
 import SwiftUI
 
-/// Pestañas de la app. Por ahora vacías: las Tasks 10 a 12 las llenan (Inicio, Tarjetas, Analíticas, Plan).
+/// Pestañas de la app. Tarjetas y Plan siguen vacías: las Tasks 11 y 12 las llenan.
 struct MainTabView: View {
-    enum Tab: Hashable { case home, cards, analytics, plan }
+    enum Tab: Hashable { case home, cards, stats, plan }
 
     let trialExpired: Bool
+    let businessName: String
     let session: SessionStore
+    let api: APIClientProtocol
     @State private var selection: Tab
+    @State private var showingSettings = false
+    @State private var home: HomeViewModel
+    @State private var stats: StatsViewModel
 
-    init(trialExpired: Bool, session: SessionStore) {
+    init(trialExpired: Bool, businessName: String, session: SessionStore, api: APIClientProtocol) {
         self.trialExpired = trialExpired
+        self.businessName = businessName
         self.session = session
+        self.api = api
         // La prueba vencida lleva directo a Plan.
         _selection = State(initialValue: trialExpired ? .plan : .home)
+        _home = State(initialValue: HomeViewModel(api: api))
+        _stats = State(initialValue: StatsViewModel(api: api))
     }
 
     var body: some View {
         TabView(selection: $selection) {
-            placeholder("Inicio", systemImage: "house").tag(Tab.home)
-                .tabItem { Label("Inicio", systemImage: "house") }
-            placeholder("Tarjetas", systemImage: "creditcard").tag(Tab.cards)
+            HomeView(
+                businessName: businessName, model: home,
+                openSettings: { showingSettings = true },
+                goToCards: { selection = .cards }
+            )
+            .tag(Tab.home)
+            .tabItem { Label("Inicio", systemImage: "house") }
+
+            placeholder("Tarjetas").tag(Tab.cards)
                 .tabItem { Label("Tarjetas", systemImage: "creditcard") }
-            placeholder("Analíticas", systemImage: "chart.bar").tag(Tab.analytics)
-                .tabItem { Label("Analíticas", systemImage: "chart.bar") }
-            placeholder("Plan", systemImage: "sparkles", showsSignOut: true).tag(Tab.plan)
-                .tabItem { Label("Plan", systemImage: "sparkles") }
+
+            StatsView(model: stats, seePlans: { selection = .plan })
+                .tag(Tab.stats)
+                .tabItem { Label("Estadísticas", systemImage: "chart.bar") }
+
+            placeholder("Plan", banner: trialExpired ? Self.trialBanner : nil).tag(Tab.plan)
+                .tabItem { Label("Plan", systemImage: "crown") }
         }
         .tint(Theme.coral)
+        .sheet(isPresented: $showingSettings) {
+            SettingsPlaceholderView(session: session)
+                .presentationCornerRadius(Theme.Radius.sheet)
+        }
     }
 
-    private func placeholder(_ title: String, systemImage: String, showsSignOut: Bool = false) -> some View {
+    static let trialBanner = "Tu prueba gratuita terminó. Elige un plan para seguir creando tarjetas."
+
+    private func placeholder(_ title: String, banner: String? = nil) -> some View {
         ZStack {
             Theme.bg.ignoresSafeArea()
             VStack(spacing: 24) {
-                EmptyState(title: title, message: "Muy pronto.")
-                if showsSignOut {
-                    // Provisional hasta que la Task 12 ponga "Cerrar sesión" en Plan/Ajustes.
-                    Button("Cerrar sesión") { Task { await session.signOut(notice: nil) } }
+                if let banner {
+                    Text(banner)
                         .font(Theme.body(.body, weight: .medium))
-                        .foregroundStyle(Theme.coral)
-                        .frame(minHeight: 44)
+                        .foregroundStyle(Theme.fg)
+                        .padding(16)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Theme.surfaceRaised, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
+                        .padding(.horizontal, 20)
                 }
+                EmptyState(title: title, message: "Muy pronto.")
             }
         }
+    }
+}
+
+/// Provisional hasta que la Task 12 ponga los Ajustes reales.
+private struct SettingsPlaceholderView: View {
+    let session: SessionStore
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ZStack {
+            Theme.bg.ignoresSafeArea()
+            VStack(spacing: 24) {
+                Text("Ajustes").font(Theme.display(22)).foregroundStyle(Theme.fg)
+                Button("Cerrar sesión") {
+                    dismiss()
+                    Task { await session.signOut(notice: nil) }
+                }
+                .font(Theme.body(.body, weight: .medium))
+                .foregroundStyle(Theme.coral)
+                .frame(minHeight: 44)
+            }
+        }
+        .presentationDetents([.medium])
     }
 }
