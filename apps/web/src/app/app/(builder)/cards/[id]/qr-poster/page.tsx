@@ -56,6 +56,8 @@ export default async function QRPosterPage({ params }: QRPosterPageProps) {
     qrCodeDataUrl = await QRCode.toDataURL(checkInUrl, {
       width: 600,
       margin: 1,
+      // Corrección alta: el logo del centro tapa módulos y el QR debe seguir leyéndose.
+      errorCorrectionLevel: 'H',
       color: {
         // Con el color del comercio solo si se lee sobre blanco; si no, negro para que escanee.
         dark: qrDarkColor(primaryColor),
@@ -137,15 +139,21 @@ export default async function QRPosterPage({ params }: QRPosterPageProps) {
                   </div>
                 )}
 
-                {/* Center overlay brand icon (Razor sharp branding) */}
-                <div className="absolute w-11 h-11 bg-white rounded-xl border-2 border-white shadow-md flex items-center justify-center p-0.5 overflow-hidden">
-                  <div 
-                    className="w-full h-full rounded-lg flex items-center justify-center font-display font-black text-white text-[11px]"
-                    style={{ backgroundColor: primaryColor }}
-                  >
-                    S
+                {/* Centro del QR: la marca del comercio (logo o inicial), no la de Sellio. */}
+                {qrCodeDataUrl && (
+                  <div className="absolute w-11 h-11 bg-white rounded-xl border-2 border-white shadow-md flex items-center justify-center p-0.5 overflow-hidden">
+                    {org.logoUrl ? (
+                      <img src={org.logoUrl} alt="" className="w-full h-full rounded-lg object-cover" />
+                    ) : (
+                      <div
+                        className="w-full h-full rounded-lg flex items-center justify-center font-display font-black text-white text-[13px]"
+                        style={{ backgroundColor: qrDarkColor(primaryColor) }}
+                      >
+                        {org.name.trim().slice(0, 1).toUpperCase()}
+                      </div>
+                    )}
                   </div>
-                </div>
+                )}
               </div>
 
               {/* La instrucción principal del póster: se lee de lejos y en papel. */}
