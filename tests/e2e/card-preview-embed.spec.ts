@@ -25,6 +25,17 @@ test('notifies the native app when ready', async ({ page }) => {
   await expect.poll(() => page.evaluate(() => (window as unknown as { __msgs: string[] }).__msgs)).toContain('ready');
 });
 
+test('announces it is mounted before receiving a payload', async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as unknown as { __msgs: string[]; webkit: unknown };
+    w.__msgs = [];
+    w.webkit = { messageHandlers: { sellioPreview: { postMessage: (m: string) => w.__msgs.push(m) } } };
+  });
+  await page.goto('/embed/card-preview');
+  await page.waitForFunction(() => typeof (window as unknown as { sellioSetPreview?: unknown }).sellioSetPreview === 'function');
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __msgs: string[] }).__msgs)).toEqual(['mounted']);
+});
+
 test('shows the back face and has no scrollbars', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 600 });
   await page.goto('/embed/card-preview');
