@@ -29,7 +29,6 @@ export default function Error({
         textAlign: 'center',
       }}
     >
-      <div style={{ fontSize: 64, lineHeight: 1, marginBottom: 24, opacity: 0.4, fontFamily: 'Syne, sans-serif', fontWeight: 800 }}>500</div>
       <div
         style={{
           width: 52,
@@ -57,11 +56,16 @@ export default function Error({
           letterSpacing: '-0.02em',
         }}
       >
-        Algo salió mal
+        Esta página no cargó
       </h1>
       <p style={{ fontSize: 15, color: '#88827D', maxWidth: 320, lineHeight: 1.6, marginBottom: 36 }}>
-        Ups. Tuvimos un error inesperado. Inténtalo de nuevo o vuelve al inicio.
+        Puede ser la conexión o un error nuestro. Lo que ya guardaste está a salvo. Reintenta o vuelve al inicio.
       </p>
+      {error.digest && (
+        <p style={{ fontSize: 12, color: '#88827D', marginTop: -24, marginBottom: 32 }}>
+          Si sigue pasando, comparte este código con soporte: <span style={{ fontFamily: 'monospace', color: '#F5F0EB' }}>{error.digest}</span>
+        </p>
+      )}
       <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', justifyContent: 'center' }}>
         <button
           type="button"

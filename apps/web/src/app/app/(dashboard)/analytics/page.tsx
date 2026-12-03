@@ -6,6 +6,8 @@ import { createClient } from '@sellio/db/server';
 import { SupabaseOrganizationRepository } from '@sellio/db/repositories';
 import type { OrgPlan } from '@sellio/db';
 
+import { ReloadButton } from '@/components/dashboard/reload-button';
+
 export const metadata: Metadata = { title: 'Analíticas' };
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -324,6 +326,21 @@ function EnterpriseSection({ isEnterprise }: { isEnterprise: boolean }) {
   );
 }
 
+const PAGE_SIZE = 1000;
+
+/** Pide una consulta página por página hasta traer todas sus filas. */
+async function fetchAllRows<T>(
+  page: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: unknown }>,
+): Promise<{ data: T[]; error: unknown }> {
+  const rows: T[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await page(from, from + PAGE_SIZE - 1);
+    if (error) return { data: [], error };
+    rows.push(...((data ?? []) as T[]));
+    if (!data || data.length < PAGE_SIZE) return { data: rows, error: null };
+  }
+}
+
 // ── Main page ─────────────────────────────────────────────────────────────────
 
 export default async function AnalyticsPage() {
@@ -353,8 +370,8 @@ export default async function AnalyticsPage() {
   const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
   const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
-  // Fetch org's cards directly
-  const { data: cardsRaw } = await db
+  // Si algo no carga, la pantalla lo dice: un fallo nunca se muestra como cero.
+  const { data: cardsRaw, error: cardsError } = await db
     .from('cards')
     .select('id, name, points_for_reward, points_per_checkin')
     .eq('org_id', org.id)
@@ -363,41 +380,60 @@ export default async function AnalyticsPage() {
   const orgCards = cardsRaw ?? [];
   const cardIds = orgCards.map((c) => c.id);
 
-  // Parallel data fetch
-  const [
-    membershipsRes,
-    customersCountRes,
-    redemptionsRes,
-    cohortRes,
-  ] = await Promise.all([
+  type MembershipRow = { id: string; card_id: string; joined_at: string; last_activity_at: string | null; points: number };
+  type TxRow = { membership_id: string; type: string; source: string; points: number; created_at: string };
+
+  // Todas las filas, por páginas: Supabase devuelve como máximo 1.000 por consulta y
+  // un total calculado con la primera página no es el total.
+  const [membershipsRes, customersCountRes, redemptionsRes, cohortRes, txRes] = await Promise.all([
     cardIds.length > 0
-      ? db.from('memberships').select('id, card_id, joined_at, last_activity_at, points').in('card_id', cardIds)
-      : Promise.resolve({ data: [] as Array<{ id: string; card_id: string; joined_at: string; last_activity_at: string | null; points: number }>, error: null }),
+      ? fetchAllRows<MembershipRow>((from, to) =>
+          db
+            .from('memberships')
+            .select('id, card_id, joined_at, last_activity_at, points')
+            .in('card_id', cardIds)
+            .order('id')
+            .range(from, to),
+        )
+      : Promise.resolve({ data: [] as MembershipRow[], error: null }),
     db.from('customers').select('*', { count: 'exact', head: true }).eq('org_id', org.id),
     cardIds.length > 0
-      ? db.from('redemptions')
-          .select('id, membership_id, redeemed_at, memberships!inner(card_id)')
+      ? db
+          .from('redemptions')
+          .select('id, memberships!inner(card_id)', { count: 'exact', head: true })
           .in('memberships.card_id', cardIds)
           .gte('redeemed_at', startOfMonth.toISOString())
-      : Promise.resolve({ data: [], error: null }),
+      : Promise.resolve({ count: 0, error: null }),
     db.rpc('get_cohort_retention', { p_org_id: org.id }),
+    cardIds.length > 0
+      ? fetchAllRows<TxRow>((from, to) =>
+          db
+            .from('point_transactions')
+            .select('membership_id, type, source, points, created_at, memberships!inner(card_id)')
+            .in('memberships.card_id', cardIds)
+            .gte('created_at', thirtyDaysAgo.toISOString())
+            .order('created_at')
+            .range(from, to),
+        )
+      : Promise.resolve({ data: [] as TxRow[], error: null }),
   ]);
+
+  if (cardsError || membershipsRes.error || customersCountRes.error || redemptionsRes.error || cohortRes.error || txRes.error) {
+    return (
+      <div className="mx-auto max-w-3xl px-6 py-8">
+        <h1 className="font-display text-2xl font-extrabold tracking-tight text-fg sm:text-4xl">Analíticas</h1>
+        <div role="alert" className="mt-6 rounded-xl border border-border/10 bg-surface p-5 text-sm text-fg">
+          No pudimos cargar las analíticas de {org.name}, así que no mostramos cifras incompletas.{' '}
+          <ReloadButton />
+        </div>
+      </div>
+    );
+  }
 
   const memberships = membershipsRes.data ?? [];
   const cohorts = cohortRes.data ?? [];
-  const membershipIds = memberships.map((m) => m.id);
   const totalCustomers = customersCountRes.count ?? 0;
-  const redemptionsThisMonth = (redemptionsRes.data ?? []).length;
-
-  // Fetch transactions (last 30 days)
-  const txRes = membershipIds.length > 0
-    ? await db
-        .from('point_transactions')
-        .select('membership_id, type, source, points, created_at')
-        .in('membership_id', membershipIds.slice(0, 500)) // safety limit for large orgs
-        .gte('created_at', thirtyDaysAgo.toISOString())
-    : { data: [] };
-
+  const redemptionsThisMonth = redemptionsRes.count ?? 0;
   const txLast30 = txRes.data ?? [];
 
   // ── Aggregations ────────────────────────────────────────────────────────────
