@@ -30,6 +30,17 @@ function getErrorCode(error: unknown): string | undefined {
   return undefined;
 }
 
+function orgCreateFailure(error: unknown): RegisterResult {
+  const code = getErrorCode(error);
+  if (code === 'org_insert_blocked') {
+    return { ok: false, error: 'No hay permisos para crear organizaciones (RLS). Ejecuta migraciones y revisa políticas.' };
+  }
+  if (code === 'org_members_bootstrap_blocked') {
+    return { ok: false, error: 'No se pudo vincular tu usuario al negocio. Aplica la migración de bootstrap de organization_members.' };
+  }
+  return { ok: false, error: 'No se pudo crear tu organización. Intenta de nuevo.' };
+}
+
 export async function registerAccount(
   db: SupabaseClient<Database>,
   input: unknown,
@@ -81,6 +92,11 @@ export async function registerAccount(
     return { ok: false, error: authError?.message ?? 'Error al crear la cuenta' };
   }
 
+  // Con confirmación de email, Supabase no da error si el email ya existe: devuelve identities vacío.
+  if (data.user.identities?.length === 0) {
+    return { ok: false, error: 'Este email ya está registrado', field: 'email' };
+  }
+
   const newUser = data.user;
 
   if (invitation && adminDb) {
@@ -101,39 +117,24 @@ export async function registerAccount(
     // Consume invitation
     await adminDb.from('invitations').delete().eq('id', invitation.id);
   } else {
-    // Create new organization
+    // Create new organization. Sin sesión (confirmación de email pendiente) RLS
+    // bloquearía al usuario; el dueño sale del signUp, así que se usa service role.
     const orgRepo = new SupabaseOrganizationRepository();
+    const orgDb = createAdminClient();
     const baseSlug = deriveSlug(businessName!);
 
     const tryCreateOrg = async (slug: string) =>
-      orgRepo.create({ ownerId: newUser.id, name: businessName!, slug });
+      orgRepo.create({ ownerId: newUser.id, name: businessName!, slug }, orgDb);
 
     try {
       await tryCreateOrg(baseSlug);
     } catch (firstError) {
-      if (getErrorCode(firstError) === 'slug_taken') {
-        const suffix = Math.random().toString(36).slice(2, 5);
-        try {
-          await tryCreateOrg(`${baseSlug.slice(0, 37)}-${suffix}`);
-        } catch (secondError) {
-          const secondCode = getErrorCode(secondError);
-          if (secondCode === 'org_insert_blocked') {
-            return { ok: false, error: 'No hay permisos para crear organizaciones (RLS). Ejecuta migraciones y revisa políticas.' };
-          }
-          if (secondCode === 'org_members_bootstrap_blocked') {
-            return { ok: false, error: 'No se pudo vincular tu usuario al negocio. Aplica la migración de bootstrap de organization_members.' };
-          }
-          return { ok: false, error: 'No se pudo crear tu organización. Intenta de nuevo.' };
-        }
-      } else {
-        const firstCode = getErrorCode(firstError);
-        if (firstCode === 'org_insert_blocked') {
-          return { ok: false, error: 'No hay permisos para crear organizaciones (RLS). Ejecuta migraciones y revisa políticas.' };
-        }
-        if (firstCode === 'org_members_bootstrap_blocked') {
-          return { ok: false, error: 'No se pudo vincular tu usuario al negocio. Aplica la migración de bootstrap de organization_members.' };
-        }
-        return { ok: false, error: 'No se pudo crear tu organización. Intenta de nuevo.' };
+      if (getErrorCode(firstError) !== 'slug_taken') return orgCreateFailure(firstError);
+      const suffix = Math.random().toString(36).slice(2, 5);
+      try {
+        await tryCreateOrg(`${baseSlug.slice(0, 37)}-${suffix}`);
+      } catch (secondError) {
+        return orgCreateFailure(secondError);
       }
     }
   }

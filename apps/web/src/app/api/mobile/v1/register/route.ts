@@ -40,7 +40,7 @@ export async function POST(request: Request): Promise<Response> {
       return mobileError('invalid_input', result.error, status, result.field);
     }
 
-    return mobileJson({ needsVerification: true, email: String(raw.email) }, 201);
+    return mobileJson({ needsVerification: true, email: typeof raw.email === 'string' ? raw.email : '' }, 201);
   } catch (error) {
     console.error('[mobile register] unexpected error:', error);
     return mobileError('server_error', GENERIC_ERROR, 500);
