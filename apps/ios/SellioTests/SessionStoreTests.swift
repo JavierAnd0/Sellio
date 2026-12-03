@@ -11,6 +11,7 @@ final class FakeAuth: AuthServiceProtocol {
     func signIn(email: String, password: String) async throws { storedSession = true }
     func signUp(_ input: RegisterInput) async throws {}
     func verify(email: String, code: String) async throws {}
+    func resendSignupCode(email: String) async throws {}
     func sendPasswordReset(email: String) async throws {}
     func accessToken() async throws -> String { "token" }
     func signOut() async { signOutCalls += 1; storedSession = false }
