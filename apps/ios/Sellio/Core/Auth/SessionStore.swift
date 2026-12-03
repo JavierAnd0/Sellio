@@ -64,8 +64,12 @@ final class SessionStore {
         await loadMe(signOutOnFailure: !isSignedIn)
     }
 
+    /// `false` si al pasar a verificar no se pudo mandar el código (la pantalla deja reenviar sin esperar).
+    @ObservationIgnored private(set) var verificationCodeSent = true
+
     /// Tras registrarse: falta confirmar el correo.
-    func requireVerification(email: String) {
+    func requireVerification(email: String, codeSent: Bool = true) {
+        verificationCodeSent = codeSent
         state = .needsVerification(email: email)
     }
 

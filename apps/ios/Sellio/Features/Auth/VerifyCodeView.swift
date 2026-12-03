@@ -14,14 +14,20 @@ final class VerifyCodeViewModel {
     private(set) var info: String?
     /// Arranca en 60: el código acaba de salir (registro) o de reenviarse (login sin confirmar).
     private(set) var secondsLeft = VerifyCodeViewModel.resendCooldown
+    private(set) var isResending = false
 
     @ObservationIgnored private let auth: AuthServiceProtocol
     @ObservationIgnored private let session: SessionStore
 
-    init(email: String, auth: AuthServiceProtocol, session: SessionStore) {
+    /// - Parameter codeSent: `false` si el código no pudo salir; entonces se puede reenviar ya y se avisa.
+    init(email: String, auth: AuthServiceProtocol, session: SessionStore, codeSent: Bool = true) {
         self.email = email
         self.auth = auth
         self.session = session
+        if !codeSent {
+            secondsLeft = 0
+            banner = "No pudimos enviarte el código. Toca “Reenviar código” para recibirlo."
+        }
     }
 
     var isComplete: Bool { code.count == Self.codeLength }
@@ -53,8 +59,11 @@ final class VerifyCodeViewModel {
     }
 
     func resend() async {
-        guard canResend else { return }
+        // `isResending` evita que dos toques seguidos manden dos correos.
+        guard canResend, !isResending else { return }
+        isResending = true
         banner = nil
+        defer { isResending = false }
         do {
             try await auth.resendSignupCode(email: email)
             secondsLeft = Self.resendCooldown
@@ -75,7 +84,7 @@ struct VerifyCodeView: View {
     @FocusState private var codeFocused: Bool
 
     init(email: String, auth: AuthServiceProtocol, session: SessionStore) {
-        _model = State(initialValue: VerifyCodeViewModel(email: email, auth: auth, session: session))
+        _model = State(initialValue: VerifyCodeViewModel(email: email, auth: auth, session: session, codeSent: session.verificationCodeSent))
     }
 
     var body: some View {
