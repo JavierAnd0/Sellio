@@ -6,7 +6,18 @@ import { createClient } from '@sellio/db/server';
 import { SupabaseOrganizationRepository } from '@sellio/db/repositories';
 import type { OrgPlan } from '@sellio/db';
 
+import { loadAnalytics } from '@/lib/analytics/compute';
+
 export const metadata: Metadata = { title: 'Analíticas' };
+
+// Un solo tono en pasos de opacidad: el coral marca el canal principal, el resto en crema.
+const SOURCE_COLORS: Record<string, string> = {
+  checkin: '#E8341A',
+  manual: 'rgb(var(--fg) / 0.7)',
+  referral: 'rgb(var(--fg) / 0.5)',
+  admin: 'rgb(var(--fg) / 0.35)',
+  import: 'rgb(var(--fg) / 0.2)',
+};
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -347,129 +358,17 @@ export default async function AnalyticsPage() {
     );
   }
 
-  // ── Data fetching ───────────────────────────────────────────────────────────
-
   const now = new Date();
-  const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-  const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+  const {
+    totalMembers, newThisMonth, checkinsThisMonth, pointsIssuedThisMonth, redemptionsThisMonth,
+    activeMembers, activityRate, totalCustomers, membersByDay, txByHour, txByDayOfWeek,
+    sourceBreakdown: sourceRows, cardStats, cohorts,
+  } = await loadAnalytics(db, org.id, now);
 
-  // Fetch org's cards directly
-  const { data: cardsRaw } = await db
-    .from('cards')
-    .select('id, name, points_for_reward, points_per_checkin')
-    .eq('org_id', org.id)
-    .eq('active', true);
-
-  const orgCards = cardsRaw ?? [];
-  const cardIds = orgCards.map((c) => c.id);
-
-  // Parallel data fetch
-  const [
-    membershipsRes,
-    customersCountRes,
-    redemptionsRes,
-    cohortRes,
-  ] = await Promise.all([
-    cardIds.length > 0
-      ? db.from('memberships').select('id, card_id, joined_at, last_activity_at, points').in('card_id', cardIds)
-      : Promise.resolve({ data: [] as Array<{ id: string; card_id: string; joined_at: string; last_activity_at: string | null; points: number }>, error: null }),
-    db.from('customers').select('*', { count: 'exact', head: true }).eq('org_id', org.id),
-    cardIds.length > 0
-      ? db.from('redemptions')
-          .select('id, membership_id, redeemed_at, memberships!inner(card_id)')
-          .in('memberships.card_id', cardIds)
-          .gte('redeemed_at', startOfMonth.toISOString())
-      : Promise.resolve({ data: [], error: null }),
-    db.rpc('get_cohort_retention', { p_org_id: org.id }),
-  ]);
-
-  const memberships = membershipsRes.data ?? [];
-  const cohorts = cohortRes.data ?? [];
-  const membershipIds = memberships.map((m) => m.id);
-  const totalCustomers = customersCountRes.count ?? 0;
-  const redemptionsThisMonth = (redemptionsRes.data ?? []).length;
-
-  // Fetch transactions (last 30 days)
-  const txRes = membershipIds.length > 0
-    ? await db
-        .from('point_transactions')
-        .select('membership_id, type, source, points, created_at')
-        .in('membership_id', membershipIds.slice(0, 500)) // safety limit for large orgs
-        .gte('created_at', thirtyDaysAgo.toISOString())
-    : { data: [] };
-
-  const txLast30 = txRes.data ?? [];
-
-  // ── Aggregations ────────────────────────────────────────────────────────────
-
-  // This month subset
-  const txThisMonth = txLast30.filter((t) => new Date(t.created_at) >= startOfMonth);
-
-  // KPIs
-  const totalMembers = memberships.length;
-  const newThisMonth = memberships.filter((m) => new Date(m.joined_at) >= startOfMonth).length;
-  const checkinsThisMonth = txThisMonth.filter((t) => t.source === 'checkin').length;
-  const pointsIssuedThisMonth = txThisMonth.filter((t) => t.type === 'earn').reduce((s, t) => s + t.points, 0);
-  const activeMembers = memberships.filter((m) => m.last_activity_at && new Date(m.last_activity_at) >= thirtyDaysAgo).length;
-  const activityRate = totalMembers > 0 ? Math.round((activeMembers / totalMembers) * 100) : 0;
-
-  // New members per day (last 30 days)
-  const last30Days = Array.from({ length: 30 }, (_, i) => {
-    const d = new Date(thirtyDaysAgo);
-    d.setDate(d.getDate() + i);
-    return d.toISOString().split('T')[0]!;
-  });
-
-  const membersByDay = last30Days.map((day) => ({
-    label: day.slice(8), // DD
-    value: memberships.filter((m) => m.joined_at.startsWith(day)).length,
-  }));
-
-  // Transactions per hour (UTC)
-  const txByHour = Array.from({ length: 24 }, (_, h) => ({
-    label: h % 6 === 0 ? `${h}h` : '',
-    value: txLast30.filter((t) => new Date(t.created_at).getUTCHours() === h).length,
-  }));
-
-  // Transactions by day of week
-  const DAY_LABELS = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
-  const txByDayOfWeek = DAY_LABELS.map((label, i) => ({
-    label,
-    value: txLast30.filter((t) => new Date(t.created_at).getUTCDay() === i).length,
-  }));
-
-  // Source breakdown
-  const SOURCE_META: Record<string, { label: string; color: string }> = {
-    checkin:  { label: 'Check-in',    color: '#E8341A' },
-    // Un solo tono en pasos de opacidad: el coral marca el canal principal, el resto en crema.
-    manual:   { label: 'Manual',      color: 'rgb(var(--fg) / 0.7)' },
-    referral: { label: 'Referido',    color: 'rgb(var(--fg) / 0.5)' },
-    admin:    { label: 'Admin',       color: 'rgb(var(--fg) / 0.35)' },
-    import:   { label: 'Importación', color: 'rgb(var(--fg) / 0.2)' },
-  };
-  const totalTx = txLast30.length;
-  const sourceBreakdown = Object.entries(SOURCE_META).map(([key, meta]) => ({
-    ...meta,
-    value: txLast30.filter((t) => t.source === key).length,
-  })).filter((s) => s.value > 0);
-
-  // Per-card stats
-  const cardStats = orgCards.map((card) => {
-    const cardMemberships = memberships.filter((m) => m.card_id === card.id);
-    const cardMembershipIds = new Set(cardMemberships.map((m) => m.id));
-    const cardTxMonth = txThisMonth.filter((t) => cardMembershipIds.has(t.membership_id));
-    const totalPoints = cardMemberships.reduce((s, m) => s + m.points, 0);
-    return {
-      name: card.name,
-      members: cardMemberships.length,
-      totalPoints,
-      checkinsMonth: cardTxMonth.filter((t) => t.source === 'checkin').length,
-      active: cardMemberships.filter((m) => m.last_activity_at && new Date(m.last_activity_at) >= thirtyDaysAgo).length,
-    };
-  });
-
-  // Peak hour
+  // Total de movimientos de los últimos 30 días (suma de las 24 cubetas por hora).
+  const totalTx = txByHour.reduce((s, h) => s + h.value, 0);
   const peakHour = txByHour.reduce((best, h, i) => h.value > txByHour[best]!.value ? i : best, 0);
+  const sourceBreakdown = sourceRows.map((s) => ({ ...s, color: SOURCE_COLORS[s.key] ?? 'rgb(var(--fg) / 0.2)' }));
 
   // ── Render ──────────────────────────────────────────────────────────────────
 
@@ -553,13 +452,13 @@ export default async function AnalyticsPage() {
         <div style={cardStyle}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14 }}>
             <SectionTitle>Actividad por hora (UTC)</SectionTitle>
-            {txLast30.length > 0 && (
+            {totalTx > 0 && (
               <span style={{ fontSize: 11, color: '#E8341A', fontWeight: 700, background: 'rgba(232,52,26,0.1)', borderRadius: 6, padding: '3px 8px' }}>
                 Pico: {peakHour}h
               </span>
             )}
           </div>
-          {txLast30.length === 0 ? (
+          {totalTx === 0 ? (
             <div style={{ height: 108, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'rgb(var(--muted))', fontSize: 12 }}>Sin datos aún</div>
           ) : (
             <BarChart data={txByHour} color="rgb(var(--fg) / 0.7)" height={90} showLabels />
@@ -572,7 +471,7 @@ export default async function AnalyticsPage() {
         {/* Day of week */}
         <div style={cardStyle}>
           <SectionTitle>Actividad por día de la semana</SectionTitle>
-          {txLast30.length === 0 ? (
+          {totalTx === 0 ? (
             <div style={{ height: 108, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'rgb(var(--muted))', fontSize: 12 }}>Sin datos aún</div>
           ) : (
             <BarChart data={txByDayOfWeek} color="rgb(var(--fg) / 0.7)" height={90} />
@@ -650,16 +549,16 @@ export default async function AnalyticsPage() {
               </thead>
               <tbody>
                 {cohorts.map((row, i) => {
-                  const month = new Date(row.cohort_month).toLocaleDateString('es-CO', { month: 'short', year: 'numeric' });
+                  const month = new Date(row.cohortMonth).toLocaleDateString('es-CO', { month: 'short', year: 'numeric' });
                   // Retención como escala de un solo tono: más retención, más coral.
                   const retBg = (pct: number) => `rgb(232 52 26 / ${pct > 0 ? 0.08 + (Math.min(pct, 100) / 100) * 0.32 : 0})`;
                   return (
-                    <tr key={row.cohort_month} style={{ borderBottom: i < cohorts.length - 1 ? '1px solid rgb(var(--border) / 0.04)' : 'none' }}>
+                    <tr key={row.cohortMonth} style={{ borderBottom: i < cohorts.length - 1 ? '1px solid rgb(var(--border) / 0.04)' : 'none' }}>
                       <td style={{ padding: '12px 18px', fontWeight: 600, color: 'rgb(var(--fg))' }}>{month}</td>
-                      <td style={{ padding: '12px 18px', textAlign: 'center', color: 'rgb(var(--muted))' }}>{row.new_users}</td>
-                      {([row.m1_retention, row.m2_retention, row.m3_retention] as number[]).map((r, ri) => (
+                      <td style={{ padding: '12px 18px', textAlign: 'center', color: 'rgb(var(--muted))' }}>{row.newUsers}</td>
+                      {([row.m1, row.m2, row.m3] as number[]).map((r, ri) => (
                         <td key={ri} style={{ padding: '12px 18px', textAlign: 'center' }}>
-                          {row.new_users > 0 ? (
+                          {row.newUsers > 0 ? (
                             <span style={{
                               display: 'inline-block', minWidth: 48,
                               background: retBg(r),
