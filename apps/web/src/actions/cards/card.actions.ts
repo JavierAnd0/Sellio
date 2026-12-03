@@ -63,7 +63,7 @@ export async function createCardAction(formData: FormData): Promise<CreateCardRe
 
   if (!user) redirect('/login');
 
-  const org = await new SupabaseOrganizationRepository().findByOwner(user.id);
+  const org = await new SupabaseOrganizationRepository().findManagedBy(user.id);
   if (!org) return { ok: false, error: 'Organización no encontrada.' };
 
   if (isTrialExpired(org)) {
@@ -96,6 +96,17 @@ export async function createCardAction(formData: FormData): Promise<CreateCardRe
       maxMembers: maxMembers ?? null,
       design: { primaryColor: org.primaryColor, ...parseDesign(design) },
     });
+
+    // Track onboarding completion on first card creation
+    const existingCards = await new SupabaseCardRepository().findByOrg(org.id);
+    if (existingCards.length === 1) {
+      await db
+        .from('organizations')
+        .update({ onboarding_completed_at: new Date().toISOString() })
+        .eq('id', org.id)
+        .is('onboarding_completed_at', null);
+    }
+
     return { ok: true, cardId: card.id };
   } catch {
     return { ok: false, error: 'Error al crear la tarjeta. Intenta de nuevo.' };
@@ -137,7 +148,7 @@ export async function updateCardAction(
 
   if (!card) return { ok: false, error: 'Tarjeta no encontrada.' };
 
-  const org = await new SupabaseOrganizationRepository().findByOwner(user.id);
+  const org = await new SupabaseOrganizationRepository().findManagedBy(user.id);
   if (!org || card.orgId !== org.id) return { ok: false, error: 'Sin permisos.' };
 
   if (isTrialExpired(org)) {
@@ -197,7 +208,7 @@ export async function deleteCardAction(id: string): Promise<never> {
 
   if (!card) redirect('/app/cards');
 
-  const org = await new SupabaseOrganizationRepository().findByOwner(user.id);
+  const org = await new SupabaseOrganizationRepository().findManagedBy(user.id);
   if (!org || card.orgId !== org.id) throw new Error('Sin permisos.');
 
   await cardRepo.delete(id);

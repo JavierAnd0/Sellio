@@ -1,6 +1,6 @@
 'use client';
 
-import { Sparkle } from 'lucide-react';
+import { CircleHelp } from 'lucide-react';
 
 export function HelpTourButton() {
   return (
@@ -11,9 +11,10 @@ export function HelpTourButton() {
           window.dispatchEvent(new CustomEvent('start-sellio-tour'));
         }
       }}
-      className="text-xs font-bold text-[#E8341A] hover:text-[#D02B13] bg-[#E8341A]/5 hover:bg-[#E8341A]/10 border border-[#E8341A]/10 px-3 py-1.5 rounded-xl flex items-center gap-1.5 self-start sm:self-auto transition-colors shadow-sm"
+            className="inline-flex h-11 min-w-11 items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-border/15 text-sm font-semibold text-fg transition-colors hover:border-border/30 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral focus-visible:ring-offset-2 focus-visible:ring-offset-bg px-3 sm:px-4 md:h-10"
     >
-      <Sparkle size={14} /> Ayuda interactiva
+      <CircleHelp size={16} aria-hidden />
+      Ayuda
     </button>
   );
 }

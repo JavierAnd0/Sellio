@@ -32,12 +32,12 @@ export function SecurityForm() {
   };
 
   return (
-    <div className="rounded-2xl bg-surface shadow-sm border border-border/10 p-8 max-w-[560px]">
+    <div className="rounded-2xl bg-surface border border-border/10 p-8 max-w-[560px]">
       <div className="mb-8">
-        <h2 className="font-display text-[28px] font-black tracking-tight text-fg mb-1">
+        <h2 className="font-display text-2xl font-extrabold tracking-tight text-fg mb-1">
           Contraseña
         </h2>
-        <p className="text-[15px] text-muted">
+        <p className="text-base text-muted">
           Cambia tu contraseña de acceso a la plataforma.
         </p>
       </div>
@@ -56,7 +56,7 @@ export function SecurityForm() {
 
       <form onSubmit={handleSubmit} className="space-y-6">
         <div className="flex flex-col gap-2">
-          <label htmlFor="currentPassword" className="text-[15px] font-bold text-fg">
+          <label htmlFor="currentPassword" className="text-base font-bold text-fg">
             Contraseña actual
           </label>
           <Input
@@ -66,7 +66,7 @@ export function SecurityForm() {
             autoComplete="current-password"
             placeholder="••••••••"
             error={!!fieldErrors.currentPassword}
-            className="h-[46px] rounded-xl border-border/20 shadow-sm px-4"
+            className="h-[46px] rounded-xl border-border/20 px-4"
           />
           {fieldErrors.currentPassword && (
             <p className="text-xs text-error">{fieldErrors.currentPassword}</p>
@@ -74,7 +74,7 @@ export function SecurityForm() {
         </div>
 
         <div className="flex flex-col gap-2">
-          <label htmlFor="newPassword" className="text-[15px] font-bold text-fg">
+          <label htmlFor="newPassword" className="text-base font-bold text-fg">
             Nueva contraseña
           </label>
           <Input
@@ -84,7 +84,7 @@ export function SecurityForm() {
             autoComplete="new-password"
             placeholder="••••••••"
             error={!!fieldErrors.newPassword}
-            className="h-[46px] rounded-xl border-border/20 shadow-sm px-4"
+            className="h-[46px] rounded-xl border-border/20 px-4"
           />
           {fieldErrors.newPassword && (
             <p className="text-xs text-error">{fieldErrors.newPassword}</p>
@@ -92,7 +92,7 @@ export function SecurityForm() {
         </div>
 
         <div className="flex flex-col gap-2">
-          <label htmlFor="confirmPassword" className="text-[15px] font-bold text-fg">
+          <label htmlFor="confirmPassword" className="text-base font-bold text-fg">
             Confirmar nueva contraseña
           </label>
           <Input
@@ -102,7 +102,7 @@ export function SecurityForm() {
             autoComplete="new-password"
             placeholder="••••••••"
             error={!!fieldErrors.confirmPassword}
-            className="h-[46px] rounded-xl border-border/20 shadow-sm px-4"
+            className="h-[46px] rounded-xl border-border/20 px-4"
           />
           {fieldErrors.confirmPassword && (
             <p className="text-xs text-error">{fieldErrors.confirmPassword}</p>
@@ -113,7 +113,7 @@ export function SecurityForm() {
           <Button 
             type="submit" 
             loading={isPending}
-            className="bg-[#E8341A] hover:bg-[#D02B13] text-white font-bold px-6 py-3.5 h-auto rounded-xl shadow-sm transition-colors text-[15px]"
+            className="bg-coral-deep hover:bg-coral-deeper text-white font-bold px-6 py-3.5 h-auto rounded-xl transition-colors text-base"
           >
             Actualizar contraseña
           </Button>

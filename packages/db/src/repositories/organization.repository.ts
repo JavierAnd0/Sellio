@@ -5,8 +5,7 @@ import type {
   UpdateOrganizationInput,
 } from '@sellio/domain';
 
-import { createClient } from '../server';
-import type { Tables } from '../types';
+import type { OrgRole, Tables } from '../types';
 
 type OrgRow = Tables<'organizations'>;
 
@@ -28,6 +27,7 @@ export function orgRowToEntity(row: OrgRow): Organization {
 
 export class SupabaseOrganizationRepository implements IOrganizationRepository {
   async create(input: CreateOrganizationInput): Promise<Organization> {
+    const { createClient } = await import('../server');
     const db = await createClient();
     const orgId = crypto.randomUUID();
 
@@ -73,6 +73,7 @@ export class SupabaseOrganizationRepository implements IOrganizationRepository {
   }
 
   async findByOwner(userId: string): Promise<Organization | null> {
+    const { createClient } = await import('../server');
     const db = await createClient();
 
     const { data, error } = await db
@@ -88,7 +89,40 @@ export class SupabaseOrganizationRepository implements IOrganizationRepository {
     return orgRowToEntity(data as OrgRow);
   }
 
+  /**
+   * Organización a la que pertenece el usuario con cualquier rol (owner,
+   * admin o cashier) y su rol. Si pertenece a varias, prioriza la que es suya.
+   */
+  async findForMember(userId: string): Promise<{ org: Organization; role: OrgRole } | null> {
+    const { createClient } = await import('../server');
+    const db = await createClient();
+
+    const { data, error } = await db
+      .from('organizations')
+      .select('*, organization_members!inner(role)')
+      .eq('organization_members.user_id', userId);
+
+    if (error) throw new Error(error.message);
+    const rows = (data ?? []) as (OrgRow & { organization_members: { role: OrgRole }[] })[];
+    if (rows.length === 0) return null;
+
+    const rank: Record<OrgRole, number> = { owner: 0, admin: 1, cashier: 2 };
+    const roleOf = (r: (typeof rows)[number]) => r.organization_members[0]?.role ?? 'cashier';
+    const best = [...rows].sort((a, b) => rank[roleOf(a)] - rank[roleOf(b)])[0]!;
+    return { org: orgRowToEntity(best), role: roleOf(best) };
+  }
+
+  /**
+   * Organización que el usuario puede administrar (owner o admin). Los
+   * cajeros no administran: devuelve null para ellos.
+   */
+  async findManagedBy(userId: string): Promise<Organization | null> {
+    const member = await this.findForMember(userId);
+    return member && member.role !== 'cashier' ? member.org : null;
+  }
+
   async findBySlug(slug: string): Promise<Organization | null> {
+    const { createClient } = await import('../server');
     const db = await createClient();
 
     const { data, error } = await db
@@ -104,6 +138,7 @@ export class SupabaseOrganizationRepository implements IOrganizationRepository {
   }
 
   async update(id: string, updates: UpdateOrganizationInput): Promise<Organization> {
+    const { createClient } = await import('../server');
     const db = await createClient();
 
     const dbUpdates: Partial<OrgRow> = {};

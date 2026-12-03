@@ -1,10 +1,11 @@
 {
   "nav": {
     "menu": "Menu",
-    "dashboard": "Dashboard",
+    "dashboard": "Home",
     "cards": "Cards",
     "customers": "Customers",
     "analytics": "Analytics",
+    "campaigns": "Campaigns",
     "settings": "Settings"
   },
   "sidebar": {
@@ -14,12 +15,12 @@
     "readOnly": "Read only — upgrade your plan",
     "daysLeft": "{days} days left",
     "oneDay": "1 day left",
-    "clients": "{count} customers",
+    "clients": "{count, plural, one {# customer} other {# customers}}",
     "cards": "{count} card",
     "cardsPlural": "{count} cards",
-    "noLimits": "✦ No active limits",
+    "noLimits": "No active limits",
     "upgradeButton": "Upgrade plan →",
-    "aboutToExpire": "⚠ Your trial is about to expire",
+    "aboutToExpire": "Your trial is about to expire",
     "upgradeWhenReady": "Upgrade when you're ready"
   },
   "topbar": {
@@ -27,7 +28,7 @@
     "signOut": "Sign out",
     "myProfile": "My profile",
     "routes": {
-      "dashboard": "Overview",
+      "dashboard": "Home",
       "settings": "Settings",
       "profile": "Profile",
       "cards": "Cards",

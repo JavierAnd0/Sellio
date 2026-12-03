@@ -30,15 +30,25 @@ export function DeleteCardModal({ cardId, cardName, memberCount, onClose }: Dele
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
     >
-      <div className="w-full max-w-[520px] overflow-hidden rounded-[24px] bg-white shadow-2xl dark:bg-surface-2">
+      <button
+        type="button"
+        aria-label="Cerrar modal"
+        className="absolute inset-0 bg-black/60"
+        onClick={onClose}
+      />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="delete-card-title"
+        className="relative w-full max-w-[520px] overflow-hidden rounded-[20px] border border-border/10 bg-surface"
+      >
         {/* Header */}
         <div className="flex items-center justify-between bg-[#E8341A] px-6 py-4">
           <div className="flex items-center gap-2.5">
             <AlertTriangle size={18} className="text-white" />
-            <span className="font-display text-[17px] font-black text-white">Advertencia</span>
+            <span id="delete-card-title" className="font-display text-lg font-black text-white">Advertencia</span>
           </div>
           <button
             type="button"
@@ -51,45 +61,47 @@ export function DeleteCardModal({ cardId, cardName, memberCount, onClose }: Dele
 
         {/* Body */}
         <div className="px-7 py-6">
-          <p className="mb-4 text-[15px] font-medium text-fg">
+          <p className="mb-4 text-base font-medium text-fg">
             Al eliminar tu tarjeta:
           </p>
-          <ul className="mb-6 space-y-2.5 text-[14px] text-fg">
+          <ul className="mb-6 space-y-2.5 text-sm text-fg">
             <li className="flex gap-2">
-              <span className="mt-0.5 text-[#E8341A]">•</span>
+              <span className="mt-0.5 text-coral">•</span>
               <span>
                 <strong>{memberCount} {memberCount === 1 ? 'cliente' : 'clientes'}</strong>{' '}
                 no podrán acumular puntos ni canjear recompensas
               </span>
             </li>
             <li className="flex gap-2">
-              <span className="mt-0.5 text-[#E8341A]">•</span>
+              <span className="mt-0.5 text-coral">•</span>
               <span>
                 Las tarjetas de tus <strong>{memberCount} {memberCount === 1 ? 'cliente' : 'clientes'}</strong>{' '}
                 quedarán invalidadas
               </span>
             </li>
             <li className="flex gap-2">
-              <span className="mt-0.5 text-[#E8341A]">•</span>
+              <span className="mt-0.5 text-coral">•</span>
               <span>
                 Todos los datos asociados a la tarjeta serán eliminados (lista de clientes, puntos, historial)
               </span>
             </li>
           </ul>
 
-          <p className="mb-1 text-[14px] text-fg">
+          <p className="mb-1 text-sm text-fg">
             ¿Seguro que quieres eliminar la tarjeta{' '}
             <strong>&apos;{cardName}&apos;</strong>?
           </p>
-          <p className="mb-6 text-[14px] font-bold text-fg">
+          <p className="mb-6 text-sm font-bold text-fg">
             Advertencia final: esta acción no se puede deshacer.
           </p>
 
-          <label className="mb-2 block text-[13px] font-bold text-muted">
+          <label htmlFor="delete-card-confirmation" className="mb-2 block text-sm font-bold text-muted">
             Para confirmar, escribe{' '}
             <span className="font-mono text-fg">{CONFIRM_PHRASE}</span>
           </label>
           <input
+            id="delete-card-confirmation"
+            aria-label={`Escribe ${CONFIRM_PHRASE} para confirmar`}
             ref={inputRef}
             type="text"
             value={inputValue}
@@ -97,7 +109,7 @@ export function DeleteCardModal({ cardId, cardName, memberCount, onClose }: Dele
             onKeyDown={(e) => { if (e.key === 'Enter' && confirmed) handleDelete(); }}
             placeholder={CONFIRM_PHRASE}
             autoComplete="off"
-            className="w-full rounded-xl border border-border/40 bg-surface-2 px-4 py-2.5 text-[14px] font-medium text-fg placeholder:text-muted/40 focus:border-[#E8341A] focus:outline-none focus:ring-2 focus:ring-[#E8341A]/20"
+            className="w-full rounded-xl border border-border/40 bg-surface-2 px-4 py-2.5 text-sm font-medium text-fg placeholder:text-muted/40 focus:border-[#E8341A] focus:outline-none focus:ring-2 focus:ring-[#E8341A]/20"
           />
         </div>
 
@@ -107,7 +119,7 @@ export function DeleteCardModal({ cardId, cardName, memberCount, onClose }: Dele
             type="button"
             onClick={onClose}
             disabled={isPending}
-            className="rounded-xl border border-border/40 px-5 py-2.5 text-[14px] font-bold text-fg transition-colors hover:bg-[#E1DED5]/60 disabled:opacity-50"
+            className="rounded-xl border border-border/40 px-5 py-2.5 text-sm font-bold text-fg transition-colors hover:bg-[#E1DED5]/60 disabled:opacity-50"
           >
             Cancelar
           </button>
@@ -115,7 +127,7 @@ export function DeleteCardModal({ cardId, cardName, memberCount, onClose }: Dele
             type="button"
             onClick={handleDelete}
             disabled={!confirmed || isPending}
-            className="rounded-xl bg-[#E8341A] px-5 py-2.5 text-[14px] font-bold text-white shadow-sm transition-all hover:bg-[#D02B13] disabled:cursor-not-allowed disabled:opacity-40"
+            className="rounded-xl bg-[#E8341A] px-5 py-2.5 text-sm font-bold text-white transition-all hover:bg-[#D02B13] disabled:cursor-not-allowed disabled:opacity-40"
           >
             {isPending ? 'Eliminando...' : 'Sí, eliminar tarjeta'}
           </button>

@@ -1,10 +1,11 @@
 {
   "nav": {
     "menu": "Menú",
-    "dashboard": "Dashboard",
+    "dashboard": "Inicio",
     "cards": "Tarjetas",
     "customers": "Clientes",
-    "analytics": "Analytics",
+    "analytics": "Analítica",
+    "campaigns": "Campañas",
     "settings": "Configuración"
   },
   "sidebar": {
@@ -14,25 +15,26 @@
     "readOnly": "Solo lectura — actualiza tu plan",
     "daysLeft": "Quedan {days} días",
     "oneDay": "Queda 1 día",
-    "clients": "{count} clientes",
+    "clients": "{count, plural, one {# cliente} other {# clientes}}",
     "cards": "{count} tarjeta",
     "cardsPlural": "{count} tarjetas",
-    "noLimits": "✦ Sin límites activos",
-    "upgradeButton": "Actualizar plan →",
-    "aboutToExpire": "⚠ Tu prueba está por vencer",
-    "upgradeWhenReady": "Actualiza cuando estés listo"
+    "noLimits": "Sin límite de clientes",
+    "upgradeButton": "Ver planes",
+    "aboutToExpire": "Tu prueba está por vencer",
+    "upgradeWhenReady": "Mejora tu plan cuando quieras"
   },
   "topbar": {
     "openMenu": "Abrir menú",
     "signOut": "Cerrar sesión",
     "myProfile": "Mi perfil",
     "routes": {
-      "dashboard": "Overview",
+      "dashboard": "Inicio",
       "settings": "Configuración",
       "profile": "Perfil",
       "cards": "Tarjetas",
       "customers": "Clientes",
-      "analytics": "Analytics",
+      "analytics": "Analítica",
+      "campaigns": "Campañas",
       "default": "Sellio"
     }
   },

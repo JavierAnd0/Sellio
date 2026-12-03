@@ -1,9 +1,15 @@
 'use server';
 
+import { after } from 'next/server';
 import { z } from 'zod';
 
+import { notifyAppleWalletPassUpdated } from '@sellio/db/apple-wallet';
+import { updateGoogleWalletPass } from '@sellio/db/google-wallet';
+import { createAdminClient } from '@sellio/db/admin';
 import { createClient } from '@sellio/db/server';
 import {
+  DuplicatePointTransactionError,
+  InsufficientPointsError,
   SupabaseCardRepository,
   SupabaseCustomerRepository,
   SupabaseMembershipRepository,
@@ -26,46 +32,235 @@ export type AddCustomerResult =
   | { ok: true; membership: Membership }
   | { ok: false; error: string; field?: string };
 
-export type AddPointsResult =
-  | { ok: true; newPoints: number }
-  | { ok: false; error: string };
+export type PointsResult =
+  | { ok: true; newPoints: number; txId: string }
+  | {
+      ok: false;
+      error: string;
+      /** Reintentar puede arreglarlo (red, error temporal). */
+      retryable: boolean;
+      /** La sesión expiró: hay que volver a iniciar sesión. */
+      needsLogin?: boolean;
+    };
 
-export async function addPointsAction(
-  membershipId: string,
-  points: number,
-): Promise<AddPointsResult> {
+/** @deprecated alias; usa PointsResult. */
+export type AddPointsResult = PointsResult;
+
+/** Ventana en la que se puede deshacer una suma manual. */
+const UNDO_WINDOW_MS = 10 * 60_000;
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const fail = (error: string, retryable = false, needsLogin = false): PointsResult => ({
+  ok: false,
+  error,
+  retryable,
+  ...(needsLogin ? { needsLogin } : {}),
+});
+
+/**
+ * Comprueba la sesión y que la membresía es de una tarjeta del negocio del
+ * usuario, con cualquier rol (dueño, admin o cajero). Las lecturas van con el
+ * cliente de sesión (RLS); las escrituras de puntos, con el de servicio,
+ * porque `memberships` no tiene política de UPDATE.
+ */
+async function authorizeMembership(membershipId: string) {
   const db = await createClient();
   const {
     data: { user },
   } = await db.auth.getUser();
+  if (!user) return { ok: false, result: fail('Tu sesión expiró.', false, true) } as const;
 
-  if (!user) return { ok: false, error: 'Sesión expirada.' };
+  const member = await new SupabaseOrganizationRepository().findForMember(user.id);
+  if (!member) return { ok: false, result: fail('No encontramos tu negocio.') } as const;
 
-  const org = await new SupabaseOrganizationRepository().findByOwner(user.id);
-  if (!org) return { ok: false, error: 'Organización no encontrada.' };
-
-  // Verify the membership belongs to a card in the caller's org
   const { data: membershipRow } = await db
     .from('memberships')
-    .select('card_id')
+    .select('card_id, slug')
     .eq('id', membershipId)
-    .single();
-
-  if (!membershipRow) return { ok: false, error: 'Membresía no encontrada.' };
+    .maybeSingle();
+  if (!membershipRow) return { ok: false, result: fail('No encontramos a este cliente.') } as const;
 
   const card = await new SupabaseCardRepository().findById(membershipRow.card_id);
-  if (!card || card.orgId !== org.id) return { ok: false, error: 'No autorizado.' };
+  if (!card || card.orgId !== member.org.id) {
+    return { ok: false, result: fail('Este cliente no es de tu negocio.') } as const;
+  }
 
+  return {
+    ok: true,
+    db,
+    writer: createAdminClient(),
+    user,
+    role: member.role,
+    card,
+    slug: membershipRow.slug,
+  } as const;
+}
+
+/**
+ * Un reintento con la misma clave que ya se registró no es un error: es el
+ * mismo movimiento. Devuelve su resultado (saldo actual) para que el cliente
+ * lo trate como éxito.
+ */
+async function alreadyRecorded(
+  auth: Extract<Awaited<ReturnType<typeof authorizeMembership>>, { ok: true }>,
+  membershipId: string,
+  idempotencyKey: string,
+): Promise<PointsResult> {
+  const [{ data: tx }, { data: m }] = await Promise.all([
+    auth.writer.from('point_transactions').select('id').eq('idempotency_key', idempotencyKey).maybeSingle(),
+    auth.writer.from('memberships').select('points').eq('id', membershipId).single(),
+  ]);
+  if (!tx || !m) return fail('No pudimos confirmar el movimiento. Recarga la página.');
+  return { ok: true, txId: tx.id, newPoints: m.points };
+}
+
+/** Refresca los pases de Wallet tras mover puntos. Nunca lanza. */
+function syncWallets(slug: string | null, newPoints: number, pointsForReward: number) {
+  if (!slug) return;
+  updateGoogleWalletPass(slug, newPoints, pointsForReward).catch(() => {});
+  after(() =>
+    notifyAppleWalletPassUpdated(slug).catch((err) => {
+      console.warn('[points] Apple Wallet push failed', { membershipSlug: slug, err });
+    }),
+  );
+}
+
+/**
+ * Suma puntos. `requestId` lo genera el cliente una vez por toque y lo
+ * reutiliza al reintentar: si la primera llamada sí llegó, no se suma dos veces.
+ */
+export async function addPointsAction(
+  membershipId: string,
+  points: number,
+  requestId: string,
+): Promise<PointsResult> {
+  if (!Number.isInteger(points) || points <= 0) return fail('Cantidad de puntos inválida.');
+  if (!UUID_RE.test(requestId)) return fail('Solicitud inválida.');
+
+  const auth = await authorizeMembership(membershipId);
+  if (!auth.ok) return auth.result;
+
+  const key = `earn:${requestId}`;
   try {
-    const newPoints = await new SupabaseMembershipRepository().addPoints(
+    const { txId, newPoints } = await new SupabaseMembershipRepository().recordPointTransaction(
       membershipId,
-      points,
-      'manual',
-      user.id,
+      { type: 'earn', points, source: 'manual', createdBy: auth.user.id, idempotencyKey: key },
+      auth.writer,
     );
-    return { ok: true, newPoints };
-  } catch {
-    return { ok: false, error: 'Error al sumar los puntos.' };
+    syncWallets(auth.slug, newPoints, auth.card.pointsForReward);
+    return { ok: true, newPoints, txId };
+  } catch (err) {
+    if (err instanceof DuplicatePointTransactionError) return alreadyRecorded(auth, membershipId, key);
+    console.error('[addPointsAction]', err);
+    return fail('No pudimos sumar los puntos.', true);
+  }
+}
+
+/**
+ * Deshace una suma manual o un canje recientes con un movimiento 'adjust' de
+ * signo contrario (el ledger es append-only). Al deshacer un canje también se
+ * borra su fila de `redemptions`, para que no cuente en la analítica. Puede quien la hizo, o el dueño/admin; dentro de
+ * UNDO_WINDOW_MS y una sola vez.
+ */
+export async function undoPointsAction(membershipId: string, txId: string): Promise<PointsResult> {
+  if (!UUID_RE.test(txId)) return fail('Solicitud inválida.');
+
+  const auth = await authorizeMembership(membershipId);
+  if (!auth.ok) return auth.result;
+
+  const { data: tx } = await auth.writer
+    .from('point_transactions')
+    .select('id, membership_id, type, source, points, created_by, created_at')
+    .eq('id', txId)
+    .maybeSingle();
+
+  const mayUndo = tx && (tx.created_by === auth.user.id || auth.role === 'owner' || auth.role === 'admin');
+  const undoable =
+    tx &&
+    mayUndo &&
+    tx.membership_id === membershipId &&
+    (tx.type === 'earn' || tx.type === 'redeem') &&
+    tx.source === 'manual' &&
+    Date.now() - new Date(tx.created_at).getTime() <= UNDO_WINDOW_MS;
+  const isRedeem = tx?.type === 'redeem';
+  if (!undoable) return fail(isRedeem ? 'Ya no se puede deshacer este canje.' : 'Ya no se puede deshacer esta suma.');
+
+  const key = `undo:${tx.id}`;
+  try {
+    const { txId: adjustId, newPoints } = await new SupabaseMembershipRepository().recordPointTransaction(
+      membershipId,
+      {
+        type: 'adjust',
+        points: -tx.points,
+        source: 'manual',
+        createdBy: auth.user.id,
+        idempotencyKey: key,
+        metadata: { undo_of: tx.id },
+      },
+      auth.writer,
+    );
+    if (isRedeem) {
+      const { error } = await auth.writer.from('redemptions').delete().eq('point_tx_id', tx.id);
+      // Los puntos ya volvieron en el ledger: registrar y seguir.
+      if (error) console.error('[undoPointsAction] redemption delete failed', error);
+    }
+    syncWallets(auth.slug, newPoints, auth.card.pointsForReward);
+    return { ok: true, newPoints, txId: adjustId };
+  } catch (err) {
+    if (err instanceof DuplicatePointTransactionError) return alreadyRecorded(auth, membershipId, key);
+    if (err instanceof InsufficientPointsError) return fail('No se puede deshacer: el cliente ya usó esos puntos.');
+    console.error('[undoPointsAction]', err);
+    return fail(isRedeem ? 'No pudimos deshacer el canje.' : 'No pudimos deshacer la suma.', true);
+  }
+}
+
+/**
+ * Canjea una recompensa: descuenta `pointsForReward` y deja constancia en
+ * `redemptions`. `requestId` se crea al abrir la confirmación y se reutiliza
+ * al reintentar, así un doble toque o un reintento nunca canjea dos veces.
+ */
+export async function redeemRewardAction(membershipId: string, requestId: string): Promise<PointsResult> {
+  if (!UUID_RE.test(requestId)) return fail('Solicitud inválida.');
+
+  const auth = await authorizeMembership(membershipId);
+  if (!auth.ok) return auth.result;
+
+  const cost = auth.card.pointsForReward;
+  const key = `redeem:${requestId}`;
+  try {
+    const { txId, newPoints } = await new SupabaseMembershipRepository().recordPointTransaction(
+      membershipId,
+      {
+        type: 'redeem',
+        points: -cost,
+        source: 'manual',
+        createdBy: auth.user.id,
+        idempotencyKey: key,
+        metadata: { reward: auth.card.rewardDescription },
+      },
+      auth.writer,
+    );
+
+    const { error: redemptionError } = await auth.writer.from('redemptions').insert({
+      membership_id: membershipId,
+      point_tx_id: txId,
+      points_used: cost,
+      reward_snapshot: { description: auth.card.rewardDescription, points: cost },
+      redeemed_by: auth.user.id,
+    });
+    // Los puntos ya se descontaron en el ledger: registrar y seguir.
+    if (redemptionError) console.error('[redeemRewardAction] redemption row failed', redemptionError);
+
+    syncWallets(auth.slug, newPoints, cost);
+    return { ok: true, newPoints, txId };
+  } catch (err) {
+    if (err instanceof DuplicatePointTransactionError) return alreadyRecorded(auth, membershipId, key);
+    if (err instanceof InsufficientPointsError) {
+      return fail(`Le faltan ${cost - err.currentPoints} puntos para canjear.`);
+    }
+    console.error('[redeemRewardAction]', err);
+    return fail('No pudimos registrar el canje.', true);
   }
 }
 
@@ -94,7 +289,7 @@ export async function addCustomerAction(
 
   if (!user) return { ok: false, error: 'Sesión expirada. Vuelve a iniciar sesión.' };
 
-  const org = await new SupabaseOrganizationRepository().findByOwner(user.id);
+  const org = await new SupabaseOrganizationRepository().findManagedBy(user.id);
   if (!org) return { ok: false, error: 'Organización no encontrada.' };
 
   const card = await new SupabaseCardRepository().findById(cardId);
@@ -161,7 +356,7 @@ export async function importCustomersAction(
       return { ok: false, imported: 0, skipped: 0, error: 'Sesión expirada. Vuelve a iniciar sesión.' };
     }
 
-    const org = await new SupabaseOrganizationRepository().findByOwner(user.id);
+    const org = await new SupabaseOrganizationRepository().findManagedBy(user.id);
     if (!org) {
       return { ok: false, imported: 0, skipped: 0, error: 'Organización no encontrada.' };
     }

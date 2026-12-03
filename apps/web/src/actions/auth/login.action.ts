@@ -5,6 +5,8 @@ import { z } from 'zod';
 
 import { createClient } from '@sellio/db/server';
 
+import { safeNextPath } from '@/lib/safe-next';
+
 const loginSchema = z.object({
   email: z.string().email('Ingresa un email válido'),
   password: z.string().min(1, 'Ingresa tu contraseña'),
@@ -38,5 +40,5 @@ export async function loginAction(formData: FormData): Promise<LoginResult> {
     return { ok: false, error: 'Error al iniciar sesión. Intenta de nuevo.' };
   }
 
-  redirect('/app');
+  redirect(safeNextPath(formData.get('next')) ?? '/app');
 }
