@@ -34,7 +34,10 @@ export function LoginForm() {
     setFieldErrors({});
 
     startTransition(async () => {
-      const result = await loginAction(new FormData(e.currentTarget));
+      const formData = new FormData(e.currentTarget);
+      const next = searchParams.get('next');
+      if (next) formData.set('next', next);
+      const result = await loginAction(formData);
       if (!result.ok) {
         if (result.field) setFieldErrors({ [result.field]: result.error });
         else setError(result.error);

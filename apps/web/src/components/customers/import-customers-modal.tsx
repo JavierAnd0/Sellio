@@ -222,7 +222,7 @@ export function ImportCustomersModal({ cardId }: ImportCustomersModalProps) {
       <button
         onClick={handleOpen}
         type="button"
-        className="flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-xl bg-surface-2 border border-border/30 hover:border-[#E8341A]/50 hover:bg-[#E8341A]/8 hover:text-[#E8341A] transition-all shadow-sm"
+        className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl border border-border/15 px-4 min-h-11 md:min-h-10 text-sm font-semibold text-fg transition-colors hover:border-border/30 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral/60 focus-visible:ring-offset-2 focus-visible:ring-offset-bg"
       >
         <Upload size={14} />
         Importar CSV
@@ -230,12 +230,12 @@ export function ImportCustomersModal({ cardId }: ImportCustomersModalProps) {
 
       {/* Modal Overlay */}
       {isOpen && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4">
           <div
             role="dialog"
             aria-modal="true"
             aria-labelledby="import-customers-title"
-            className="bg-surface border border-border/40 rounded-[28px] max-w-lg w-full overflow-hidden shadow-2xl flex flex-col max-h-[85vh] animate-in fade-in zoom-in duration-200"
+            className="bg-surface border border-border/10 rounded-[20px] max-w-lg w-full overflow-hidden flex flex-col max-h-[85vh] animate-in fade-in zoom-in duration-200"
           >
             {/* Header */}
             <div className="px-6 py-5 border-b border-border/10 flex items-center justify-between">
@@ -330,7 +330,7 @@ export function ImportCustomersModal({ cardId }: ImportCustomersModalProps) {
 
                   {/* Preview Table */}
                   <div>
-                    <p className="text-xs font-bold uppercase tracking-wider text-muted mb-2">
+                    <p className="text-xs font-semibold text-muted mb-2">
                       Vista previa (primeros 5 clientes):
                     </p>
                     <div className="border border-border/20 rounded-xl overflow-x-auto bg-surface-2/30">
@@ -372,11 +372,11 @@ export function ImportCustomersModal({ cardId }: ImportCustomersModalProps) {
 
                   <div className="grid grid-cols-2 gap-4 w-full max-w-xs mt-3">
                     <div className="bg-surface-2 border border-border/25 rounded-2xl p-4">
-                      <span className="text-[11px] font-bold text-muted uppercase tracking-wider block">Importados</span>
+                      <span className="text-xs font-semibold text-muted block">Importados</span>
                       <span className="text-2xl font-black text-emerald-500 mt-1 block tabular-nums">{importResult.imported}</span>
                     </div>
                     <div className="bg-surface-2 border border-border/25 rounded-2xl p-4">
-                      <span className="text-[11px] font-bold text-muted uppercase tracking-wider block">Omitidos</span>
+                      <span className="text-xs font-semibold text-muted block">Omitidos</span>
                       <span className="text-2xl font-black text-muted mt-1 block tabular-nums">{importResult.skipped}</span>
                     </div>
                   </div>

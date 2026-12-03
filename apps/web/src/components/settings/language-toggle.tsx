@@ -25,7 +25,7 @@ export function LanguageToggle() {
 
   return (
     <div className="flex items-center justify-between py-3">
-      <span className="text-[15px] text-fg">{t('language')}</span>
+      <span className="text-base text-fg">{t('language')}</span>
       <div className="flex items-center gap-0.5 rounded-xl bg-surface-2 p-1">
         {LOCALES.map(({ value, flag, label }) => (
           <button
@@ -35,9 +35,9 @@ export function LanguageToggle() {
             disabled={isPending}
             onClick={() => select(value)}
             className={[
-              'flex items-center gap-1.5 rounded-lg px-3 h-8 text-[12px] font-semibold transition-all',
+              'flex items-center gap-1.5 rounded-lg px-3 h-8 text-xs font-semibold transition-all',
               locale === value
-                ? 'bg-surface-2 dark:bg-surface shadow-sm text-fg'
+                ? 'bg-surface-2 dark:bg-surface text-fg'
                 : 'text-muted hover:text-fg',
             ].join(' ')}
           >

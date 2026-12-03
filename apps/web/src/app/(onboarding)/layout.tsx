@@ -14,7 +14,16 @@ export default async function OnboardingLayout({ children }: { children: ReactNo
     redirect('/login');
   }
 
-  const org = await new SupabaseOrganizationRepository().findByOwner(user.id);
+  const orgRepo = new SupabaseOrganizationRepository();
+
+  // Admins y cajeros ya trabajan en un negocio que no es suyo: el onboarding
+  // (crear negocio y primera tarjeta) es solo para dueños.
+  const member = await orgRepo.findForMember(user.id);
+  if (member && member.role !== 'owner') {
+    redirect('/app');
+  }
+
+  const org = member?.org ?? null;
 
   // If org has cards already, onboarding is complete
   if (org) {

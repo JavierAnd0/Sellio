@@ -12,7 +12,7 @@ export default async function CampaignsPage() {
   const { data: { user } } = await db.auth.getUser();
   if (!user) redirect('/login');
 
-  const org = await new SupabaseOrganizationRepository().findByOwner(user.id);
+  const org = await new SupabaseOrganizationRepository().findManagedBy(user.id);
   if (!org) redirect('/app/dashboard');
 
   if (org.plan !== 'elite' && org.plan !== 'enterprise') {

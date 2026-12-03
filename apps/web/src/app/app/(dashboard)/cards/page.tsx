@@ -21,7 +21,7 @@ export default async function CardsPage() {
 
   if (!user) redirect('/login');
 
-  const org = await new SupabaseOrganizationRepository().findByOwner(user.id);
+  const org = await new SupabaseOrganizationRepository().findManagedBy(user.id);
   if (!org) redirect('/app/dashboard');
 
   const cards = await new SupabaseCardRepository().findByOrg(org.id);
@@ -45,10 +45,10 @@ export default async function CardsPage() {
     <div>
       <div className="mb-8 flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="font-display text-4xl font-black tracking-tight text-fg">
+          <h1 className="font-display text-2xl font-extrabold tracking-tight text-fg sm:text-4xl">
             Mis Tarjetas
           </h1>
-          <p className="mt-1 text-[15px] font-medium text-muted">
+          <p className="mt-1 text-base font-medium text-muted">
             {cards.length}/{FREE_CARD_LIMIT} tarjetas
           </p>
         </div>
@@ -69,24 +69,22 @@ export default async function CardsPage() {
         )}
       </div>
 
-      {/* Plan banner */}
-      <div className="mb-10 flex flex-col items-start justify-between gap-4 rounded-[20px] border border-[#F3D7B0] bg-[#FCF6ED] p-6 shadow-sm sm:flex-row sm:items-center dark:border-[#524021] dark:bg-[#2C210C]">
+      {/* Plan banner: neutro, sin un segundo color de acento. */}
+      <div className="mb-10 flex flex-col items-start justify-between gap-4 rounded-[20px] border border-border/10 bg-surface p-6 sm:flex-row sm:items-center">
         <div className="flex items-start gap-4">
-          <Lock size={28} className="text-[#D08F27] shrink-0 mt-0.5" />
+          <Lock size={20} className="mt-0.5 shrink-0 text-muted" aria-hidden />
           <div>
-            <p className="mb-1 text-[15px] font-bold text-[#E59D27]">
-              Plan Free: 1 tarjeta
-            </p>
-            <p className="max-w-2xl text-[14px] font-medium leading-relaxed text-muted">
-              Upgrada a Basic para crear hasta 5 tarjetas distintas para diferentes programas o negocios.
+            <p className="mb-1 text-base font-semibold text-fg">Plan Free: 1 tarjeta</p>
+            <p className="max-w-2xl text-sm leading-relaxed text-muted">
+              Con el plan Basic creas hasta 5 tarjetas, para distintos programas o negocios.
             </p>
           </div>
         </div>
         <Link
-          href="/app/settings/profile"
-          className="shrink-0 rounded-[12px] bg-[#F4A836] px-5 py-2.5 text-[14px] font-bold text-[#4B2F04] transition-all hover:bg-[#E59D27] hover:shadow-md"
+          href="/app/settings/billing"
+          className="inline-flex min-h-11 shrink-0 items-center rounded-xl border border-border/20 px-5 text-sm font-semibold text-fg transition-colors hover:border-border/40 hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral md:min-h-10"
         >
-          Ver Basic →
+          Ver planes
         </Link>
       </div>
 
@@ -127,21 +125,21 @@ export default async function CardsPage() {
 
       {/* Impresión física section */}
       {cards.length > 0 && (
-        <div className="mt-10 rounded-[24px] border border-border/60 bg-[#EAE7DF]/40 p-8 shadow-sm dark:bg-surface-2">
+        <div className="mt-10 rounded-[24px] border border-border/60 bg-[#EAE7DF]/40 p-8 dark:bg-surface-2">
           <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
             <div className="max-w-xl">
               <h3 className="mb-2 flex items-center gap-2 font-display text-2xl font-black text-fg">
                 <Printer size={22} /> Impresión física
               </h3>
-              <p className="text-[15px] font-medium leading-relaxed text-muted">
+              <p className="text-base font-medium leading-relaxed text-muted">
                 Descarga tu tarjeta en formato estándar ISO (85×54mm) para imprimir en casa o imprenta. Gratis en todos los planes.
               </p>
             </div>
             <div className="flex w-full shrink-0 flex-col gap-3 md:w-auto md:flex-row">
-              <button className="flex items-center gap-2 rounded-xl border border-border/40 bg-[#E1DED5]/40 px-5 py-3 text-[14px] font-bold text-fg transition-colors hover:bg-[#E1DED5]/80 dark:bg-surface">
+              <button className="flex items-center gap-2 rounded-xl border border-border/40 bg-surface-2 px-5 py-3 text-sm font-bold text-fg transition-colors hover:bg-[#E1DED5]/80 dark:bg-surface">
                 <Download size={15} /> PDF anverso
               </button>
-              <button className="flex items-center gap-2 rounded-xl border border-border/40 bg-[#E1DED5]/40 px-5 py-3 text-[14px] font-bold text-fg transition-colors hover:bg-[#E1DED5]/80 dark:bg-surface">
+              <button className="flex items-center gap-2 rounded-xl border border-border/40 bg-surface-2 px-5 py-3 text-sm font-bold text-fg transition-colors hover:bg-[#E1DED5]/80 dark:bg-surface">
                 <Download size={15} /> PDF doble cara
               </button>
             </div>

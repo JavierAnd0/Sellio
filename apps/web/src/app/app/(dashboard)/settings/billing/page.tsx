@@ -15,9 +15,21 @@ export default async function BillingPage() {
 
   let currentPlan = 'free';
   if (user) {
-    const org = await new SupabaseOrganizationRepository().findByOwner(user.id);
-    if (org) {
-      currentPlan = org.plan;
+    const member = await new SupabaseOrganizationRepository().findForMember(user.id);
+    if (member && member.role !== 'owner') {
+      return (
+        <div className="rounded-2xl bg-surface border border-border/10 p-8 max-w-[700px]">
+          <h2 className="font-display text-2xl font-extrabold tracking-tight text-fg mb-2">
+            La facturación la maneja el dueño
+          </h2>
+          <p className="text-base text-muted">
+            Tu plan actual es {member.org.plan}. Para cambiarlo o pagar, pídeselo al propietario de {member.org.name}.
+          </p>
+        </div>
+      );
+    }
+    if (member) {
+      currentPlan = member.org.plan;
     }
   }
 

@@ -51,7 +51,7 @@ export async function updateProfileAction(formData: FormData): Promise<UpdatePro
           })
         : Promise.resolve(),
       orgName !== undefined || primaryColor !== undefined
-        ? orgRepo.findByOwner(user.id).then((org) => {
+        ? orgRepo.findManagedBy(user.id).then((org) => {
             if (!org) return;
             return orgRepo.update(org.id, {
               name: orgName,

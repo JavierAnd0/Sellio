@@ -722,6 +722,15 @@ export interface Database {
           m3_retention: number;
         }[];
       };
+      get_home_stats: {
+        Args: { p_card_ids: string[]; p_today: string; p_tz?: string };
+        Returns: {
+          visits_today: number;
+          points_7d: number;
+          returning_30d: number;
+          has_points: boolean;
+        }[];
+      };
       get_m3_kpis: {
         Args: Record<string, never>;
         Returns: {

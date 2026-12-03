@@ -74,7 +74,7 @@ export function Step1Business({ businessName, category, onNext }: Step1BusinessP
           }}
           className={[
             'h-11 w-full rounded-md border bg-surface-2 px-4 text-sm text-fg outline-none transition-all',
-            'focus:border-coral/50 focus:shadow-[0_0_0_3px_rgba(232,52,26,0.1)]',
+            'focus:border-coral focus:outline-none',
             errors.category ? 'border-error' : 'border-border',
             !cat ? 'text-muted' : '',
           ]

@@ -46,7 +46,7 @@ async function resolveOrgForCampaigns(): Promise<
   const { data: { user } } = await db.auth.getUser();
   if (!user) redirect('/login');
 
-  const org = await new SupabaseOrganizationRepository().findByOwner(user.id);
+  const org = await new SupabaseOrganizationRepository().findManagedBy(user.id);
   if (!org) return { ok: false, error: 'Organización no encontrada.' };
   if (!CAMPAIGN_PLANS.has(org.plan)) {
     return { ok: false, error: 'Las campañas están disponibles en los planes Elite y Enterprise.' };

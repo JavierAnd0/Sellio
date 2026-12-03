@@ -66,7 +66,7 @@ export const btnSecondary = `inline-flex shrink-0 items-center justify-center wh
 
 export const btnGhost = `inline-flex shrink-0 items-center justify-center whitespace-nowrap gap-1.5 rounded-xl px-3 min-h-11 md:min-h-9 text-sm font-medium text-muted transition-colors hover:text-fg hover:bg-surface-2 disabled:opacity-50 ${focusRing}`;
 
-export const fieldLabel = 'block text-xs font-bold uppercase tracking-widest text-muted';
+export const fieldLabel = 'block text-xs font-semibold text-muted';
 
 export const fieldInput =
   'w-full rounded-[10px] border border-border/15 bg-surface-2 px-4 py-2.5 text-base md:text-sm text-fg placeholder:text-muted transition-colors focus:outline-none focus:border-[#E8341A]/60 focus:ring-2 focus:ring-[#E8341A]/30';

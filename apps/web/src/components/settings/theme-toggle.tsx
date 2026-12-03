@@ -38,7 +38,7 @@ export function ThemeToggle() {
 
   return (
     <div className="flex items-center justify-between py-3">
-      <span className="text-[15px] text-fg">{tPref('appearance')}</span>
+      <span className="text-base text-fg">{tPref('appearance')}</span>
       <div className="flex items-center gap-0.5 rounded-xl bg-surface-2 p-1">
         {options.map(({ value, Icon }) => (
           <button
@@ -49,7 +49,7 @@ export function ThemeToggle() {
             className={[
               'flex items-center justify-center w-8 h-8 rounded-lg transition-all',
               theme === value
-                ? 'bg-surface-2 dark:bg-surface shadow-sm text-fg'
+                ? 'bg-surface-2 dark:bg-surface text-fg'
                 : 'text-muted hover:text-fg',
             ].join(' ')}
           >

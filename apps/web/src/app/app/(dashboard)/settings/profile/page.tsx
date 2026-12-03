@@ -16,7 +16,7 @@ export default async function ProfilePage() {
 
   const [profile, org] = await Promise.all([
     new SupabaseProfileRepository().findById(user.id),
-    new SupabaseOrganizationRepository().findByOwner(user.id),
+    new SupabaseOrganizationRepository().findManagedBy(user.id),
   ]);
 
 

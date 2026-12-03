@@ -16,7 +16,7 @@ export default async function NewCardPage() {
 
   if (!user) redirect('/login');
 
-  const org = await new SupabaseOrganizationRepository().findByOwner(user.id);
+  const org = await new SupabaseOrganizationRepository().findManagedBy(user.id);
   if (!org) redirect('/app/dashboard');
 
   return (
