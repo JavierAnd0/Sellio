@@ -18,6 +18,10 @@ export type DeleteAccountResult =
  * - admin/cashier: solo sale de la organización (borra su fila de
  *   organization_members) y DESPUÉS borra su usuario. La organización no se toca.
  *
+ * Solo se borra la organización del contexto: si el owner tiene varias
+ * organizaciones, las demás quedan (y se borra su usuario igual, así que
+ * quedarían sin dueño).
+ *
  * Si un paso falla lanza el error y NO sigue con el siguiente: si falla el
  * borrado de la organización, el usuario no se borra. Si falla el borrado del
  * usuario cuando la organización/membresía ya se borró, se reporta a Sentry
@@ -28,7 +32,7 @@ export async function deleteAccount(
   ctx: MobileContext,
   confirmName: string,
 ): Promise<DeleteAccountResult> {
-  if (confirmName.trim() !== ctx.org.name) {
+  if (confirmName.trim() !== ctx.org.name.trim()) {
     return {
       ok: false,
       code: 'invalid_input',
@@ -37,7 +41,11 @@ export async function deleteAccount(
   }
 
   if (ctx.role === 'owner') {
-    const { error } = await adminDb.from('organizations').delete().eq('id', ctx.org.id);
+    // La RPC (solo service_role) permite borrar también el ledger de puntos,
+    // que un DELETE directo bloquea por ser append-only.
+    const { error } = await adminDb.rpc('delete_organization_for_account', {
+      p_org_id: ctx.org.id,
+    });
     if (error) throw new Error(`delete organization failed: ${error.message}`);
   } else {
     const { error } = await adminDb

@@ -45,7 +45,9 @@ describe('DELETE /api/mobile/v1/account', () => {
     for (const [b, raw] of [[{}, false], [{ confirmName: 5 }, false], ['not json', true]] as const) {
       const res = await DELETE(req(b, raw));
       expect(res.status).toBe(422);
-      expect((await res.json()).error.code).toBe('invalid_input');
+      const body = await res.json();
+      expect(body.error.code).toBe('invalid_input');
+      expect(body.error.message).toBe('No pudimos leer la confirmación. Intenta de nuevo.');
     }
     expect(deleteAccount).not.toHaveBeenCalled();
   });

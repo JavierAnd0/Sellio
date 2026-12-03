@@ -17,6 +17,7 @@ function result(step: string) {
 
 function fakeAdmin() {
   return {
+    rpc: vi.fn((fn: string, args: { p_org_id: string }) => result(`rpc ${fn} ${args.p_org_id}`)),
     from: vi.fn((table: string) => ({
       delete: vi.fn(() => {
         const filters: string[] = [];
@@ -24,8 +25,7 @@ function fakeAdmin() {
           eq: vi.fn((column: string, value: string) => {
             filters.push(`${column}=${value}`);
             // Resolve on the last eq of each known query shape.
-            const done =
-              table === 'organizations' ? filters.length === 1 : filters.length === 2;
+            const done = filters.length === 2;
             return done ? result(`delete ${table} ${filters.join(' ')}`) : chain;
           }),
         };
@@ -63,6 +63,7 @@ describe('deleteAccount', () => {
       });
     }
     expect(admin.from).not.toHaveBeenCalled();
+    expect(admin.rpc).not.toHaveBeenCalled();
     expect(admin.auth.admin.deleteUser).not.toHaveBeenCalled();
   });
 
@@ -70,11 +71,18 @@ describe('deleteAccount', () => {
     const admin = fakeAdmin();
     const res = await deleteAccount(admin as never, ctx('owner'), '  Café Aurora  ');
     expect(res).toEqual({ ok: true });
-    expect(calls).toEqual(['delete organizations id=org-1', 'deleteUser user-1']);
+    expect(calls).toEqual(['rpc delete_organization_for_account org-1', 'deleteUser user-1']);
+  });
+
+  it('trims both sides of the name comparison', async () => {
+    const c = ctx('owner');
+    c.org = { ...c.org, name: ' Café Aurora ' } as MobileContext['org'];
+    const res = await deleteAccount(fakeAdmin() as never, c, 'Café Aurora');
+    expect(res).toEqual({ ok: true });
   });
 
   it('owner: does not delete the user when deleting the organization fails', async () => {
-    failOn = 'delete organizations id=org-1';
+    failOn = 'rpc delete_organization_for_account org-1';
     const admin = fakeAdmin();
     await expect(deleteAccount(admin as never, ctx('owner'), 'Café Aurora')).rejects.toThrow();
     expect(admin.auth.admin.deleteUser).not.toHaveBeenCalled();
@@ -85,7 +93,7 @@ describe('deleteAccount', () => {
     failOn = 'deleteUser user-1';
     const admin = fakeAdmin();
     await expect(deleteAccount(admin as never, ctx('owner'), 'Café Aurora')).rejects.toThrow();
-    expect(calls).toEqual(['delete organizations id=org-1', 'deleteUser user-1']);
+    expect(calls).toEqual(['rpc delete_organization_for_account org-1', 'deleteUser user-1']);
     expect(captureException).toHaveBeenCalledTimes(1);
   });
 
@@ -97,7 +105,7 @@ describe('deleteAccount', () => {
       'delete organization_members org_id=org-1 user_id=user-1',
       'deleteUser user-1',
     ]);
-    expect(calls.some((c) => c.startsWith('delete organizations'))).toBe(false);
+    expect(calls.some((c) => c.startsWith('rpc '))).toBe(false);
   });
 
   it('admin: does not delete the user when removing the membership fails', async () => {
