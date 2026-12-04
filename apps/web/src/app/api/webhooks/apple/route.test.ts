@@ -121,7 +121,7 @@ describe('Apple webhook route', () => {
       event_type: 'DID_RENEW',
       processed_at: null,
     });
-    expect(applyAppleTransaction).toHaveBeenCalledWith(expect.anything(), ORG, tx, NOW, {});
+    expect(applyAppleTransaction).toHaveBeenCalledWith(expect.anything(), ORG, tx, NOW, { cancelAtPeriodEnd: false });
     expect(calls.webhook_events!.updates.at(-1)).toMatchObject({ processed_at: NOW.toISOString(), error: null });
   });
 
@@ -174,7 +174,7 @@ describe('Apple webhook route', () => {
     setupDb({ subscriptionOrg: null, orgExists: true });
     const { POST } = await import('./route');
     expect((await POST(post())).status).toBe(200);
-    expect(applyAppleTransaction).toHaveBeenCalledWith(expect.anything(), ORG, tx, NOW, {});
+    expect(applyAppleTransaction).toHaveBeenCalledWith(expect.anything(), ORG, tx, NOW, { cancelAtPeriodEnd: false });
   });
 
   it('acknowledges but does not apply when no org can be found', async () => {
@@ -186,8 +186,19 @@ describe('Apple webhook route', () => {
     expect(calls.webhook_events!.updates.at(-1)).toMatchObject({ processed_at: NOW.toISOString() });
   });
 
+  it.each([
+    ['AUTO_RENEW_DISABLED', true],
+    ['AUTO_RENEW_ENABLED', false],
+  ] as const)('applies DID_CHANGE_RENEWAL_STATUS %s as cancelAtPeriodEnd=%s', async (subtype, cancel) => {
+    notify('DID_CHANGE_RENEWAL_STATUS', subtype);
+    setupDb({ subscriptionOrg: ORG });
+    const { POST } = await import('./route');
+    expect((await POST(post())).status).toBe(200);
+    expect(applyAppleTransaction).toHaveBeenCalledWith(expect.anything(), ORG, tx, NOW, { cancelAtPeriodEnd: cancel });
+  });
+
   it('logs and acknowledges other notification types', async () => {
-    notify('DID_CHANGE_RENEWAL_STATUS', 'AUTO_RENEW_DISABLED');
+    notify('PRICE_INCREASE', 'PENDING');
     setupDb({ subscriptionOrg: ORG });
     const { POST } = await import('./route');
     expect((await POST(post())).status).toBe(200);

@@ -11,6 +11,8 @@ export interface BillingSummary {
   provider: 'wompi' | 'apple' | null;
   status: 'trialing' | 'active' | 'past_due' | 'canceled' | 'incomplete' | null;
   currentPeriodEnd: string | null;
+  /** La renovación está apagada: el plan sigue activo hasta `currentPeriodEnd` y no se renueva. */
+  cancelAtPeriodEnd: boolean;
   managedIn: 'web' | 'app_store' | null;
 }
 
@@ -29,6 +31,7 @@ const NO_BILLING: BillingSummary = {
   provider: null,
   status: null,
   currentPeriodEnd: null,
+  cancelAtPeriodEnd: false,
   managedIn: null,
 };
 
@@ -42,7 +45,7 @@ export async function loadBillingSummary(orgId: string, now: Date = new Date()):
   // también debe ver que el negocio ya paga. Se filtra siempre por la org pedida.
   const { data, error } = await createAdminClient()
     .from('subscriptions')
-    .select('provider, status, current_period_end')
+    .select('provider, status, current_period_end, cancel_at_period_end')
     .eq('org_id', orgId)
     .order('created_at', { ascending: false })
     .limit(1)
@@ -50,7 +53,12 @@ export async function loadBillingSummary(orgId: string, now: Date = new Date()):
   if (error) throw new Error(error.message);
   if (!data) return NO_BILLING;
 
-  const row = data as { provider: string; status: BillingSummary['status']; current_period_end: string | null };
+  const row = data as {
+    provider: string;
+    status: BillingSummary['status'];
+    current_period_end: string | null;
+    cancel_at_period_end: boolean | null;
+  };
   const provider = row.provider === 'wompi' || row.provider === 'apple' ? row.provider : null;
   const managedBy = billingManagedBy(row, now);
   const managedIn = managedBy === 'apple' ? 'app_store' : managedBy === 'wompi' ? 'web' : null;
@@ -59,6 +67,7 @@ export async function loadBillingSummary(orgId: string, now: Date = new Date()):
     provider,
     status: row.status,
     currentPeriodEnd: row.current_period_end,
+    cancelAtPeriodEnd: row.cancel_at_period_end === true,
     managedIn,
   };
 }

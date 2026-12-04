@@ -11,10 +11,20 @@ type AdminDb = ReturnType<typeof createAdminClient>;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Tipos de App Store Server Notifications V2 que cambian el plan, y lo que imponen. */
-function eventFor(type: string, subtype: string | null): { event?: AppleBillingEvent } | null {
+function eventFor(
+  type: string,
+  subtype: string | null,
+): { event?: AppleBillingEvent; cancelAtPeriodEnd?: boolean } | null {
   switch (type) {
     case 'SUBSCRIBED':
     case 'DID_RENEW':
+      // Una compra o una renovación implican renovación automática encendida.
+      return { cancelAtPeriodEnd: false };
+    case 'DID_CHANGE_RENEWAL_STATUS':
+      // Apagar la renovación no quita el plan: sigue activo hasta el fin del periodo.
+      if (subtype === 'AUTO_RENEW_DISABLED') return { cancelAtPeriodEnd: true };
+      if (subtype === 'AUTO_RENEW_ENABLED') return { cancelAtPeriodEnd: false };
+      return null;
     case 'DID_CHANGE_RENEWAL_PREF':
     case 'REFUND':
     case 'REVOKE':
