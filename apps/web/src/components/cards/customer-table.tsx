@@ -8,6 +8,7 @@ import {
   Gift,
   Plus,
   Search,
+  Trash2,
   Undo2,
   Users,
   X,
@@ -38,6 +39,7 @@ import {
   nameMatchRange,
   clockTime,
 } from "./customer-ui";
+import { DeleteCustomerDialog } from "./delete-customer-dialog";
 
 interface CustomerWithMembership extends Customer {
   membership: {
@@ -83,6 +85,8 @@ interface CustomerTableProps {
   posterHref?: string;
   /** Se vació el buscador (tras haber buscado algo). */
   onSearchCleared?: () => void;
+  /** Dueño o admin: puede borrar clientes (solo en la lista completa). */
+  canDelete?: boolean;
 }
 
 type Busy = "add" | "redeem" | "undo";
@@ -111,7 +115,7 @@ interface RowState {
 
 interface Notice {
   id: number;
-  kind: "add" | "redeem" | "undo";
+  kind: "add" | "redeem" | "undo" | "delete";
   membershipId: string;
   message: string;
   undoTxId?: string;
@@ -158,7 +162,7 @@ const btnText = `aria-disabled:opacity-50 inline-flex items-center justify-cente
 const btnIcon = `flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted hover:bg-surface-2 hover:text-fg md:h-9 md:w-9 ${focusRing}`;
 
 export function CustomerTable({
-  customers,
+  customers: customersProp,
   pointsPerCheckin = 1,
   pointsForReward,
   rewardDescription,
@@ -172,9 +176,17 @@ export function CustomerTable({
   cardName,
   posterHref,
   onSearchCleared,
+  canDelete = false,
 }: CustomerTableProps) {
   const pathname = usePathname();
   const router = useRouter();
+  // Borrados en esta pantalla: salen de la lista sin esperar al servidor.
+  const [removed, setRemoved] = useState<ReadonlySet<string>>(() => new Set());
+  const [deleting, setDeleting] = useState<CustomerWithMembership | null>(null);
+  const customers = useMemo(
+    () => (removed.size ? customersProp.filter((c) => !removed.has(c.id)) : customersProp),
+    [customersProp, removed],
+  );
   // Tras cada movimiento, las cifras y los últimos movimientos del servidor se
   // ponen al día (agrupado: varias sumas seguidas piden una sola actualización).
   const refreshTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -604,7 +616,20 @@ export function CustomerTable({
       onUndo: () => state.lastAdd && undo(id, state.lastAdd.txId),
       onRetry: (kind: Busy) => retry(c, kind),
       onDismissError: () => patchRow(id, { error: undefined }),
+      onDelete: canDelete && !till ? () => setDeleting(c) : undefined,
     };
+  };
+
+  const onDeleted = (c: CustomerWithMembership) => {
+    setDeleting(null);
+    setRemoved((prev) => new Set(prev).add(c.id));
+    showNotice({
+      kind: "delete",
+      membershipId: c.membership.id,
+      message: `Borraste a ${c.name?.trim() || c.phone}. Su cupo quedó libre.`,
+    });
+    // Conteo del plan y lista al día.
+    router.refresh();
   };
 
   return (
@@ -891,7 +916,7 @@ export function CustomerTable({
                       Estado
                     </abbr>
                   </Th>
-                  <Th className="w-[16.5rem] text-right">
+                  <Th className={`${canDelete && !till ? "w-[19.5rem]" : "w-[16.5rem]"} text-right`}>
                     <span className="sr-only">Acciones</span>
                   </Th>
                 </tr>
@@ -941,6 +966,8 @@ export function CustomerTable({
           >
             {notice.kind === "redeem" ? (
               <Gift size={18} className="shrink-0 text-fg" aria-hidden />
+            ) : notice.kind === "delete" ? (
+              <Trash2 size={18} className="shrink-0 text-muted" aria-hidden />
             ) : notice.kind === "undo" ? (
               <Undo2 size={18} className="shrink-0 text-muted" aria-hidden />
             ) : (
@@ -969,6 +996,14 @@ export function CustomerTable({
           </div>
         )}
       </div>
+
+      {deleting && (
+        <DeleteCustomerDialog
+          customer={deleting}
+          onClose={() => setDeleting(null)}
+          onDeleted={() => onDeleted(deleting)}
+        />
+      )}
     </div>
   );
 }
@@ -996,6 +1031,8 @@ interface RowProps {
   onUndo: () => void;
   onRetry: (kind: Busy) => void;
   onDismissError: () => void;
+  /** Solo dueño o admin, en la lista completa. */
+  onDelete?: () => void;
 }
 
 function Th({
@@ -1358,6 +1395,18 @@ function Actions(p: RowProps & { layout: "stack" | "inline" }) {
           />
           {state.busy === "add" ? "Sumando…" : pts(p.pointsPerCheckin)}
         </button>
+        {p.onDelete && (
+          <button
+            type="button"
+            onClick={() => !state.busy && p.onDelete?.()}
+            aria-disabled={!!state.busy || undefined}
+            aria-label={`Borrar a ${name}`}
+            title="Borrar cliente"
+            className={btnIcon}
+          >
+            <Trash2 size={16} aria-hidden />
+          </button>
+        )}
       </div>
 
       {/* Deshacer visible en la fila mientras dure la ventana: responde "¿ya te sumé?". */}
