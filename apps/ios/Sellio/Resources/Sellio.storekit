@@ -1,0 +1,82 @@
+{
+  "identifier" : "5E1C0A11",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+
+  ],
+  "settings" : {
+    "_failTransactionsEnabled" : false,
+    "_locale" : "es_CO",
+    "_storefront" : "COL",
+    "_storeKitErrors" : [
+
+    ]
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "21500001",
+      "localizations" : [
+
+      ],
+      "name" : "Planes Sellio",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "99900",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "6750000002",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "Tarjetas y clientes sin límite, estadísticas avanzadas y campañas.",
+              "displayName" : "Elite",
+              "locale" : "es_CO"
+            }
+          ],
+          "productID" : "co.sellio.app.elite.monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "Elite mensual",
+          "subscriptionGroupID" : "21500001",
+          "type" : "RecurringSubscription"
+        },
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "49900",
+          "familyShareable" : false,
+          "groupNumber" : 2,
+          "internalID" : "6750000001",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "Hasta 3 tarjetas y 500 clientes.",
+              "displayName" : "Basic",
+              "locale" : "es_CO"
+            }
+          ],
+          "productID" : "co.sellio.app.basic.monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "Basic mensual",
+          "subscriptionGroupID" : "21500001",
+          "type" : "RecurringSubscription"
+        }
+      ]
+    }
+  ],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}
