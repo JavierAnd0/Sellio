@@ -10,7 +10,7 @@ export default async function BuilderLayout({ children }: { children: ReactNode 
   if (!user) redirect('/login');
 
   return (
-    <div className="h-screen overflow-hidden bg-bg">
+    <div className="cb-scope h-screen overflow-hidden bg-bg">
       {children}
     </div>
   );

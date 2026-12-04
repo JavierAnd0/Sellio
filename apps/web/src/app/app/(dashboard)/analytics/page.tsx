@@ -8,6 +8,7 @@ import { hasEliteFeatures } from '@/lib/plans';
 import { getEffectiveTier } from '@/lib/trial';
 
 import { loadAnalytics } from '@/lib/analytics/compute';
+import { ReloadButton } from '@/components/dashboard/reload-button';
 
 export const metadata: Metadata = { title: 'Analíticas' };
 
@@ -361,11 +362,27 @@ export default async function AnalyticsPage() {
   }
 
   const now = new Date();
+  // Si algo no carga, la pantalla lo dice: un fallo nunca se muestra como cero.
+  let summary: Awaited<ReturnType<typeof loadAnalytics>>;
+  try {
+    summary = await loadAnalytics(db, org.id, now);
+  } catch (err) {
+    console.error('[analytics] load failed', err);
+    return (
+      <div className="mx-auto max-w-3xl px-6 py-8">
+        <h1 className="font-display text-2xl font-extrabold tracking-tight text-fg sm:text-4xl">Analíticas</h1>
+        <div role="alert" className="mt-6 rounded-xl border border-border/10 bg-surface p-5 text-sm text-fg">
+          No pudimos cargar las analíticas de {org.name}, así que no mostramos cifras incompletas.{' '}
+          <ReloadButton />
+        </div>
+      </div>
+    );
+  }
   const {
     totalMembers, newThisMonth, checkinsThisMonth, pointsIssuedThisMonth, redemptionsThisMonth,
     activeMembers, activityRate, totalCustomers, membersByDay, txByHour, txByDayOfWeek,
     sourceBreakdown: sourceRows, cardStats, cohorts,
-  } = await loadAnalytics(db, org.id, now);
+  } = summary;
 
   // Total de movimientos de los últimos 30 días (suma de las 24 cubetas por hora).
   const totalTx = txByHour.reduce((s, h) => s + h.value, 0);

@@ -33,3 +33,19 @@
     font-family: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
   }
 }
+
+/* Reducir movimiento: si el sistema lo pide, ninguna animación ni transición
+   se mueve; cada elemento queda directo en su estado final (visible). Los
+   indicadores de carga (animate-spin) siguen girando: comunican estado. */
+@media (prefers-reduced-motion: reduce) {
+  *:not(.animate-spin),
+  *:not(.animate-spin)::before,
+  *:not(.animate-spin)::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+}

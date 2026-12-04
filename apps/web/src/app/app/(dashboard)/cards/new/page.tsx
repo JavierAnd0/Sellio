@@ -20,7 +20,7 @@ export default async function NewCardPage() {
   if (!org) redirect('/app/dashboard');
 
   return (
-    <div className="fixed inset-0 z-[99]">
+    <div className="cb-scope fixed inset-0 z-[99]">
       <NewCardSetup orgName={org.name} primaryColor={org.primaryColor} />
     </div>
   );

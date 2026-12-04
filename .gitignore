@@ -66,3 +66,5 @@ apps/ios/DerivedData/
 apps/ios/.build/
 apps/ios/.swiftpm/
 apps/ios/**/xcuserdata/
+
+.vercel

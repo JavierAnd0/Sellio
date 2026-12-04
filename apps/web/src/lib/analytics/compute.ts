@@ -148,6 +148,25 @@ export function computeAnalytics(input: AnalyticsInput, now: Date): AnalyticsSum
   };
 }
 
+const PAGE_SIZE = 1000;
+
+/**
+ * Pide una consulta página por página hasta traer todas sus filas: Supabase
+ * devuelve como máximo 1.000 por consulta y un total calculado con la primera
+ * página no es el total.
+ */
+async function fetchAllRows<T>(
+  page: (from: number, to: number) => PromiseLike<{ data: unknown[] | null; error: unknown }>,
+): Promise<{ data: T[]; error: unknown }> {
+  const rows: T[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await page(from, from + PAGE_SIZE - 1);
+    if (error) return { data: [], error };
+    rows.push(...((data ?? []) as T[]));
+    if (!data || data.length < PAGE_SIZE) return { data: rows, error: null };
+  }
+}
+
 /**
  * Consulta y calcula las analíticas de un negocio. Si cualquier consulta falla
  * lanza el error: una cifra que no se pudo calcular nunca se devuelve como 0.
@@ -165,44 +184,51 @@ export async function loadAnalytics(db: Db, orgId: string, now: Date): Promise<A
   const cards = cardsRes.data ?? [];
   const cardIds = cards.map((c) => c.id);
 
-  const [membershipsRes, customersRes, redemptionsRes, cohortRes] = await Promise.all([
+  const [membershipsRes, customersRes, redemptionsRes, cohortRes, txRes] = await Promise.all([
     cardIds.length > 0
-      ? db.from('memberships').select('id, card_id, joined_at, last_activity_at, points').in('card_id', cardIds)
+      ? fetchAllRows<AnalyticsMembershipRow>((from, to) =>
+          db
+            .from('memberships')
+            .select('id, card_id, joined_at, last_activity_at, points')
+            .in('card_id', cardIds)
+            .order('id')
+            .range(from, to),
+        )
       : Promise.resolve({ data: [] as AnalyticsMembershipRow[], error: null }),
     db.from('customers').select('*', { count: 'exact', head: true }).eq('org_id', orgId),
     cardIds.length > 0
       ? db
           .from('redemptions')
-          .select('id, membership_id, redeemed_at, memberships!inner(card_id)')
+          .select('id, memberships!inner(card_id)', { count: 'exact', head: true })
           .in('memberships.card_id', cardIds)
           .gte('redeemed_at', startOfMonth.toISOString())
-      : Promise.resolve({ data: [] as unknown[], error: null }),
+      : Promise.resolve({ count: 0, error: null }),
     db.rpc('get_cohort_retention', { p_org_id: orgId }),
+    cardIds.length > 0
+      ? fetchAllRows<AnalyticsTransactionRow>((from, to) =>
+          db
+            .from('point_transactions')
+            .select('membership_id, type, source, points, created_at, memberships!inner(card_id)')
+            .in('memberships.card_id', cardIds)
+            .gte('created_at', thirtyDaysAgo.toISOString())
+            .order('created_at')
+            .range(from, to),
+        )
+      : Promise.resolve({ data: [] as AnalyticsTransactionRow[], error: null }),
   ]);
-  for (const res of [membershipsRes, customersRes, redemptionsRes, cohortRes]) {
+  for (const res of [membershipsRes, customersRes, redemptionsRes, cohortRes, txRes]) {
     if (res.error) throw res.error;
   }
 
-  const memberships = membershipsRes.data ?? [];
-  const membershipIds = memberships.map((m) => m.id);
-
-  let transactions: AnalyticsTransactionRow[] = [];
-  if (membershipIds.length > 0) {
-    const txRes = await db
-      .from('point_transactions')
-      .select('membership_id, type, source, points, created_at')
-      .in('membership_id', membershipIds.slice(0, 500)) // tope de seguridad para negocios grandes
-      .gte('created_at', thirtyDaysAgo.toISOString());
-    if (txRes.error) throw txRes.error;
-    transactions = txRes.data ?? [];
-  }
+  const memberships = membershipsRes.data;
+  const transactions = txRes.data;
 
   return computeAnalytics(
     {
       cards,
       memberships,
       transactions,
-      redemptionsThisMonth: (redemptionsRes.data ?? []).length,
+      redemptionsThisMonth: redemptionsRes.count ?? 0,
       totalCustomers: customersRes.count ?? 0,
       cohorts: cohortRes.data ?? [],
     },
