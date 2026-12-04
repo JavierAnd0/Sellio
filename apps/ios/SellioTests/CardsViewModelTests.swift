@@ -54,6 +54,45 @@ import Testing
         #expect(model.alert?.message == "«Luxury» es del plan Elite.")
     }
 
+    @Test func lockedOptionUsesPlanTitleFromCatalog() async throws {
+        let api = ScriptedAPI()
+        api.set("/catalog", data: try fixture("catalog"))
+        api.set("/cards", data: try JSONEncoder.sellio.encode(["cards": [Card]()]))
+        api.set("/cards/card-1", error: APIError(code: "locked_option", message: "«Glass» es del plan Elite.", field: "design"))
+        let model = CardsViewModel(api: api)
+        await model.load()
+        let card = Card.stub()
+        var draft = BuilderDraft(card: card)
+        draft.template = "glass"
+        _ = await model.save(draft: draft, editing: card)
+        #expect(model.alert?.title == "Disponible en el plan Elite")
+        #expect(model.alert?.message == "«Glass» es del plan Elite.")
+        #expect(model.alert?.showsPlansButton == true)
+    }
+
+    @Test func lockedOptionWithoutCatalogUsesNeutralTitle() async {
+        let api = ScriptedAPI()
+        api.set("/cards/card-1", error: APIError(code: "locked_option", message: "«Glass» es del plan Elite.", field: "design"))
+        let model = CardsViewModel(api: api)
+        let card = Card.stub()
+        _ = await model.save(draft: BuilderDraft(card: card), editing: card)
+        #expect(model.alert?.title == "Opción no disponible en tu plan")
+        #expect(model.alert?.showsPlansButton == true)
+    }
+
+    @Test func createdCardIsAppendedToList() async throws {
+        let api = ScriptedAPI()
+        let existing = Card.stub(id: "card-1", name: "Primera")
+        api.set("/cards", data: try JSONEncoder.sellio.encode(["cards": [existing]]))
+        let model = CardsViewModel(api: api)
+        await model.load()
+        api.set("/cards", data: try cardJSON(Card.stub(id: "card-2", name: "Segunda")))
+        let result = await model.save(draft: BuilderDraft(card: nil).filledForTest(), editing: nil)
+        guard case .success = result else { Issue.record("no creó"); return }
+        guard case .loaded(let cards) = model.phase else { Issue.record("sin lista"); return }
+        #expect(cards.map(\.id) == ["card-1", "card-2"])
+    }
+
     @Test func fieldErrorIsReturnedWithoutAlert() async {
         let api = ScriptedAPI()
         let error = APIError(code: "invalid_input", message: "No puedes cambiar el número de sellos mientras la tarjeta tenga usuarios activos.", field: "pointsForReward")

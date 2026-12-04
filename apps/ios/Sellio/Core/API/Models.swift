@@ -15,7 +15,7 @@ enum Plan: String, Codable, Equatable, Sendable {
 
 /// Nivel de funciones (`/me.tier` y el catálogo). Enterprise se comporta como Elite en el servidor.
 enum Tier: String, Codable, Equatable, Sendable {
-    case free, basic, elite, unknown
+    case free, basic, elite, enterprise, unknown
 
     init(from decoder: Decoder) throws {
         self = Self(rawValue: try decoder.singleValueContainer().decode(String.self)) ?? .unknown

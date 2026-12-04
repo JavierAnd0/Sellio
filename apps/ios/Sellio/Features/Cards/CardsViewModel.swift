@@ -81,7 +81,9 @@ final class CardsViewModel {
         } catch {
             let apiError = (error as? APIError) ?? (isCancellation(error) ? Self.busy : APIError.server)
             if apiError != Self.busy, !(apiError.code == "invalid_input" && apiError.field.map(isDraftField) == true) {
-                alert = Self.alert(for: apiError)
+                alert = apiError.code == "locked_option"
+                    ? Self.lockedAlert(for: apiError, change: catalog.flatMap(draft.lockedChange(in:)))
+                    : Self.alert(for: apiError)
             }
             return .failure(apiError)
         }
@@ -103,6 +105,13 @@ final class CardsViewModel {
     private func isDraftField(_ name: String) -> Bool { BuilderDraft.Field(rawValue: name) != nil }
 
     private static let planCodes: Set<String> = ["plan_limit", "trial_expired", "locked_option"]
+
+    /// Igual que al tocar una opción con candado: "Disponible en el plan X" si el catálogo dice cuál es;
+    /// si no, el mensaje del servidor con un título neutro. Siempre ofrece "Ver planes".
+    static func lockedAlert(for error: APIError, change: LockedChoice?) -> Alert {
+        let title = change.map { "Disponible en el plan \(planName(for: $0.tier))" } ?? "Opción no disponible en tu plan"
+        return Alert(title: title, message: error.message, showsPlansButton: true)
+    }
 
     static func alert(for error: APIError) -> Alert {
         if planCodes.contains(error.code) {

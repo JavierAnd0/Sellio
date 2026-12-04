@@ -87,7 +87,9 @@ struct CardBuilderView: View {
     }
 
     private func editor(_ catalog: Catalog) -> some View {
-        let context = BuilderContext(catalog: catalog, tier: tier) { lockedChoice = $0 }
+        let context = BuilderContext(
+            catalog: catalog, tier: tier, isStored: { [initial] in initial.isStoredOption(key: $0, id: $1) }
+        ) { lockedChoice = $0 }
         return GeometryReader { proxy in
             VStack(spacing: 0) {
                 CardPreview(
