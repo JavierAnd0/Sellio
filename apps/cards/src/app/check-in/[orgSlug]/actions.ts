@@ -1,10 +1,18 @@
 'use server';
 
+import { createHash } from 'node:crypto';
+
+import { headers } from 'next/headers';
 import { after } from 'next/server';
 
 import { createAdminClient } from '@sellio/db/admin';
 import { notifyAppleWalletPassUpdated } from '@sellio/db/apple-wallet';
-import { PLAN_CUSTOMER_LIMIT, canEnrollNewCustomer, type PlanId } from '@sellio/domain';
+import {
+  CHECKIN_NEW_CUSTOMER_THROTTLE,
+  maxCustomersForEnrollment,
+  normalizePhone,
+  type PlanId,
+} from '@sellio/domain';
 import * as Sentry from '@sentry/nextjs';
 import { updateGoogleWalletPass } from '@/lib/wallet-updates';
 
@@ -23,9 +31,20 @@ export type CheckInResult =
 /** Lo ve el cliente final cuando el negocio llegó al corte duro de su plan. */
 const CUSTOMER_CAP_MESSAGE = 'Este negocio llenó su cupo de clientes en Sellio. Avísale al personal.';
 
+/** Freno de inscripciones nuevas (por negocio o por red). */
+const THROTTLED_MESSAGE = 'Hay muchas inscripciones nuevas en este momento. Intenta de nuevo en unos minutos.';
+
+/** Huella de la IP (nunca se guarda la IP en claro). null si no se conoce. */
+async function ipKey(): Promise<string | null> {
+  const h = await headers();
+  const ip = h.get('x-forwarded-for')?.split(',')[0]?.trim() || h.get('x-real-ip')?.trim();
+  if (!ip) return null;
+  return createHash('sha256').update(ip).digest('hex').slice(0, 32);
+}
+
 export async function checkInAction(orgSlug: string, formData: FormData): Promise<CheckInResult> {
   const rawPhone = (formData.get('phone') as string | null)?.trim() ?? '';
-  const phone = rawPhone.replace(/\s/g, '');
+  const phone = normalizePhone(rawPhone);
   const name = (formData.get('name') as string | null)?.trim() ?? '';
 
   if (!name) {
@@ -57,37 +76,31 @@ export async function checkInAction(orgSlug: string, formData: FormData): Promis
 
   if (!card) return { ok: false, error: 'Este negocio no tiene una tarjeta activa.' };
 
-  // Tope de clientes del plan: solo frena a clientes NUEVOS del negocio. Quien
-  // ya está inscrito sigue sumando puntos aunque el negocio pase el tope.
-  // El tope se rige por el plan (la prueba Elite tiene el cupo de Gratis).
+  // Alta atómica (RPC con lock por negocio): busca por teléfono normalizado;
+  // a quien ya está inscrito nunca lo frena. Solo a los clientes NUEVOS les
+  // aplica el tope del plan (la prueba Elite tiene el cupo de Gratis) y el
+  // freno de inscripciones por negocio y por IP.
   const plan = org.plan as PlanId;
-  if (PLAN_CUSTOMER_LIMIT[plan] !== null) {
-    const { data: existing } = await db
-      .from('customers')
-      .select('id')
-      .eq('org_id', org.id)
-      .eq('phone', phone)
-      .maybeSingle();
-    if (!existing) {
-      // Conteo exacto sin traer filas, en esta misma petición y justo antes de insertar.
-      const { count, error: countError } = await db
-        .from('customers')
-        .select('id', { count: 'exact', head: true })
-        .eq('org_id', org.id);
-      if (countError) return { ok: false, error: 'Error al registrar tu información.' };
-      if (!canEnrollNewCustomer(plan, count ?? 0)) {
-        return { ok: false, error: CUSTOMER_CAP_MESSAGE };
-      }
-    }
-  }
-
-  const { data: customer, error: customerError } = await db
-    .from('customers')
-    .upsert({ org_id: org.id, phone, name }, { onConflict: 'org_id,phone' })
-    .select('id, name')
-    .single();
-
-  if (customerError || !customer) return { ok: false, error: 'Error al registrar tu información.' };
+  const ip = await ipKey();
+  const { perOrg, perIp } = CHECKIN_NEW_CUSTOMER_THROTTLE;
+  const { data: enrolled, error: enrollError } = await db.rpc('enroll_customer', {
+    p_org_id: org.id,
+    p_phone: phone,
+    p_name: name,
+    p_max_customers: maxCustomersForEnrollment(plan),
+    p_org_throttle_max: perOrg.max,
+    p_org_throttle_seconds: perOrg.windowSeconds,
+    p_ip_key: ip,
+    p_ip_throttle_max: ip ? perIp.max : null,
+    p_ip_throttle_seconds: ip ? perIp.windowSeconds : null,
+  });
+  const result = enrolled?.[0];
+  // Un error nunca se trata como "cupo lleno": se responde el error genérico.
+  if (enrollError || !result) return { ok: false, error: 'Error al registrar tu información.' };
+  if (result.status === 'cap') return { ok: false, error: CUSTOMER_CAP_MESSAGE };
+  if (result.status === 'throttled') return { ok: false, error: THROTTLED_MESSAGE };
+  if (!result.customer_id) return { ok: false, error: 'Error al registrar tu información.' };
+  const customer = { id: result.customer_id, name: result.customer_name };
 
   const { data: membership, error: membershipError } = await db
     .from('memberships')

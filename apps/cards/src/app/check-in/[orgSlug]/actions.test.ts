@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const createAdminClient = vi.fn();
+const headerValues = new Map<string, string>();
 
 vi.mock('@sellio/db/admin', () => ({
   createAdminClient,
@@ -15,49 +16,42 @@ vi.mock('@sellio/db/apple-wallet', () => ({
 }));
 
 vi.mock('next/server', () => ({ after: vi.fn() }));
+vi.mock('next/headers', () => ({ headers: async () => ({ get: (k: string) => headerValues.get(k) ?? null }) }));
 
 vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn() }));
 
-/** Estado del negocio falso que responde a las consultas del check-in. */
+type EnrollStatus = 'existing' | 'created' | 'cap' | 'throttled';
+
 interface FakeState {
   plan: 'free' | 'basic' | 'elite';
-  trialEndsAt: string | null;
-  customerCount: number;
-  existingCustomer: boolean;
+  enroll: { status: EnrollStatus } | { error: string };
 }
 
 type Call = { table: string; op: string; args: unknown[] };
 
 function fakeDb(state: FakeState) {
   const calls: Call[] = [];
+  const rpc = vi.fn(async (_fn: string, _args: Record<string, unknown>) => {
+    if ('error' in state.enroll) return { data: null, error: { message: state.enroll.error } };
+    const s = state.enroll.status;
+    const row = s === 'cap' || s === 'throttled'
+      ? { customer_id: null, customer_name: null, status: s }
+      : { customer_id: 'cust1', customer_name: 'Ana', status: s };
+    return { data: [row], error: null };
+  });
   const result = (table: string, ops: Call[]) => {
     const has = (op: string) => ops.some((c) => c.op === op);
-    if (table === 'organizations') {
-      return { data: { id: 'org1', name: 'Café', plan: state.plan, trial_ends_at: state.trialEndsAt }, error: null };
-    }
+    if (table === 'organizations') return { data: { id: 'org1', name: 'Café', plan: state.plan }, error: null };
     if (table === 'cards') {
       return { data: { id: 'card1', points_per_checkin: 1, points_for_reward: 10, reward_description: 'Café' }, error: null };
     }
-    if (table === 'customers') {
-      const select = ops.find((c) => c.op === 'select');
-      const opts = select?.args[1] as { count?: string; head?: boolean } | undefined;
-      if (opts?.head) return { data: null, count: state.customerCount, error: null };
-      if (has('upsert')) return { data: { id: 'cust1', name: 'Ana' }, error: null };
-      return { data: state.existingCustomer ? { id: 'cust1' } : null, error: null };
-    }
-    if (table === 'memberships') {
-      if (has('upsert')) return { data: { id: 'm1', points: 3, slug: 'ana-1' }, error: null };
-      return { data: null, error: null };
-    }
-    if (table === 'point_transactions') {
-      if (has('insert')) return { data: null, error: null };
-      return { data: null, error: null };
-    }
+    if (table === 'memberships' && has('upsert')) return { data: { id: 'm1', points: 3, slug: 'ana-1' }, error: null };
     return { data: null, error: null };
   };
 
   return {
     calls,
+    rpc,
     from(table: string) {
       const ops: Call[] = [];
       const builder: Record<string, unknown> = {};
@@ -75,18 +69,17 @@ function fakeDb(state: FakeState) {
   };
 }
 
-function form() {
+function form(phone = '+57 300 000 0000') {
   const f = new FormData();
   f.set('name', 'Ana García');
-  f.set('phone', '+57 300 000 0000');
+  f.set('phone', phone);
   return f;
 }
-
-const expired = '2020-01-01T00:00:00Z';
 
 describe('checkInAction', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    headerValues.clear();
   });
 
   it('validates the customer name before using the database', async () => {
@@ -112,63 +105,85 @@ describe('checkInAction', () => {
     expect(createAdminClient).not.toHaveBeenCalled();
   });
 
-  it('blocks a new customer when the free business hit the hard cut (59 -> the 60th)', async () => {
-    const db = fakeDb({ plan: 'free', trialEndsAt: expired, customerCount: 59, existingCustomer: false });
+  it('enrolls through the RPC with the normalized phone, the hard cut and the throttles', async () => {
+    headerValues.set('x-forwarded-for', '203.0.113.7, 10.0.0.1');
+    const db = fakeDb({ plan: 'free', enroll: { status: 'created' } });
     createAdminClient.mockReturnValue(db);
     const { checkInAction } = await import('./actions');
 
-    const result = await checkInAction('cafe', form());
+    const result = await checkInAction('cafe', form('300 123 4567'));
 
-    expect(result).toEqual({
-      ok: false,
-      error: 'Este negocio llenó su cupo de clientes en Sellio. Avísale al personal.',
+    expect(result).toMatchObject({ ok: true, newPoints: 4, pointsAdded: 1 });
+    const [fn, args] = db.rpc.mock.calls[0]!;
+    expect(fn).toBe('enroll_customer');
+    expect(args).toMatchObject({
+      p_org_id: 'org1',
+      p_phone: '+573001234567',
+      p_name: 'Ana García',
+      p_max_customers: 59,
+      p_org_throttle_max: 20,
+      p_org_throttle_seconds: 600,
+      p_ip_throttle_max: 30,
+      p_ip_throttle_seconds: 3600,
     });
-    expect(db.calls.some((c) => c.table === 'customers' && c.op === 'upsert')).toBe(false);
-    expect(db.calls.some((c) => c.table === 'memberships')).toBe(false);
+    expect(args.p_ip_key).toMatch(/^[0-9a-f]{32}$/);
+    expect(args.p_ip_key).not.toContain('203.0.113.7');
+    // Nunca inserta clientes directo: solo por la RPC.
+    expect(db.calls.some((c) => c.table === 'customers')).toBe(false);
   });
 
-  it('counts customers with an exact head-only query (never fetching rows)', async () => {
-    const db = fakeDb({ plan: 'free', trialEndsAt: expired, customerCount: 10, existingCustomer: false });
+  it('skips the IP throttle when the IP is unknown', async () => {
+    const db = fakeDb({ plan: 'free', enroll: { status: 'created' } });
     createAdminClient.mockReturnValue(db);
     const { checkInAction } = await import('./actions');
 
     await checkInAction('cafe', form());
 
-    const countSelect = db.calls.find((c) => c.table === 'customers' && c.op === 'select' && (c.args[1] as { head?: boolean } | undefined)?.head);
-    expect(countSelect?.args[1]).toEqual({ count: 'exact', head: true });
+    expect(db.rpc.mock.calls[0]![1]).toMatchObject({ p_ip_key: null, p_ip_throttle_max: null });
   });
 
-  it('lets a new customer in within the grace margin (over the limit)', async () => {
-    createAdminClient.mockReturnValue(fakeDb({ plan: 'free', trialEndsAt: expired, customerCount: 55, existingCustomer: false }));
-    const { checkInAction } = await import('./actions');
-
-    const result = await checkInAction('cafe', form());
-
-    expect(result).toMatchObject({ ok: true, newPoints: 4, pointsAdded: 1 });
-  });
-
-  it('lets a new customer in when the plan is ok', async () => {
-    createAdminClient.mockReturnValue(fakeDb({ plan: 'free', trialEndsAt: expired, customerCount: 3, existingCustomer: false }));
-    const { checkInAction } = await import('./actions');
-
-    expect(await checkInAction('cafe', form())).toMatchObject({ ok: true });
-  });
-
-  it('keeps adding points to an already registered customer even past the hard cut', async () => {
-    const db = fakeDb({ plan: 'free', trialEndsAt: expired, customerCount: 75, existingCustomer: true });
+  it('shows the full-cap message to a new customer and creates no membership', async () => {
+    const db = fakeDb({ plan: 'free', enroll: { status: 'cap' } });
     createAdminClient.mockReturnValue(db);
     const { checkInAction } = await import('./actions');
 
     const result = await checkInAction('cafe', form());
 
-    expect(result).toMatchObject({ ok: true, newPoints: 4 });
-    expect(db.calls.some((c) => c.table === 'customers' && (c.args[1] as { head?: boolean } | undefined)?.head)).toBe(false);
+    expect(result).toEqual({ ok: false, error: 'Este negocio llenó su cupo de clientes en Sellio. Avísale al personal.' });
+    expect(db.calls.some((c) => c.table === 'memberships')).toBe(false);
   });
 
-  it('never caps elite', async () => {
-    createAdminClient.mockReturnValue(fakeDb({ plan: 'elite', trialEndsAt: null, customerCount: 100_000, existingCustomer: false }));
+  it('shows a friendly message when new sign-ups are throttled', async () => {
+    createAdminClient.mockReturnValue(fakeDb({ plan: 'free', enroll: { status: 'throttled' } }));
     const { checkInAction } = await import('./actions');
 
-    expect(await checkInAction('cafe', form())).toMatchObject({ ok: true });
+    expect(await checkInAction('cafe', form())).toEqual({
+      ok: false,
+      error: 'Hay muchas inscripciones nuevas en este momento. Intenta de nuevo en unos minutos.',
+    });
+  });
+
+  it('an existing customer keeps adding points (the RPC never caps them)', async () => {
+    createAdminClient.mockReturnValue(fakeDb({ plan: 'free', enroll: { status: 'existing' } }));
+    const { checkInAction } = await import('./actions');
+
+    expect(await checkInAction('cafe', form('3001234567'))).toMatchObject({ ok: true, newPoints: 4 });
+  });
+
+  it('a failed enrollment is a generic error, never "cupo lleno"', async () => {
+    createAdminClient.mockReturnValue(fakeDb({ plan: 'free', enroll: { error: 'db down' } }));
+    const { checkInAction } = await import('./actions');
+
+    expect(await checkInAction('cafe', form())).toEqual({ ok: false, error: 'Error al registrar tu información.' });
+  });
+
+  it('passes no cap for elite', async () => {
+    const db = fakeDb({ plan: 'elite', enroll: { status: 'created' } });
+    createAdminClient.mockReturnValue(db);
+    const { checkInAction } = await import('./actions');
+
+    await checkInAction('cafe', form());
+
+    expect(db.rpc.mock.calls[0]![1]).toMatchObject({ p_max_customers: null });
   });
 });
