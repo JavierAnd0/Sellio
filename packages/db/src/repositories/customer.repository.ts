@@ -1,5 +1,4 @@
 import {
-  normalizePhone,
   type CreateCustomerInput,
   type Customer,
   type EnrollCustomerLimits,
@@ -33,29 +32,6 @@ export class SupabaseCustomerRepository implements ICustomerRepository {
       .from('customers')
       .select()
       .eq('id', id)
-      .maybeSingle();
-
-    if (error) throw new Error(error.message);
-    if (!data) return null;
-
-    return customerRowToEntity(data);
-  }
-
-  /**
-   * Busca por teléfono normalizado (o tal cual, para filas viejas que el
-   * backfill no pudo normalizar sin chocar con otra). Para dar de alta usa
-   * `enroll`, que compara `normalize_phone(phone)` en SQL.
-   */
-  async findByPhone(orgId: string, phone: string): Promise<Customer | null> {
-    const db = await createClient();
-
-    const { data, error } = await db
-      .from('customers')
-      .select()
-      .eq('org_id', orgId)
-      .in('phone', Array.from(new Set([normalizePhone(phone), phone.trim()])))
-      .order('created_at', { ascending: true })
-      .limit(1)
       .maybeSingle();
 
     if (error) throw new Error(error.message);

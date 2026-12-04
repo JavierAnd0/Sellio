@@ -23,7 +23,6 @@ export type EnrollCustomerResult =
 
 export interface ICustomerRepository {
   findById(id: string): Promise<Customer | null>;
-  findByPhone(orgId: string, phone: string): Promise<Customer | null>;
   findByCard(
     cardId: string,
   ): Promise<
