@@ -1,6 +1,7 @@
 import { PKPass } from 'passkit-generator';
 
 import { createAdminClient } from '@sellio/db/admin';
+import { SELLIO_BRAND_TEXT, SELLIO_LANDING_URL, effectiveTier, showsSellioBrand, type PlanId } from '@sellio/domain';
 import { extractPemFromP12 } from '@sellio/db/apple-wallet';
 import { getLatestCampaignForCard, type CampaignMessage } from '@sellio/db/wallet-campaigns';
 
@@ -50,6 +51,8 @@ export interface PassData {
   orgSlug: string | null;
   customerName: string | null;
   campaign: CampaignMessage | null;
+  /** Reverso "Hecho con Sellio": solo en el plan Gratis (sin prueba vigente). */
+  showSellioBrand: boolean;
 }
 
 export async function loadPassData(slug: string): Promise<PassData | null> {
@@ -59,7 +62,7 @@ export async function loadPassData(slug: string): Promise<PassData | null> {
     .select(
       `slug, points,
        cards ( id, org_id, name, points_for_reward, reward_description, design,
-         organizations ( name, slug, primary_color ) ),
+         organizations ( name, slug, primary_color, plan, trial_ends_at ) ),
        customers ( name )`,
     )
     .eq('slug', slug)
@@ -74,7 +77,13 @@ export async function loadPassData(slug: string): Promise<PassData | null> {
     points_for_reward: number;
     reward_description: string;
     design: Record<string, unknown> | null;
-    organizations: { name: string; slug: string; primary_color: string } | null;
+    organizations: {
+      name: string;
+      slug: string;
+      primary_color: string;
+      plan: PlanId;
+      trial_ends_at: string | null;
+    } | null;
   } | null;
   const org = card?.organizations ?? null;
   const customer = membership.customers as { name: string | null } | null;
@@ -92,6 +101,9 @@ export async function loadPassData(slug: string): Promise<PassData | null> {
     orgSlug: org?.slug ?? null,
     customerName: customer?.name ?? null,
     campaign: card ? await getLatestCampaignForCard(card.org_id, card.id) : null,
+    showSellioBrand:
+      !!org &&
+      showsSellioBrand(effectiveTier({ plan: org.plan, trialEndsAt: org.trial_ends_at ? new Date(org.trial_ends_at) : null })),
   };
 }
 
@@ -127,6 +139,10 @@ export function buildPassJson(data: PassData, env: Pick<AppleWalletEnv, 'passTyp
     },
     { key: 'link', label: 'Ver mi tarjeta online', value: cardUrl },
   );
+  if (data.showSellioBrand) {
+    // iOS convierte la URL del reverso en enlace.
+    backFields.push({ key: 'sellio', label: SELLIO_BRAND_TEXT, value: SELLIO_LANDING_URL });
+  }
 
   return {
     formatVersion: 1,
