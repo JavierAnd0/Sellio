@@ -12,13 +12,14 @@ import type { Card } from '@sellio/domain';
 import { createCardAction, updateCardAction } from '@/actions/cards/card.actions';
 import type { CreateCardResult } from '@/actions/cards/card.actions';
 import {
-  type Tier, type TabId, type TemplateId, type PointsStyleId, type CardType, type StampShapeId,
-  type CustomGradient, type BuilderState, type StampIconId, type FontOption, type GradientStyleId,
+  type Tier, type TabId, type CardType, type StampShapeId,
+  type BuilderState, type StampIconId, type FontOption,
   canUse, BASE_PALETTES, PATTERNS, FONTS, TEMPLATES,
-  BADGE_OPTIONS, POINTS_STYLES, STAMP_SHAPES, STAMP_CATEGORIES, STAMP_ICONS_EXTENDED, DEFAULT_BUILDER, QR, ClassicCard, CARD_RENDERERS,
+  BADGE_OPTIONS, POINTS_STYLES, STAMP_SHAPES, STAMP_CATEGORIES, STAMP_ICONS_EXTENDED, QR, ClassicCard, CARD_RENDERERS,
   stampShapeStyle, buildGradientBg, GRADIENT_STYLES, SPECIAL_EFFECTS, SpecialEffectOverlay, effectWrapperStyle,
   type FreeLayoutElem, defaultFreeElems, defaultFreeElemsBack, FreeLayoutOverlay, SNAP_POINTS, CardBackFace,
 } from './card-renderer';
+import { builderStateFromSaved } from './builder-initial-state';
 
 // ── Types ──────────────────────────────────────────────────────
 
@@ -186,41 +187,7 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
   // Restore builder state from saved design if editing — wrapped in useRef to run only once
   const initialBuilderRef = useRef<BuilderState | null>(null);
   if (!initialBuilderRef.current) {
-    const savedDesign = card?.design as Record<string, unknown> | null | undefined;
-    initialBuilderRef.current = {
-      ...DEFAULT_BUILDER,
-      cardName: (savedDesign?.cardName as string) ?? card?.name ?? DEFAULT_BUILDER.cardName,
-      template: (savedDesign?.template as TemplateId) ?? DEFAULT_BUILDER.template,
-      palette: (savedDesign?.palette as string) ?? DEFAULT_BUILDER.palette,
-      customGradient: (savedDesign?.customGradient as CustomGradient | null) ?? null,
-      customPrimary: (savedDesign?.customPrimary as string) ?? undefined,
-      font: (savedDesign?.font as string) ?? DEFAULT_BUILDER.font,
-      customFontUrl: (savedDesign?.customFontUrl as string) ?? undefined,
-      customFontFamily: (savedDesign?.customFontFamily as string) ?? undefined,
-      pattern: (savedDesign?.pattern as string) ?? DEFAULT_BUILDER.pattern,
-      pointsStyle: (savedDesign?.pointsStyle as PointsStyleId) ?? DEFAULT_BUILDER.pointsStyle,
-      showBadge: (savedDesign?.showBadge as boolean) ?? false,
-      badgeText: (savedDesign?.badgeText as string) ?? DEFAULT_BUILDER.badgeText,
-      showMemberNum: (savedDesign?.showMemberNum as boolean) ?? false,
-      qrStyle: (savedDesign?.qrStyle as BuilderState['qrStyle']) ?? 'simple',
-      stampIcon: (savedDesign?.stampIcon as StampIconId) ?? DEFAULT_BUILDER.stampIcon,
-      customStampUrl: (savedDesign?.customStampUrl as string) ?? undefined,
-      stampShape: (savedDesign?.stampShape as StampShapeId) ?? 'square',
-      gradientStyle: (savedDesign?.gradientStyle as GradientStyleId) ?? 'diagonal',
-      customGradDark: (savedDesign?.customGradDark as string) ?? undefined,
-      freeLayout: (savedDesign?.freeLayout as boolean) ?? false,
-      freeElems: Array.isArray(savedDesign?.freeElems) ? (savedDesign.freeElems as FreeLayoutElem[]) : [],
-      freeElemsBack: Array.isArray(savedDesign?.freeElemsBack) ? (savedDesign.freeElemsBack as FreeLayoutElem[]) : [],
-      customLayout: (savedDesign?.customLayout as BuilderState['customLayout']) ?? 'stack',
-      customElemBiz:      (savedDesign?.customElemBiz      as boolean) ?? true,
-      customElemCardName: (savedDesign?.customElemCardName as boolean) ?? true,
-      customElemPoints:   (savedDesign?.customElemPoints   as boolean) ?? true,
-      customElemMember:   (savedDesign?.customElemMember   as boolean) ?? true,
-      customElemQr:       (savedDesign?.customElemQr       as boolean) ?? true,
-      customElemLogo:     (savedDesign?.customElemLogo     as boolean) ?? true,
-      cardType:           (savedDesign?.cardType as CardType) ?? DEFAULT_BUILDER.cardType,
-      specialEffect:      (savedDesign?.specialEffect as BuilderState['specialEffect']) ?? 'none',
-    };
+    initialBuilderRef.current = builderStateFromSaved(card?.design, card?.name);
   }
 
   // 'free' is only the expired-trial state — for builder feature access it behaves as 'basic'
