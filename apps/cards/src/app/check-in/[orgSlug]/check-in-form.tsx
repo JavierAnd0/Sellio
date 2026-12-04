@@ -14,6 +14,8 @@ interface CheckInFormProps {
   pointsForReward: number;
   rewardDescription: string;
   primaryColor: string;
+  /** Pie "Hecho con Sellio" (texto y enlace): solo en el plan Gratis; null en los demás. */
+  sellioBrand?: { text: string; url: string } | null;
 }
 
 export function CheckInForm({
@@ -24,6 +26,7 @@ export function CheckInForm({
   pointsForReward,
   rewardDescription,
   primaryColor,
+  sellioBrand = null,
 }: CheckInFormProps) {
   const [isPending, startTransition] = useTransition();
   const [phone, setPhone] = useState('');
@@ -224,9 +227,18 @@ export function CheckInForm({
           </div>
         )}
 
-        <p className="mt-8 text-center text-xs text-muted">
-          Powered by <span className="font-bold text-fg">Sellio</span>
-        </p>
+        {sellioBrand && (
+          <p className="mt-8 text-center text-xs text-muted">
+            <a
+              href={sellioBrand.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-11 items-center underline-offset-2 hover:text-fg hover:underline"
+            >
+              {sellioBrand.text}
+            </a>
+          </p>
+        )}
       </div>
 
       {showPrivacyModal && (
