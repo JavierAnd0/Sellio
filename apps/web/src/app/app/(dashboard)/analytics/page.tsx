@@ -4,7 +4,8 @@ import { TrendingUp, Users, Zap, Gift, Clock, BarChart2, ShoppingCart, Lock } fr
 
 import { createClient } from '@sellio/db/server';
 import { SupabaseOrganizationRepository } from '@sellio/db/repositories';
-import type { OrgPlan } from '@sellio/db';
+import { hasEliteFeatures } from '@/lib/plans';
+import { getEffectiveTier } from '@/lib/trial';
 
 import { loadAnalytics } from '@/lib/analytics/compute';
 
@@ -346,9 +347,10 @@ export default async function AnalyticsPage() {
   if (!org) redirect('/app/dashboard');
 
   // Plan gate
-  const plan = org.plan as OrgPlan;
-  const hasAnalytics = plan === 'elite' || plan === 'enterprise';
-  const isEnterprise = plan === 'enterprise';
+  // Elite, Enterprise o la prueba (Elite).
+  const tier = getEffectiveTier(org);
+  const hasAnalytics = hasEliteFeatures(tier);
+  const isEnterprise = tier === 'enterprise';
 
   if (!hasAnalytics) {
     return (
