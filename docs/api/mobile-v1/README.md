@@ -12,12 +12,19 @@ Runtime Node. Los errores siempre tienen la forma:
 Códigos: `unauthorized`, `forbidden`, `not_found`, `invalid_input`, `trial_expired`, `plan_limit`,
 `plan_required`, `locked_option`, `managed_elsewhere`, `server_error`.
 
+`trial_expired` ya no se emite: la prueba vencida no bloquea nada (el negocio sigue en el plan Gratis).
+Se conserva en la lista para que las versiones de la app que lo manejan sigan compilando.
+
 ## GET /me
 
-Perfil del usuario, su negocio, plan efectivo y estado de cobro.
+Perfil del usuario, su negocio, plan efectivo, límites y uso, y estado de cobro.
 
 - Body: ninguno.
 - Respuesta 200: ver [fixtures/me.json](fixtures/me.json).
+- `tier`: nivel de funciones (diseños, estadísticas avanzadas, campañas). Durante la prueba vigente (plan `free` con `trialDaysLeft > 0`) es `elite`; al terminar, `free`.
+- `trialExpired`: la prueba terminó y el plan es `free`. Solo cambia textos; no bloquea la app ni la API.
+- `limits`: `{ cards, customers }` del plan (`null` = sin límite). Se rigen por el plan, no por el tier: la prueba tiene los límites de Gratis (1 tarjeta, 50 clientes). Fuente: `packages/domain/src/plans/plans.ts`.
+- `usage`: `{ cards, customers }`, conteos exactos de tarjetas y clientes registrados del negocio. Los clientes nuevos se cortan en el tope más un margen (Gratis 60, Basic 550); los inscritos nunca se bloquean. Servidores anteriores no mandan `limits` ni `usage`: trátalos como opcionales.
 - `billing.managedIn`: `web` si Wompi está `active` y su `currentPeriodEnd` no ha pasado; `app_store` si Apple está `active` o `past_due` (Apple sigue intentando cobrar) y su `currentPeriodEnd` pasó hace menos de 60 días; si no `null`.
 - `billing.cancelAtPeriodEnd`: `true` si la renovación automática está apagada (en Apple, `DID_CHANGE_RENEWAL_STATUS` / `AUTO_RENEW_DISABLED`): el plan sigue activo hasta `currentPeriodEnd` y no se renueva.
 - Errores: 401 `unauthorized` (sin token o token inválido), 403 `forbidden` ("No encontramos tu negocio.").
