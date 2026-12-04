@@ -27,7 +27,7 @@ La app está lista en el repo: ícono, `PrivacyInfo.xcprivacy`, versión `1.0.0`
 - [ ] Inscríbete en el **App Store Small Business Program** (comisión del 15%).
 - [ ] Suscripciones: crea el grupo **"Planes Sellio"** con dos productos, `co.sellio.app.basic.monthly` y `co.sellio.app.elite.monthly` (Elite en el nivel superior del grupo). Mensuales, con nombre y descripción en español.
 - [ ] **Precios**: en la web se cobra $35.000 (Basic) y $95.000 (Elite) COP por Wompi. El `Sellio.storekit` local usa 49.900 y 99.900 solo para pruebas (no es de producción). Elige el precio de Apple más cercano a cada valor y decide si absorbes la comisión (subir el precio en la app) o la dejas bajar tu margen. La app muestra siempre `Product.displayPrice`.
-- [ ] **Decisión pendiente, límites de tarjetas**: el servidor impone free 1 / basic 3 / elite sin límite, pero el sidebar de la web muestra 5 para free y basic (`apps/web/src/components/dashboard/sidebar.tsx`). Decide cuál es el real y alinea el otro antes de publicar los textos de la ficha.
+- [ ] **Límites y textos de la ficha**: los planes se venden por clientes y funciones. Fuente única: `packages/domain/src/plans/plans.ts` (Gratis 1 tarjeta y 50 clientes; Basic 3 y 500; Elite sin límite). Los primeros 20 días el negocio usa Elite (prueba) con los límites de Gratis; al terminar sigue en Gratis para siempre: la app y el panel nunca se bloquean. Usa los mismos beneficios que la pestaña Plan (`PlanView.features`) y la landing en la descripción de la ficha y de las suscripciones.
 - [ ] Llave de **App Store Server API** (Usuarios y acceso → Integraciones → In-App Purchase): descarga el `.p8` (solo se baja una vez), anota Issuer ID y Key ID, y cárgalos en Vercel como `APPLE_IAP_*`.
 - [ ] **App Store Server Notifications V2**: en la app → Información de la app, pon `https://app.sellio.co/api/webhooks/apple` en la URL de **producción** y en la de **sandbox** (versión 2). Confirma que `app.sellio.co` es el dominio de producción de la web.
 - [ ] Confirma que `API_BASE_URL` de `apps/ios/Config/Release.xcconfig` (`https://app.sellio.co`) es correcto, y completa en `Config/Release.local.xcconfig` (no se versiona) `SUPABASE_URL` y `SUPABASE_ANON_KEY` de **producción**. Con los `REPLACE_WITH_*` la app no arranca.
@@ -72,6 +72,7 @@ En TestFlight la compra va a Sandbox con la Apple Account normal del tester (no 
 - [ ] Tras una compra exitosa no quedan transacciones sin finalizar (reabrir la app no vuelve a pedir ni a procesar nada).
 - [ ] Borrar una cuenta de prueba (Ajustes → Borrar mi cuenta): funciona y recuerda cancelar la suscripción de Apple.
 - [ ] Una cuenta con suscripción Wompi activa no puede comprar por Apple, y al revés.
+- [ ] Una cuenta con la prueba vencida abre en **Inicio** (no en Plan), puede editar su tarjeta, y Plan muestra "Gratis" con la barra de clientes y el aviso "Tu prueba de Elite terminó…".
 
 ## 7. App Review
 

@@ -19,12 +19,14 @@ let planTestDate = Date(timeIntervalSince1970: 1_798_416_000) // 2026-12-28
 extension Me {
     static func planStub(
         role: Role = .owner, plan: Plan = .elite, tier: Tier? = nil,
-        trialDaysLeft: Int? = nil, billing: BillingSummary
+        trialDaysLeft: Int? = nil, trialExpired: Bool = false, billing: BillingSummary,
+        limits: PlanLimits? = nil, usage: PlanUsage? = nil
     ) -> Me {
         let base = Me.stub()
         return Me(
             user: base.user, org: base.org, role: role, plan: plan, tier: tier ?? Tier(rawValue: plan.rawValue) ?? .unknown,
-            trialDaysLeft: trialDaysLeft, trialExpired: false, billing: billing
+            trialDaysLeft: trialDaysLeft, trialExpired: trialExpired, billing: billing,
+            limits: limits, usage: usage
         )
     }
 }
@@ -68,9 +70,46 @@ final class FakeStore: StoreServiceProtocol, @unchecked Sendable {
     }
 
     @Test func trialDaysText() {
-        #expect(PlanViewModel.trialText(for: .planStub(plan: .free, trialDaysLeft: 9, billing: .none)) == "Te quedan 9 días de prueba")
-        #expect(PlanViewModel.trialText(for: .planStub(plan: .free, trialDaysLeft: 1, billing: .none)) == "Te queda 1 día de prueba")
+        #expect(PlanViewModel.trialText(for: .planStub(plan: .free, trialDaysLeft: 9, billing: .none)) == "Después sigues en el plan Gratis")
+        #expect(PlanViewModel.trialText(for: .planStub(plan: .free, trialDaysLeft: 0, trialExpired: true, billing: .none)) == nil)
         #expect(PlanViewModel.trialText(for: .planStub(plan: .basic, billing: .wompiActive)) == nil)
+    }
+
+    @Test func currentPlanTitleShowsEliteTrialThenFree() {
+        #expect(PlanViewModel.currentPlanTitle(for: .planStub(plan: .free, tier: .elite, trialDaysLeft: 12, billing: .none)) == "Prueba Elite · 12 días")
+        #expect(PlanViewModel.currentPlanTitle(for: .planStub(plan: .free, tier: .elite, trialDaysLeft: 1, billing: .none)) == "Prueba Elite · 1 día")
+        #expect(PlanViewModel.currentPlanTitle(for: .planStub(plan: .free, tier: .free, trialDaysLeft: 0, trialExpired: true, billing: .none)) == "Gratis")
+        #expect(PlanViewModel.currentPlanTitle(for: .planStub(plan: .basic, billing: .wompiActive)) == "Basic")
+    }
+
+    @Test func customerUsageBar() {
+        let free = Me.planStub(
+            plan: .free, trialExpired: true, billing: .none,
+            limits: PlanLimits(cards: 1, customers: 50), usage: PlanUsage(cards: 1, customers: 42)
+        )
+        #expect(PlanViewModel.customerUsage(for: free) == PlanViewModel.Usage(text: "42 de 50 clientes", fraction: 0.84))
+        let basic = Me.planStub(
+            plan: .basic, billing: .wompiActive,
+            limits: PlanLimits(cards: 3, customers: 500), usage: PlanUsage(cards: 2, customers: 1_200)
+        )
+        #expect(PlanViewModel.customerUsage(for: basic) == PlanViewModel.Usage(text: "1.200 de 500 clientes", fraction: 1))
+        let elite = Me.planStub(billing: .none, limits: PlanLimits(cards: nil, customers: nil), usage: PlanUsage(cards: 9, customers: 9_000))
+        #expect(PlanViewModel.customerUsage(for: elite) == nil)
+        #expect(PlanViewModel.customerUsage(for: .planStub(plan: .free, billing: .none)) == nil)
+    }
+
+    @Test func trialEndedBannerMatchesWeb() {
+        #expect(PlanViewModel.trialEndedMessage == "Tu prueba de Elite terminó. Sigues en el plan Gratis: 1 tarjeta y hasta 50 clientes.")
+    }
+
+    @Test func offersListTheSameBenefitsAsTheWeb() {
+        #expect(PlanView.features(for: .basic) == [
+            "3 tarjetas de lealtad", "Hasta 500 clientes", "Más diseños para tu tarjeta", "Estadísticas del panel", "Sin la marca Sellio",
+        ])
+        #expect(PlanView.features(for: .elite) == [
+            "Tarjetas ilimitadas", "Clientes ilimitados", "Todos los diseños, incluidos los Elite",
+            "Campañas a Apple Wallet y Google Wallet", "Estadísticas avanzadas",
+        ])
     }
 
     @Test func appStorePastDueAsksToCheckPaymentMethod() {

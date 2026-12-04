@@ -3,8 +3,12 @@ import SwiftUI
 struct HomeView: View {
     let businessName: String
     @State var model: HomeViewModel
+    var capBanner: HomeViewModel.CapBanner? = nil
     let openSettings: () -> Void
     let goToCards: () -> Void
+    var seePlans: () -> Void = {}
+    /// Refresca `/me` (límites y uso del plan) junto con Inicio.
+    var refreshMe: () async -> Void = {}
 
     var body: some View {
         NavigationStack {
@@ -26,7 +30,11 @@ struct HomeView: View {
                 }
             }
         }
-        .task { await model.load() }
+        .task {
+            async let me: Void = refreshMe()
+            await model.load()
+            await me
+        }
     }
 
     @ViewBuilder private var content: some View {
@@ -42,6 +50,7 @@ struct HomeView: View {
                         .font(Theme.display(26))
                         .foregroundStyle(Theme.fg)
                         .accessibilityAddTraits(.isHeader)
+                    if let capBanner { capBannerView(capBanner) }
                     if let error = model.refreshError {
                         Text(error)
                             .font(Theme.body(.footnote))
@@ -59,8 +68,33 @@ struct HomeView: View {
                 }
                 .padding(20)
             }
-            .refreshable { await model.load() }
+            .refreshable {
+                async let me: Void = refreshMe()
+                await model.load()
+                await me
+            }
         }
+    }
+
+    private func capBannerView(_ banner: HomeViewModel.CapBanner) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(banner.text)
+                .font(Theme.body(.body, weight: .medium))
+                .foregroundStyle(banner.isOver ? Theme.fg : Theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+            if banner.isOver {
+                PrimaryButton(title: "Ver planes", action: seePlans)
+            } else {
+                SecondaryButton(title: "Ver planes", action: seePlans)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.card))
+        .overlay(
+            RoundedRectangle(cornerRadius: Theme.Radius.card)
+                .strokeBorder(banner.isOver ? Theme.coral : Theme.surfaceRaised, lineWidth: 1)
+        )
     }
 
     private func kpis(_ home: HomeData) -> some View {

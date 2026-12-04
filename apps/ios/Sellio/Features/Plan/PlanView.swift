@@ -42,13 +42,24 @@ struct PlanView: View {
             Text("Tu plan")
                 .font(Theme.body(.footnote, weight: .medium))
                 .foregroundStyle(Theme.muted)
-            Text(PlanViewModel.planName(me.plan))
+            Text(PlanViewModel.currentPlanTitle(for: me))
                 .font(Theme.display(28))
                 .foregroundStyle(Theme.fg)
             if let trial = PlanViewModel.trialText(for: me) {
                 Text(trial)
                     .font(Theme.body(.subheadline, weight: .medium))
                     .foregroundStyle(Theme.coral)
+            }
+            if let usage = PlanViewModel.customerUsage(for: me) {
+                VStack(alignment: .leading, spacing: 6) {
+                    ProgressView(value: usage.fraction)
+                        .tint(usage.fraction >= 1 ? Theme.coral : Theme.fg.opacity(0.6))
+                        .accessibilityHidden(true)
+                    Text(usage.text)
+                        .font(Theme.body(.subheadline, weight: .medium))
+                        .foregroundStyle(Theme.muted)
+                }
+                .padding(.top, 6)
             }
             if let period = PlanViewModel.periodText(for: me) {
                 Text(period)
@@ -153,12 +164,15 @@ struct PlanView: View {
         )
     }
 
-    /// Lo que incluye cada plan. Límites del servidor: tarjetas en `createCardAction` (Basic 3),
-    /// clientes en `PLAN_CUSTOMER_LIMIT` (Basic 500, Elite sin límite).
+    /// Lo que incluye cada plan: mismo texto que la web (`PLAN_FEATURES` en apps/web/src/lib/plans.ts;
+    /// los números salen de packages/domain/src/plans/plans.ts).
     static func features(for plan: Plan) -> [String] {
         switch plan {
-        case .basic: ["Hasta 3 tarjetas", "Hasta 500 clientes"]
-        case .elite: ["Tarjetas sin límite", "Clientes sin límite", "Estadísticas avanzadas", "Campañas"]
+        case .basic: ["3 tarjetas de lealtad", "Hasta 500 clientes", "Más diseños para tu tarjeta", "Estadísticas del panel", "Sin la marca Sellio"]
+        case .elite: [
+            "Tarjetas ilimitadas", "Clientes ilimitados", "Todos los diseños, incluidos los Elite",
+            "Campañas a Apple Wallet y Google Wallet", "Estadísticas avanzadas",
+        ]
         default: []
         }
     }

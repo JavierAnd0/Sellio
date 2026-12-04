@@ -119,3 +119,27 @@ import Testing
         #expect(m3.showsEmptyState == false)
     }
 }
+
+@MainActor
+@Suite struct CustomerCapBannerTests {
+    private func me(plan: Plan, limit: Int?, count: Int) -> Me {
+        .planStub(plan: plan, billing: .none, limits: PlanLimits(cards: 1, customers: limit), usage: PlanUsage(cards: 1, customers: count))
+    }
+
+    @Test func quietBelowEightyPercent() {
+        #expect(HomeViewModel.capBanner(for: me(plan: .free, limit: 50, count: 39)) == nil)
+        #expect(HomeViewModel.capBanner(for: me(plan: .elite, limit: nil, count: 9_000)) == nil)
+        #expect(HomeViewModel.capBanner(for: .planStub(plan: .free, billing: .none)) == nil)
+    }
+
+    @Test func nearTheLimitUsesTheWebText() {
+        #expect(HomeViewModel.capBanner(for: me(plan: .free, limit: 50, count: 40)) == .init(isOver: false, text: "Llevas 40 de 50 clientes del plan Gratis."))
+        #expect(HomeViewModel.capBanner(for: me(plan: .basic, limit: 500, count: 450))?.text == "Llevas 450 de 500 clientes del plan Basic.")
+    }
+
+    @Test func atOrPastTheLimit() {
+        let over = HomeViewModel.CapBanner(isOver: true, text: "Llegaste al tope: los próximos clientes nuevos no podrán inscribirse. Mejora tu plan.")
+        #expect(HomeViewModel.capBanner(for: me(plan: .free, limit: 50, count: 50)) == over)
+        #expect(HomeViewModel.capBanner(for: me(plan: .free, limit: 50, count: 61)) == over)
+    }
+}

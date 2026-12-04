@@ -20,8 +20,7 @@ struct MainTabView: View {
         self.businessName = businessName
         self.session = session
         self.api = api
-        // La prueba vencida lleva directo a Plan.
-        _selection = State(initialValue: trialExpired ? .plan : .home)
+        _selection = State(initialValue: Self.initialTab(trialExpired: trialExpired))
         _home = State(initialValue: HomeViewModel(api: api))
         _stats = State(initialValue: StatsViewModel(api: api))
         _cards = State(initialValue: CardsViewModel(api: api))
@@ -32,8 +31,11 @@ struct MainTabView: View {
         TabView(selection: $selection) {
             HomeView(
                 businessName: businessName, model: home,
+                capBanner: me.flatMap(HomeViewModel.capBanner(for:)),
                 openSettings: { showingSettings = true },
-                goToCards: { selection = .cards }
+                goToCards: { selection = .cards },
+                seePlans: { selection = .plan },
+                refreshMe: { [session] in await session.refreshMe() }
             )
             .tag(Tab.home)
             .tabItem { Label("Inicio", systemImage: "house") }
@@ -83,5 +85,8 @@ struct MainTabView: View {
 
     private static let previewURL = AppConfig.load().cardPreviewURL
 
-    static let trialBanner = "Tu prueba gratuita terminó. Elige un plan para seguir creando tarjetas."
+    /// La app siempre abre en Inicio: la prueba vencida ya no bloquea nada (el negocio sigue en Gratis).
+    static func initialTab(trialExpired: Bool) -> Tab { .home }
+
+    static let trialBanner = PlanViewModel.trialEndedMessage
 }
