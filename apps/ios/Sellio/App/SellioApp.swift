@@ -30,7 +30,12 @@ struct SellioApp: App {
         self.auth = auth
         self.api = api
         // Sin sesión guardada no hay con qué activar la compra: queda sin terminar para el próximo arranque.
-        let storeService = StoreService(api: api, canSync: { await auth.hasStoredSession() })
+        // Si la escucha activa una compra (Ask to Buy, reintento, renovación), se refresca `/me` para que la UI la vea.
+        let storeService = StoreService(
+            api: api,
+            canSync: { await auth.hasStoredSession() },
+            onSynced: { [weak store] in await store?.refreshMe() }
+        )
         self.store = storeService
         // El host de los tests no escucha: las transacciones de SKTestSession son de cada test.
         let isTestHost = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil

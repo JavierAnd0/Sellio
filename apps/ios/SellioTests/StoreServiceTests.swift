@@ -160,10 +160,12 @@ extension StoreKitSuites {
             api.set("/billing/apple", data: appleBillingJSON)
             let tx = try await session.buyProduct(identifier: "co.sellio.app.basic.monthly", options: [.appAccountToken(orgId)])
             let update = try #require(await Transaction.latest(for: tx.productID))
-            let store = StoreService(api: api, canSync: { false })
+            let synced = SyncedCounter()
+            let store = StoreService(api: api, canSync: { false }, onSynced: { await synced.hit() })
 
             await store.handle(update)
             #expect(api.callCount("/billing/apple") == 0)
+            #expect(await synced.count == 0)
             #expect(await settledUnfinishedCount(expecting: 1) == 1)
         }
 
@@ -191,11 +193,36 @@ extension StoreKitSuites {
             api.set("/billing/apple", error: APIError(code: "managed_elsewhere", message: "Tu plan ya se paga desde la web. Puedes seguir usándolo aquí."))
             let tx = try await session.buyProduct(identifier: "co.sellio.app.basic.monthly", options: [.appAccountToken(orgId)])
             let update = try #require(await Transaction.latest(for: tx.productID))
-            let store = StoreService(api: api, canSync: { true })
+            let synced = SyncedCounter()
+            let store = StoreService(api: api, canSync: { true }, onSynced: { await synced.hit() })
 
             await store.handle(update)
             #expect(api.callCount("/billing/apple") == 1)
+            #expect(await synced.count == 0)
             #expect(await settledUnfinishedCount(expecting: 1) == 1)
         }
+
+        /// Ask to Buy aprobado, reintento automático o renovación: al activarse se avisa para refrescar `/me`.
+        @Test func updateSyncSuccessNotifiesOnSynced() async throws {
+            let session = try await makeStoreKitSession()
+            defer { withExtendedLifetime(session) {} }
+            let api = ScriptedAPI()
+            api.set("/billing/apple", data: appleBillingJSON)
+            api.delay = .milliseconds(300)
+            let tx = try await session.buyProduct(identifier: "co.sellio.app.basic.monthly", options: [.appAccountToken(orgId)])
+            let update = try #require(await Transaction.latest(for: tx.productID))
+            let synced = SyncedCounter()
+            let store = StoreService(api: api, canSync: { true }, onSynced: { await synced.hit() })
+
+            await store.handle(update)
+            #expect(api.callCount("/billing/apple") == 1)
+            #expect(await synced.count == 1)
+        }
     }
+
+/// Cuenta las llamadas a `onSynced`.
+actor SyncedCounter {
+    private(set) var count = 0
+    func hit() { count += 1 }
+}
 }

@@ -25,7 +25,7 @@ struct PlanView: View {
                     }
                     .padding(20)
                 }
-                .refreshable { await model.load() }
+                .refreshable { await model.reload() }
             }
             .navigationTitle("Plan")
             .navigationBarTitleDisplayMode(.inline)
@@ -50,8 +50,8 @@ struct PlanView: View {
                     .font(Theme.body(.subheadline, weight: .medium))
                     .foregroundStyle(Theme.coral)
             }
-            if let periodEnd {
-                Text(periodEnd)
+            if let period = PlanViewModel.periodText(for: me) {
+                Text(period)
                     .font(Theme.body(.subheadline))
                     .foregroundStyle(Theme.muted)
             }
@@ -60,16 +60,6 @@ struct PlanView: View {
         .padding(20)
         .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.card))
         .accessibilityElement(children: .combine)
-    }
-
-    private var periodEnd: String? {
-        switch mode {
-        case .managedOnWeb(_, let end?), .managedInAppStore(_, let end?):
-            let date = end.formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "es_CO")))
-            return me.billing.status == .canceled ? "Activo hasta el \(date)" : "Se renueva el \(date)"
-        default:
-            return nil
-        }
     }
 
     // MARK: Contenido según quién cobra
@@ -84,21 +74,28 @@ struct PlanView: View {
                 .foregroundStyle(Theme.fg)
                 .fixedSize(horizontal: false, vertical: true)
         case .managedInAppStore:
-            if me.plan == .basic, let elite = PlanViewModel.offers(for: me, products: model.products).first(where: { $0.plan == .elite }) {
-                offerCard(elite, buttonTitle: "Cambiar a Elite")
+            // Solo Basic ve una oferta (subir a Elite); Elite no necesita productos.
+            if me.plan == .basic {
+                let elite = PlanViewModel.offers(for: me, products: model.products).filter { $0.plan == .elite }
+                offersSection(elite, buttonTitle: "Cambiar a Elite")
             }
             storeFooter(showsManage: true)
         case .purchasable(let offers):
-            switch model.phase {
-            case .loading where offers.isEmpty:
-                ProgressView().tint(Theme.coral).frame(maxWidth: .infinity).padding(24)
-                    .accessibilityLabel("Cargando planes")
-            case .failed(let message) where offers.isEmpty:
-                LoadFailedView(message: message) { Task { await model.load() } }
-            default:
-                ForEach(offers) { offer in offerCard(offer, buttonTitle: "Suscribirme") }
-            }
+            offersSection(offers, buttonTitle: "Suscribirme")
             storeFooter(showsManage: false)
+        }
+    }
+
+    /// Ofertas con el mismo estado de carga y error con reintento en los dos modos que compran.
+    @ViewBuilder private func offersSection(_ offers: [PlanOffer], buttonTitle: String) -> some View {
+        switch model.phase {
+        case .loading where offers.isEmpty:
+            ProgressView().tint(Theme.coral).frame(maxWidth: .infinity).padding(24)
+                .accessibilityLabel("Cargando planes")
+        case .failed(let message) where offers.isEmpty:
+            LoadFailedView(message: message) { Task { await model.load() } }
+        default:
+            ForEach(offers) { offer in offerCard(offer, buttonTitle: buttonTitle) }
         }
     }
 

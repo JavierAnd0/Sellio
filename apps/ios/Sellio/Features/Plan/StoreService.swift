@@ -1,4 +1,5 @@
 import Foundation
+import OSLog
 import StoreKit
 
 /// Resultado de una compra con StoreKit 2.
@@ -39,11 +40,20 @@ final class StoreService: StoreServiceProtocol {
     private let api: APIClientProtocol
     /// `true` si hay una sesión guardada con la que llamar a la API.
     private let canSync: @Sendable () async -> Bool
+    /// Se llama cuando una transacción de `Transaction.updates` quedó activada en el servidor
+    /// (Ask to Buy aprobado, reintento tras un fallo, renovación), para refrescar `/me`.
+    private let onSynced: @Sendable () async -> Void
     private let inFlight = InFlightTransactions()
+    private static let log = Logger(subsystem: "co.sellio.app", category: "store")
 
-    init(api: APIClientProtocol, canSync: @escaping @Sendable () async -> Bool) {
+    init(
+        api: APIClientProtocol,
+        canSync: @escaping @Sendable () async -> Bool,
+        onSynced: @escaping @Sendable () async -> Void = {}
+    ) {
         self.api = api
         self.canSync = canSync
+        self.onSynced = onSynced
     }
 
     func products() async throws -> [Product] {
@@ -53,7 +63,10 @@ final class StoreService: StoreServiceProtocol {
     func purchase(_ p: Product, orgId: UUID) async throws -> PurchaseOutcome {
         switch try await p.purchase(options: [.appAccountToken(orgId)]) {
         case .success(let verification):
-            guard case .verified(let transaction) = verification else { throw StoreError.unverified }
+            guard case .verified(let transaction) = verification else {
+                Self.logUnverified(verification, source: "purchase")
+                throw StoreError.unverified
+            }
             return .synced(try await sync(transaction, jws: verification.jwsRepresentation))
         case .pending:
             return .pending
@@ -70,7 +83,11 @@ final class StoreService: StoreServiceProtocol {
         var restored: [String] = []
         var firstError: Error?
         for await verification in Transaction.currentEntitlements {
-            guard case .verified(let transaction) = verification, Self.productPlans[transaction.productID] != nil else { continue }
+            guard case .verified(let transaction) = verification else {
+                Self.logUnverified(verification, source: "restore")
+                continue
+            }
+            guard Self.productPlans[transaction.productID] != nil else { continue }
             do {
                 _ = try await sync(transaction, jws: verification.jwsRepresentation)
                 restored.append(transaction.productID)
@@ -94,9 +111,19 @@ final class StoreService: StoreServiceProtocol {
     /// Una transacción que llega por `Transaction.updates`. Sin sesión, o si el servidor falla, queda sin
     /// terminar y no se reintenta aquí (Apple la vuelve a entregar en el próximo arranque).
     func handle(_ update: VerificationResult<Transaction>) async {
-        guard case .verified(let transaction) = update, Self.productPlans[transaction.productID] != nil else { return }
-        guard await canSync() else { return }
-        _ = try? await sync(transaction, jws: update.jwsRepresentation)
+        guard case .verified(let transaction) = update else {
+            Self.logUnverified(update, source: "updates")
+            return
+        }
+        guard Self.productPlans[transaction.productID] != nil, await canSync() else { return }
+        guard (try? await sync(transaction, jws: update.jwsRepresentation)) != nil else { return }
+        await onSynced()
+    }
+
+    /// Firma que Apple no pudo verificar: no se activa ni se termina, solo queda en el log.
+    private static func logUnverified(_ result: VerificationResult<Transaction>, source: String) {
+        guard case .unverified(let transaction, let error) = result else { return }
+        log.error("Transacción sin verificar (\(source, privacy: .public)) \(transaction.productID, privacy: .public) id \(transaction.id): \(String(describing: error), privacy: .public)")
     }
 
     private func sync(_ transaction: Transaction, jws: String) async throws -> BillingSummary {
