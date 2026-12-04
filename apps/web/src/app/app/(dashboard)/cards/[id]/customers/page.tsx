@@ -12,6 +12,7 @@ import {
 
 import { CustomerTable } from '@/components/cards/customer-table';
 import { ImportCustomersModal } from '@/components/customers/import-customers-modal';
+import { CustomerCapBanner } from '@/components/dashboard/customer-cap-banner';
 import { PLAN_CUSTOMER_LIMIT } from '@/lib/plans';
 
 export const metadata: Metadata = { title: 'Clientes de tarjeta' };
@@ -48,7 +49,9 @@ export default async function CardCustomersPage({ params, searchParams }: Custom
   const canImport = role === 'owner' || role === 'admin';
   if (!card || card.orgId !== org.id) notFound();
 
-  const customers = await new SupabaseCustomerRepository().findByCard(id);
+  const customerRepo = new SupabaseCustomerRepository();
+  // El tope del plan cuenta los clientes del negocio (todas sus tarjetas), no los de esta tarjeta.
+  const [customers, orgCustomers] = await Promise.all([customerRepo.findByCard(id), customerRepo.countByOrg(org.id)]);
   const maxCustomers = PLAN_CUSTOMER_LIMIT[org.plan];
 
   return (
@@ -73,7 +76,7 @@ export default async function CardCustomersPage({ params, searchParams }: Custom
             </h1>
             <p className="mt-1 text-sm text-muted font-medium">
               {maxCustomers
-                ? `${customers.length.toLocaleString('es-CO')} de ${maxCustomers.toLocaleString('es-CO')} clientes de tu plan`
+                ? `${orgCustomers.toLocaleString('es-CO')} de ${maxCustomers.toLocaleString('es-CO')} clientes de tu plan`
                 : `${customers.length.toLocaleString('es-CO')} ${customers.length === 1 ? 'cliente' : 'clientes'}`}
             </p>
           </div>
@@ -81,10 +84,10 @@ export default async function CardCustomersPage({ params, searchParams }: Custom
         </div>
       </div>
 
+      {role !== 'cashier' && <CustomerCapBanner plan={org.plan} count={orgCustomers} />}
+
       <CustomerTable
         customers={customers}
-        maxCustomers={maxCustomers}
-        plan={org.plan}
         pointsPerCheckin={card.pointsPerCheckin}
         pointsForReward={card.pointsForReward}
         rewardDescription={card.rewardDescription}

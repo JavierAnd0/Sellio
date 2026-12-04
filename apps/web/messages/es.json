@@ -10,18 +10,14 @@
   },
   "sidebar": {
     "closeMenu": "Cerrar menú",
-    "freeTrial": "Prueba gratuita",
-    "trialExpired": "Prueba expirada",
-    "readOnly": "Solo lectura — actualiza tu plan",
-    "daysLeft": "Quedan {days} días",
-    "oneDay": "Queda 1 día",
     "clients": "{count, plural, one {# cliente} other {# clientes}}",
     "cards": "{count} tarjeta",
     "cardsPlural": "{count} tarjetas",
     "noLimits": "Sin límite de clientes",
     "upgradeButton": "Ver planes",
-    "aboutToExpire": "Tu prueba está por vencer",
-    "upgradeWhenReady": "Mejora tu plan cuando quieras"
+    "aboutToExpire": "Tu prueba de Elite está por terminar; luego sigues en el plan Gratis",
+    "upgradeWhenReady": "Mejora tu plan cuando quieras",
+    "eliteTrial": "Prueba Elite · {days, plural, one {# día} other {# días}}"
   },
   "topbar": {
     "openMenu": "Abrir menú",

@@ -8,6 +8,7 @@ import {
   SupabaseOrganizationRepository,
 } from '@sellio/db/repositories';
 
+import { CustomerCapBanner } from '@/components/dashboard/customer-cap-banner';
 import { HomeView } from '@/components/dashboard/home-view';
 import { loadHomeData } from '@/lib/dashboard/home-data';
 
@@ -46,6 +47,11 @@ export default async function DashboardPage() {
         customers: customersByCard[i] ?? null,
       }))}
       data={data}
+      banner={
+        role !== 'cashier' && data.totalCustomers !== null ? (
+          <CustomerCapBanner plan={org.plan} count={data.totalCustomers} />
+        ) : null
+      }
     />
   );
 }
