@@ -3,6 +3,8 @@ import { redirect } from 'next/navigation';
 import { createClient } from '@sellio/db/server';
 import { SupabaseOrganizationRepository } from '@sellio/db/repositories';
 import { aggregateReach, getWalletReach } from '@sellio/db/wallet-campaigns';
+import { hasEliteFeatures } from '@/lib/plans';
+import { getEffectiveTier } from '@/lib/trial';
 import { CampaignsClient } from './campaigns-client';
 
 export const metadata: Metadata = { title: 'Campañas' };
@@ -15,7 +17,7 @@ export default async function CampaignsPage() {
   const org = await new SupabaseOrganizationRepository().findManagedBy(user.id);
   if (!org) redirect('/app/dashboard');
 
-  if (org.plan !== 'elite' && org.plan !== 'enterprise') {
+  if (!hasEliteFeatures(getEffectiveTier(org))) {
     redirect('/app/analytics');
   }
 

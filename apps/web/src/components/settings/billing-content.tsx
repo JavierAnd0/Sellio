@@ -6,14 +6,17 @@ import { Alert, cn } from '@sellio/ui';
 import { Check, Loader2 } from 'lucide-react';
 
 import { createCheckoutSessionAction } from '@/actions/billing/billing.actions';
-import { PLAN_FEATURES } from '@/lib/plans';
-import { TRIAL_DAYS } from '@/lib/trial';
+import { PLAN_FEATURES, TRIAL_ENDED_MESSAGE } from '@/lib/plans';
 
 interface BillingContentProps {
   currentPlan: string;
+  /** El plan lo cobra App Store: no se ofrece pagar con Wompi para no cobrar dos veces. */
+  managedByAppStore?: boolean;
+  /** La prueba de Elite terminó y el negocio sigue en el plan Gratis. */
+  trialEnded?: boolean;
 }
 
-export function BillingContent({ currentPlan }: BillingContentProps) {
+export function BillingContent({ currentPlan, managedByAppStore = false, trialEnded = false }: BillingContentProps) {
   const [activeTab, setActiveTab] = useState('plan');
   const [loadingPlan, setLoadingPlan] = useState<'basic' | 'elite' | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -21,7 +24,6 @@ export function BillingContent({ currentPlan }: BillingContentProps) {
   const searchParams = useSearchParams();
   const sessionSuccess = searchParams.get('session') === 'success';
   const sessionCancel = searchParams.get('session') === 'cancel';
-  const isExpired = searchParams.get('expired') === 'true';
 
   const handleUpgrade = async (planId: 'basic' | 'elite') => {
     setLoadingPlan(planId);
@@ -64,9 +66,9 @@ export function BillingContent({ currentPlan }: BillingContentProps) {
         </Alert>
       )}
 
-      {isExpired && (
-        <Alert variant="error" className="mb-6">
-          Tu periodo de prueba ha expirado. Por favor, selecciona un plan para continuar usando Sellio.
+      {trialEnded && (
+        <Alert variant="info" className="mb-6">
+          {TRIAL_ENDED_MESSAGE}
         </Alert>
       )}
 
@@ -115,6 +117,11 @@ export function BillingContent({ currentPlan }: BillingContentProps) {
 
       {activeTab === 'plan' && (
         <div>
+          {managedByAppStore && (
+            <Alert variant="info" className="mb-6">
+              Tu plan se paga con App Store. Para cambiarlo o cancelarlo, ve a Ajustes → Apple ID → Suscripciones en tu iPhone.
+            </Alert>
+          )}
           {/* Pricing Cards */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {/* Starter (Free) */}
@@ -124,7 +131,7 @@ export function BillingContent({ currentPlan }: BillingContentProps) {
             )}>
               <div className="mb-6">
                 <div className="flex items-center gap-3 mb-4">
-                  <h3 className="font-display text-lg font-bold text-fg">Prueba gratis</h3>
+                  <h3 className="font-display text-lg font-bold text-fg">Gratis</h3>
                   {currentPlan === 'free' && (
                     <span className="bg-fg text-bg text-xs font-semibold px-2 py-0.5 rounded-full">
                       Actual
@@ -136,7 +143,7 @@ export function BillingContent({ currentPlan }: BillingContentProps) {
                   <span className="text-[52px] font-black leading-none tracking-tighter text-fg">
                     0
                   </span>
-                  <span className="text-muted font-medium">por {TRIAL_DAYS} días</span>
+                  <span className="text-muted font-medium">/mes</span>
                 </div>
               </div>
               
@@ -178,16 +185,16 @@ export function BillingContent({ currentPlan }: BillingContentProps) {
 
               <button 
                 onClick={() => handleUpgrade('basic')}
-                disabled={currentPlan === 'basic' || loadingPlan !== null}
+                disabled={currentPlan === 'basic' || loadingPlan !== null || managedByAppStore}
                 className={cn(
                   "w-full py-3.5 rounded-xl font-bold text-base flex items-center justify-center gap-2 transition-all",
-                  currentPlan === 'basic'
+                  currentPlan === 'basic' || managedByAppStore
                     ? "bg-surface-2 text-muted cursor-not-allowed"
                     : "bg-coral-deep hover:bg-coral-deeper text-white active:scale-[0.98]"
                 )}
               >
                 {loadingPlan === 'basic' && <Loader2 size={16} className="animate-spin" />}
-                {currentPlan === 'basic' ? 'Plan actual' : 'Pagar con Wompi'}
+                {currentPlan === 'basic' ? 'Plan actual' : managedByAppStore ? 'Se cambia en tu iPhone' : 'Pagar con Wompi'}
               </button>
             </div>
 
@@ -220,16 +227,16 @@ export function BillingContent({ currentPlan }: BillingContentProps) {
 
               <button 
                 onClick={() => handleUpgrade('elite')}
-                disabled={currentPlan === 'elite' || loadingPlan !== null}
+                disabled={currentPlan === 'elite' || loadingPlan !== null || managedByAppStore}
                 className={cn(
                   "w-full py-3.5 rounded-xl font-bold text-base flex items-center justify-center gap-2 transition-all",
-                  currentPlan === 'elite'
+                  currentPlan === 'elite' || managedByAppStore
                     ? "bg-surface-2 text-muted cursor-not-allowed"
                     : "bg-coral-deep hover:bg-coral-deeper text-white active:scale-[0.98]"
                 )}
               >
                 {loadingPlan === 'elite' && <Loader2 size={16} className="animate-spin" />}
-                {currentPlan === 'elite' ? 'Plan actual' : 'Pagar con Wompi'}
+                {currentPlan === 'elite' ? 'Plan actual' : managedByAppStore ? 'Se cambia en tu iPhone' : 'Pagar con Wompi'}
               </button>
             </div>
           </div>

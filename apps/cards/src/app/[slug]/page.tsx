@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { headers } from 'next/headers';
 
 import { createAdminClient } from '@sellio/db/admin';
+import { effectiveTier, showsSellioBrand, type PlanId } from '@sellio/domain';
 
 import { MembershipCardView } from '@/components/membership-card-view';
 
@@ -43,7 +44,9 @@ export default async function MembershipSlugPage({ params }: SlugPageProps) {
         organizations (
           name,
           slug,
-          primary_color
+          primary_color,
+          plan,
+          trial_ends_at
         )
       ),
       customers (
@@ -68,7 +71,13 @@ export default async function MembershipSlugPage({ params }: SlugPageProps) {
     design: Record<string, unknown> | null;
     active: boolean;
     org_id: string;
-    organizations: { name: string; slug: string; primary_color: string } | null;
+    organizations: {
+      name: string;
+      slug: string;
+      primary_color: string;
+      plan: PlanId;
+      trial_ends_at: string | null;
+    } | null;
   } | null;
 
   const customer = membership.customers as {
@@ -109,6 +118,12 @@ export default async function MembershipSlugPage({ params }: SlugPageProps) {
       primaryColor={primaryColor}
       checkInUrl={checkInUrl}
       membershipSlug={membership.slug}
+      showSellioBrand={
+        !!org &&
+        showsSellioBrand(
+          effectiveTier({ plan: org.plan, trialEndsAt: org.trial_ends_at ? new Date(org.trial_ends_at) : null }),
+        )
+      }
     />
   );
 }

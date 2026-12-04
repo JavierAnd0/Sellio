@@ -49,8 +49,8 @@ export class SupabaseMembershipRepository implements IMembershipRepository {
     return membershipRowToEntity(data);
   }
 
-  async countByCard(cardId: string): Promise<number> {
-    const db = await createClient();
+  async countByCard(cardId: string, client?: SupabaseClient<Database>): Promise<number> {
+    const db = client ?? (await createClient());
     const { count, error } = await db
       .from('memberships')
       .select('*', { count: 'exact', head: true })

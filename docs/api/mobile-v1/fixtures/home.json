@@ -1,0 +1,33 @@
+{
+  "visitsToday": 12,
+  "pointsLast7Days": 184,
+  "returningLast30Days": 31,
+  "totalCustomers": 148,
+  "hasEarnedPoints": true,
+  "recent": [
+    {
+      "id": "e1a0c3d4-1b2f-4c55-9d10-7a8b9c0d1e2f",
+      "type": "earn",
+      "points": 1,
+      "createdAt": "2026-12-03T14:22:10.000Z",
+      "customerName": "Laura Gómez",
+      "customerPhone": "+573001234567",
+      "cardId": "c3a4b5d6-7e8f-4901-a2b3-c4d5e6f70811",
+      "isUndo": false,
+      "reward": null,
+      "undone": false
+    },
+    {
+      "id": "f2b1d4e5-2c3a-4d66-8e21-8b9c0d1e2f30",
+      "type": "redeem",
+      "points": -10,
+      "createdAt": "2026-12-03T13:05:44.000Z",
+      "customerName": null,
+      "customerPhone": "+573109876543",
+      "cardId": "c3a4b5d6-7e8f-4901-a2b3-c4d5e6f70811",
+      "isUndo": false,
+      "reward": "Un café gratis",
+      "undone": false
+    }
+  ]
+}

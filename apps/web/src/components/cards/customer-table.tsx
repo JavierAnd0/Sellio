@@ -13,7 +13,6 @@ import {
   X,
 } from "lucide-react";
 import type { Customer } from "@sellio/domain";
-import type { OrgPlan } from "@sellio/db";
 
 import {
   addPointsAction,
@@ -52,8 +51,6 @@ interface CustomerWithMembership extends Customer {
 
 interface CustomerTableProps {
   customers: CustomerWithMembership[];
-  maxCustomers?: number | null;
-  plan?: OrgPlan;
   pointsPerCheckin?: number;
   pointsForReward: number;
   rewardDescription: string;
@@ -162,8 +159,6 @@ const btnIcon = `flex h-11 w-11 shrink-0 items-center justify-center rounded-lg 
 
 export function CustomerTable({
   customers,
-  maxCustomers,
-  plan = "free",
   pointsPerCheckin = 1,
   pointsForReward,
   rewardDescription,
@@ -581,7 +576,6 @@ export function CustomerTable({
   }
 
   const loginHref = `/login?next=${encodeURIComponent(pathname)}`;
-  const usage = maxCustomers ? customers.length / maxCustomers : 0;
   const rowProps = (c: CustomerWithMembership): RowProps => {
     const id = c.membership.id;
     const state = rows[id] ?? {};
@@ -928,16 +922,6 @@ export function CustomerTable({
               ? `Ver los ${n(filtered.length)} en Clientes`
               : `Buscar “${search.trim()}” en Clientes`}
         </Link>
-      )}
-
-      {!till && maxCustomers && usage >= 0.8 && (
-        <p className="text-pretty text-sm text-muted">
-          Llevas {n(customers.length)} de {n(maxCustomers)} clientes de tu plan.{" "}
-          {usage >= 1
-            ? "Para registrar más"
-            : "Al llegar al límite, para seguir registrando"}{" "}
-          necesitarás el plan {plan === "free" ? "Basic" : "Elite"}.
-        </p>
       )}
 
       {/* Aviso del último movimiento: región viva, abajo (zona del pulgar en móvil). */}

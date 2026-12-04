@@ -10,18 +10,14 @@
   },
   "sidebar": {
     "closeMenu": "Close menu",
-    "freeTrial": "Free trial",
-    "trialExpired": "Trial expired",
-    "readOnly": "Read only — upgrade your plan",
-    "daysLeft": "{days} days left",
-    "oneDay": "1 day left",
     "clients": "{count, plural, one {# customer} other {# customers}}",
     "cards": "{count} card",
     "cardsPlural": "{count} cards",
     "noLimits": "No active limits",
     "upgradeButton": "Upgrade plan →",
-    "aboutToExpire": "Your trial is about to expire",
-    "upgradeWhenReady": "Upgrade when you're ready"
+    "aboutToExpire": "Your Elite trial is ending; you'll stay on the Free plan",
+    "upgradeWhenReady": "Upgrade when you're ready",
+    "eliteTrial": "Elite trial · {days, plural, one {# day} other {# days}}"
   },
   "topbar": {
     "openMenu": "Open menu",

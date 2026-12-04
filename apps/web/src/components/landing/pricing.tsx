@@ -1,16 +1,15 @@
 import type React from 'react';
 import Link from 'next/link';
-import { PLAN_FEATURES } from '@/lib/plans';
-import { TRIAL_DAYS } from '@/lib/trial';
+import { PLAN_FEATURES, TRIAL_PITCH } from '@/lib/plans';
 
 import { Reveal } from './reveal';
 
 // Mismos planes y textos que en Ajustes → Facturación (lib/plans.ts).
 const PLANS = [
   {
-    name: 'Prueba gratis',
+    name: 'Gratis',
     price: '$0',
-    note: `${TRIAL_DAYS} días, sin tarjeta de crédito`,
+    note: 'Para siempre',
     features: PLAN_FEATURES.free,
     cta: 'Empezar gratis',
     primary: true,
@@ -49,7 +48,9 @@ export default function LandingPricing() {
           </p>
         </Reveal>
 
-        <Reveal className="mt-14 grid gap-2 lg:mt-20 lg:grid-cols-3">
+        <p className="mt-14 text-lg font-semibold leading-snug text-[#15120F] lg:mt-20">{TRIAL_PITCH}</p>
+
+        <Reveal className="mt-6 grid gap-2 lg:grid-cols-3">
           {PLANS.map((plan, i) => (
             <div
               key={plan.name}

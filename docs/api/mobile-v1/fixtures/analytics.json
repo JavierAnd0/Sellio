@@ -1,0 +1,18 @@
+{
+  "totalMembers": 148,
+  "newThisMonth": 12,
+  "checkinsThisMonth": 96,
+  "pointsIssuedThisMonth": 210,
+  "redemptionsThisMonth": 8,
+  "activeMembers": 61,
+  "activityRate": 41,
+  "totalCustomers": 140,
+  "membersByDay": [{ "label": "04", "value": 0 }, { "label": "05", "value": 2 }],
+  "txByHour": [{ "label": "0h", "value": 0 }, { "label": "", "value": 3 }],
+  "txByDayOfWeek": [{ "label": "Dom", "value": 5 }, { "label": "Lun", "value": 9 }],
+  "sourceBreakdown": [{ "key": "checkin", "label": "Check-in", "value": 96 }],
+  "cardStats": [
+    { "id": "c3a4b5d6-7e8f-4901-a2b3-c4d5e6f70811", "name": "Café", "members": 148, "totalPoints": 530, "checkinsMonth": 96, "active": 61 }
+  ],
+  "cohorts": [{ "cohortMonth": "2026-10", "newUsers": 13, "m1": 76.9, "m2": 30.8, "m3": 22 }]
+}

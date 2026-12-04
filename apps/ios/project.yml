@@ -1,0 +1,98 @@
+name: Sellio
+options:
+  bundleIdPrefix: co.sellio
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+configs:
+  Debug: debug
+  Release: release
+configFiles:
+  Debug: Config/Debug.xcconfig
+  Release: Config/Release.xcconfig
+packages:
+  Supabase:
+    url: https://github.com/supabase/supabase-swift
+    from: 2.0.0
+settings:
+  base:
+    SWIFT_VERSION: "5"
+    TARGETED_DEVICE_FAMILY: "1"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Sellio:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sellio
+        excludes:
+          - Resources/Sellio.storekit
+    preBuildScripts:
+      - name: Verificar configuración de Release
+        basedOnDependencyAnalysis: false
+        script: |
+          if [ "$CONFIGURATION" = "Release" ] && [ "$CODE_SIGNING_ALLOWED" != "NO" ]; then
+            case "$SUPABASE_URL$SUPABASE_ANON_KEY" in
+              *REPLACE_WITH*)
+                echo "error: SUPABASE_URL / SUPABASE_ANON_KEY de Release todavía tienen REPLACE_WITH_*. Créalos en apps/ios/Config/Release.local.xcconfig (ver docs/runbooks/ios-release.md)." >&2
+                exit 1 ;;
+            esac
+          fi
+    dependencies:
+      - package: Supabase
+        product: Supabase
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: co.sellio.app
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    info:
+      path: Sellio/App/Info.plist
+      properties:
+        CFBundleDisplayName: Sellio
+        ITSAppUsesNonExemptEncryption: false
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UIUserInterfaceStyle: Dark
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UIAppFonts:
+          - Syne.ttf
+          - SpaceGrotesk.ttf
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        API_BASE_URL: $(API_BASE_URL)
+        SUPABASE_URL: $(SUPABASE_URL)
+        SUPABASE_ANON_KEY: $(SUPABASE_ANON_KEY)
+  SellioTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: SellioTests
+      - path: ../../docs/api/mobile-v1/fixtures
+        type: folder
+        buildPhase: resources
+      # SKTestSession(configurationFileNamed: "Sellio") lo busca en el bundle de tests.
+      - path: Sellio/Resources/Sellio.storekit
+        buildPhase: resources
+    dependencies:
+      - target: Sellio
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: co.sellio.app.tests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Sellio:
+    build:
+      targets:
+        Sellio: all
+        SellioTests: [test]
+    run:
+      config: Debug
+      # Compras de prueba locales en el simulador (Debug). No sirve para activar el plan en el servidor:
+      # Apple firma estas transacciones con el certificado local de Xcode, que el servidor rechaza.
+      storeKitConfiguration: Sellio/Resources/Sellio.storekit
+    test:
+      targets:
+        - SellioTests

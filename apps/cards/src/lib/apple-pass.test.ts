@@ -15,6 +15,7 @@ const base: PassData = {
   orgSlug: 'cafe-sellio',
   customerName: 'Ana',
   campaign: null,
+  showSellioBrand: false,
 };
 const env = { passTypeIdentifier: 'pass.com.sellio.test', teamIdentifier: 'ABC1234DEF' };
 
@@ -41,6 +42,22 @@ describe('buildPassJson', () => {
     expect(json.storeCard.backFields.map((f) => f.key)).toEqual(['instructions', 'link']);
     expect(json.storeCard.primaryFields[0]?.value).toBe('7 / 10');
     expect(json.backgroundColor).toBe('rgb(232, 52, 26)');
+  });
+});
+
+describe('Sellio brand on the back of the pass', () => {
+  it('adds "Hecho con Sellio" with the landing URL on the free plan', () => {
+    const json = buildPassJson({ ...base, showSellioBrand: true }, env);
+    expect(json.storeCard.backFields.at(-1)).toEqual({
+      key: 'sellio',
+      label: 'Hecho con Sellio',
+      value: 'https://sellio.co',
+    });
+  });
+
+  it('leaves it out on paid plans and during the trial', () => {
+    const json = buildPassJson(base, env);
+    expect(json.storeCard.backFields.some((f) => f.key === 'sellio')).toBe(false);
   });
 });
 

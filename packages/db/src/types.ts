@@ -16,7 +16,7 @@ export type SubscriptionStatus =
   | 'past_due'
   | 'canceled'
   | 'incomplete';
-export type PaymentProvider = 'wompi' | 'stripe';
+export type PaymentProvider = 'wompi' | 'stripe' | 'apple';
 export type PointTxType = 'earn' | 'redeem' | 'adjust' | 'expire';
 export type PointTxSource = 'checkin' | 'manual' | 'referral' | 'admin' | 'import';
 
@@ -377,7 +377,7 @@ export interface Database {
           points_used: number;
           reward_snapshot: Json;
           redeemed_at: string;
-          redeemed_by: string;
+          redeemed_by: string | null;
         };
         Insert: {
           id?: string;
@@ -386,7 +386,7 @@ export interface Database {
           points_used: number;
           reward_snapshot: Json;
           redeemed_at?: string;
-          redeemed_by: string;
+          redeemed_by?: string | null;
         };
         Update: never;
         Relationships: [
@@ -407,6 +407,7 @@ export interface Database {
           status: SubscriptionStatus;
           provider: PaymentProvider;
           provider_subscription_id: string | null;
+          provider_latest_transaction_id: string | null;
           provider_customer_id: string | null;
           current_period_start: string | null;
           current_period_end: string | null;
@@ -422,6 +423,7 @@ export interface Database {
           status: SubscriptionStatus;
           provider: PaymentProvider;
           provider_subscription_id?: string | null;
+          provider_latest_transaction_id?: string | null;
           provider_customer_id?: string | null;
           current_period_start?: string | null;
           current_period_end?: string | null;
@@ -437,6 +439,7 @@ export interface Database {
           status?: SubscriptionStatus;
           provider?: PaymentProvider;
           provider_subscription_id?: string | null;
+          provider_latest_transaction_id?: string | null;
           provider_customer_id?: string | null;
           current_period_start?: string | null;
           current_period_end?: string | null;
@@ -710,6 +713,33 @@ export interface Database {
       [_ in never]: never;
     };
     Functions: {
+      /** Única vía para crear clientes (solo service_role). Ver migración 20261204000010. */
+      enroll_customer: {
+        Args: {
+          p_org_id: string;
+          p_phone: string;
+          p_name: string | null;
+          p_max_customers: number | null;
+          p_org_throttle_max?: number | null;
+          p_org_throttle_seconds?: number | null;
+          p_ip_key?: string | null;
+          p_ip_throttle_max?: number | null;
+          p_ip_throttle_seconds?: number | null;
+        };
+        Returns: {
+          customer_id: string | null;
+          customer_name: string | null;
+          status: 'existing' | 'created' | 'cap' | 'throttled';
+        }[];
+      };
+      normalize_phone: {
+        Args: { p: string };
+        Returns: string;
+      };
+      delete_organization_for_account: {
+        Args: { p_org_id: string };
+        Returns: undefined;
+      };
       get_cohort_retention: {
         Args: {
           p_org_id: string;

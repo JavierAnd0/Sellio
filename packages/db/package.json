@@ -9,6 +9,7 @@
     "./client": "./src/client.ts",
     "./server": "./src/server.ts",
     "./admin": "./src/admin.ts",
+    "./bearer": "./src/bearer.ts",
     "./types": "./src/types.ts",
     "./repositories": "./src/repositories/index.ts",
     "./apple-wallet": "./src/apple-wallet.ts",

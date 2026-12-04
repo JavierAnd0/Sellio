@@ -6,6 +6,7 @@ import { NextResponse, type NextRequest } from 'next/server';
  * Middleware que:
  *   1. Refresca la sesión de Supabase en cada request
  *   2. Protege rutas bajo /app/* redirigiendo a /login si no hay sesión
+ *   3. Deja a los cajeros solo en la caja
  *
  * Las cookies se escriben en la response para mantener sync.
  */
@@ -61,13 +62,12 @@ export async function proxy(request: NextRequest) {
   // Rol y organización del usuario (una fila por organización a la que pertenece).
   type MemberRow = {
     role: 'owner' | 'admin' | 'cashier';
-    organizations: { plan: string; trial_ends_at: string | null; subscriptions: { status: string }[] | { status: string } | null } | null;
   };
   let member: MemberRow | null = null;
   if (user && (pathname.startsWith('/app') || pathname.startsWith('/onboarding'))) {
     const { data } = await supabase
       .from('organization_members')
-      .select('role, organizations ( plan, trial_ends_at, subscriptions ( status ) )')
+      .select('role')
       .eq('user_id', user.id);
     const rank = { owner: 0, admin: 1, cashier: 2 } as const;
     member = ((data ?? []) as unknown as MemberRow[]).sort((a, b) => rank[a.role] - rank[b.role])[0] ?? null;
@@ -79,26 +79,8 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(new URL('/app/caja', request.url));
   }
 
-  // Si está autenticado y accede al panel (/app/*), validar su estado de suscripción y trial
-  // Solo al dueño: es quien puede pagar. Admins siguen entrando al panel.
-  if (user && member?.role === 'owner' && pathname.startsWith('/app')) {
-    const isBillingPath = pathname === '/app/settings/billing';
-    const org = member.organizations;
-    if (!isBillingPath && org) {
-      const isTrialExpired = org.trial_ends_at && new Date(org.trial_ends_at) < new Date();
-
-      // Si el trial ya expiró y sigue en plan gratuito ('free')
-      if (isTrialExpired && org.plan === 'free') {
-        const sub = Array.isArray(org.subscriptions) ? org.subscriptions[0] : org.subscriptions;
-        if (!sub || sub.status !== 'active') {
-          // Redirigir a facturación con parámetro de expiración
-          const billingUrl = new URL('/app/settings/billing', request.url);
-          billingUrl.searchParams.set('expired', 'true');
-          return NextResponse.redirect(billingUrl);
-        }
-      }
-    }
-  }
+  // La prueba vencida ya no bloquea el panel: el negocio sigue en el plan
+  // Gratis (1 tarjeta, tope de clientes). Ver lib/plans.ts.
 
   return supabaseResponse;
 }

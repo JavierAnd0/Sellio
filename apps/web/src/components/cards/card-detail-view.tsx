@@ -8,6 +8,7 @@ import QRCode from 'qrcode';
 import type { Card } from '@sellio/domain';
 import { CardFromDesign } from './card-renderer';
 import { DeleteCardModal } from './delete-card-modal';
+import { buildCheckInUrl } from '@/lib/cards/public-url';
 
 interface CardDetailViewProps {
   card: Card;
@@ -21,8 +22,7 @@ export function CardDetailView({ card, primaryColor, memberCount, orgSlug }: Car
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [qrCodeUrl, setQrCodeUrl] = useState('');
 
-  const cardsBaseUrl = process.env.NEXT_PUBLIC_CARDS_URL || 'http://localhost:3001';
-  const checkInUrl = `${cardsBaseUrl}/check-in/${orgSlug}`;
+  const checkInUrl = buildCheckInUrl(orgSlug);
 
   useEffect(() => {
     QRCode.toDataURL(checkInUrl, {

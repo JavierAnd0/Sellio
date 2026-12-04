@@ -43,7 +43,8 @@ export default async function DashboardLayout({ children }: { children: ReactNod
         Saltar al contenido
       </a>
       <Sidebar
-        plan={effectiveTier}
+        plan={org.plan}
+        tier={effectiveTier}
         trialDaysLeft={trialDaysLeft}
         totalCards={cards.length}
         totalCustomers={totalCustomers}
