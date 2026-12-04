@@ -1,10 +1,11 @@
 'use client';
 
-import { type FormEvent, useState, useTransition } from 'react';
+import { type FormEvent, useRef, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { CheckCircle, Clock, ArrowRight } from 'lucide-react';
 
 import { checkInAction, type CheckInResult } from './actions';
+import { TurnstileWidget } from './turnstile-widget';
 
 interface CheckInFormProps {
   orgSlug: string;
@@ -16,6 +17,8 @@ interface CheckInFormProps {
   primaryColor: string;
   /** Pie "Hecho con Sellio" (texto y enlace): solo en el plan Gratis; null en los demás. */
   sellioBrand?: { text: string; url: string } | null;
+  /** Llave pública de Turnstile; null = sin reto anti-bots (desarrollo). */
+  turnstileSiteKey?: string | null;
 }
 
 export function CheckInForm({
@@ -27,20 +30,41 @@ export function CheckInForm({
   rewardDescription,
   primaryColor,
   sellioBrand = null,
+  turnstileSiteKey = null,
 }: CheckInFormProps) {
   const [isPending, startTransition] = useTransition();
   const [phone, setPhone] = useState('');
   const [name, setName] = useState('');
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
   const [result, setResult] = useState<CheckInResult | null>(null);
+  // Reto anti-bots: solo aparece si el servidor lo pide (cliente nuevo). Cada
+  // vez que lo pide se monta un widget nuevo: los tokens son de un solo uso.
+  const [challengeKey, setChallengeKey] = useState(0);
+  const [challengeError, setChallengeError] = useState<string | null>(null);
+  const tokenRef = useRef<string | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const showChallenge = !!turnstileSiteKey && challengeKey > 0;
 
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
+    const token = tokenRef.current;
+    tokenRef.current = null;
+    if (token) fd.set('cf-turnstile-response', token);
     startTransition(async () => {
       const res = await checkInAction(orgSlug, fd);
       setResult(res);
+      if (!res.ok && res.challenge) {
+        setChallengeError(null);
+        setChallengeKey((k) => k + 1);
+      }
     });
+  };
+
+  // Reto resuelto: se reenvía solo, con los mismos datos.
+  const onToken = (token: string) => {
+    tokenRef.current = token;
+    formRef.current?.requestSubmit();
   };
 
   const progressPercent = result?.ok
@@ -150,7 +174,7 @@ export function CheckInForm({
               <span className="font-medium text-fg">{rewardDescription}</span>
             </p>
 
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+            <form ref={formRef} onSubmit={handleSubmit} className="flex flex-col gap-4">
               <div>
                 <label htmlFor="check-in-name" className="mb-2 block text-[11px] font-bold uppercase tracking-[0.1em] text-muted">
                   Tu nombre completo
@@ -210,10 +234,24 @@ export function CheckInForm({
               </div>
 
               {result && !result.ok && (
-                <div className="flex items-start gap-3 rounded-xl border border-border/30 bg-surface-2/60 p-3">
+                <div role="alert" className="flex items-start gap-3 rounded-xl border border-border/30 bg-surface-2/60 p-3">
                   <Clock size={15} className="mt-0.5 shrink-0 text-muted" />
-                  <p className="text-sm font-medium text-muted">{result.error}</p>
+                  <p className="text-sm font-medium text-muted">{challengeError ?? result.error}</p>
                 </div>
+              )}
+
+              {showChallenge && turnstileSiteKey && (
+                <TurnstileWidget
+                  key={challengeKey}
+                  siteKey={turnstileSiteKey}
+                  onToken={onToken}
+                  onExpire={() => {
+                    tokenRef.current = null;
+                  }}
+                  onLoadError={() =>
+                    setChallengeError('No pudimos cargar la verificación. Revisa tu conexión y recarga la página.')
+                  }
+                />
               )}
 
               <button
