@@ -1,0 +1,255 @@
+import SwiftUI
+import WebKit
+
+/// Lo que recibe `window.sellioSetPreview` en `/embed/card-preview`.
+struct PreviewPayload: Encodable, Equatable {
+    enum Side: String, Encodable { case front, back }
+
+    let design: [String: JSONValue]
+    let primaryColor: String
+    let side: Side
+}
+
+/// La vista previa real de la tarjeta: la misma que pinta la web, en un `WKWebView` transparente.
+/// Protocolo con la página: ella avisa `mounted` (ya puede recibir el diseño) y `ready` (ya pintó la tarjeta).
+/// La app manda el diseño al recibir `mounted` y en cada cambio (con 150 ms de espera para no saturar).
+struct CardPreviewWebView: UIViewRepresentable {
+    enum Status: Equatable { case loading, ready, failed }
+
+    static let handlerName = "sellioPreview"
+    static let debounce: Duration = .milliseconds(150)
+
+    let url: URL
+    let payload: PreviewPayload
+    let onStatus: (Status) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(onStatus: onStatus) }
+
+    func makeUIView(context: Context) -> WKWebView {
+        let config = WKWebViewConfiguration()
+        // Proxy débil: `WKUserContentController` retiene a su handler y así no se forma un ciclo.
+        config.userContentController.add(WeakScriptHandler(context.coordinator), name: Self.handlerName)
+        let webView = WKWebView(frame: .zero, configuration: config)
+        webView.isOpaque = false
+        webView.backgroundColor = .clear
+        webView.scrollView.backgroundColor = .clear
+        webView.scrollView.isScrollEnabled = false
+        webView.scrollView.bounces = false
+        webView.scrollView.contentInsetAdjustmentBehavior = .never
+        webView.navigationDelegate = context.coordinator
+        // La vista previa la describe la vista SwiftUI que la contiene.
+        webView.accessibilityElementsHidden = true
+        context.coordinator.webView = webView
+        context.coordinator.update(payload)
+        webView.load(URLRequest(url: url, timeoutInterval: 15))
+        return webView
+    }
+
+    func updateUIView(_ webView: WKWebView, context: Context) {
+        context.coordinator.onStatus = onStatus
+        context.coordinator.update(payload)
+    }
+
+    static func dismantleUIView(_ webView: WKWebView, coordinator: Coordinator) {
+        coordinator.cancel()
+        webView.configuration.userContentController.removeScriptMessageHandler(forName: handlerName)
+        webView.navigationDelegate = nil
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, WKNavigationDelegate {
+        var onStatus: (Status) -> Void
+        weak var webView: WKWebView?
+        private var latest: PreviewPayload?
+        private var sent: PreviewPayload?
+        private var mounted = false
+        private var pending: Task<Void, Never>?
+
+        init(onStatus: @escaping (Status) -> Void) { self.onStatus = onStatus }
+
+        func update(_ payload: PreviewPayload) {
+            guard payload != latest else { return }
+            let flipped = latest != nil && latest?.side != payload.side
+            latest = payload
+            guard mounted else { return }
+            pending?.cancel()
+            // Voltear responde al instante; escribir espera a que el usuario pare un momento.
+            if flipped {
+                push()
+            } else {
+                pending = Task { [weak self] in
+                    try? await Task.sleep(for: CardPreviewWebView.debounce)
+                    guard !Task.isCancelled else { return }
+                    self?.push()
+                }
+            }
+        }
+
+        func cancel() {
+            pending?.cancel()
+            pending = nil
+        }
+
+        func received(_ message: String) {
+            switch message {
+            case "mounted":
+                mounted = true
+                sent = nil
+                push()
+            case "ready":
+                onStatus(.ready)
+            default:
+                break
+            }
+        }
+
+        private func push() {
+            guard let webView, let payload = latest, payload != sent,
+                  let data = try? JSONEncoder().encode(payload),
+                  let json = String(data: data, encoding: .utf8) else { return }
+            sent = payload
+            webView.evaluateJavaScript("window.sellioSetPreview && window.sellioSetPreview(\(json));")
+        }
+
+        // MARK: WKNavigationDelegate
+
+        func webView(
+            _ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse
+        ) async -> WKNavigationResponsePolicy {
+            if let http = navigationResponse.response as? HTTPURLResponse, http.statusCode >= 400 {
+                onStatus(.failed)
+                return .cancel
+            }
+            return .allow
+        }
+
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
+            onStatus(.failed)
+        }
+
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
+            onStatus(.failed)
+        }
+
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            mounted = false
+            onStatus(.loading)
+            webView.reload()
+        }
+    }
+}
+
+/// Reenvía los mensajes de la página al coordinador sin retenerlo.
+private final class WeakScriptHandler: NSObject, WKScriptMessageHandler {
+    weak var target: CardPreviewWebView.Coordinator?
+
+    init(_ target: CardPreviewWebView.Coordinator) { self.target = target }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard let body = message.body as? String else { return }
+        MainActor.assumeIsolated { target?.received(body) }
+    }
+}
+
+// MARK: - Vista previa con placeholder y volteo
+
+/// Vista previa fija del builder: muestra la tarjeta (frente o reverso) y se voltea con un toque.
+/// Mientras la página no está lista, o sin conexión, se ve el placeholder con el color y el nombre.
+struct CardPreview: View {
+    let url: URL
+    let design: [String: JSONValue]
+    let primaryColor: String
+    let title: String
+    let cardType: BuilderDraft.CardType
+
+    @State private var side: PreviewPayload.Side = .front
+    @State private var status: CardPreviewWebView.Status = .loading
+    @State private var turn: Double = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        GeometryReader { proxy in
+            let width = min(max(proxy.size.width - 32, 120), 380)
+            ZStack {
+                CardSwatch(colorHex: primaryColor, title: title)
+                    .frame(width: width, height: width * CardSwatch.ratio)
+                    .opacity(status == .ready ? 0 : 1)
+                    .overlay {
+                        if status == .loading {
+                            ProgressView().tint(Theme.fg).accessibilityHidden(true)
+                        }
+                    }
+                CardPreviewWebView(
+                    url: url,
+                    payload: PreviewPayload(design: design, primaryColor: primaryColor, side: side),
+                    onStatus: { status = $0 }
+                )
+                .opacity(status == .ready ? 1 : 0)
+                .allowsHitTesting(false)
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height)
+            .rotation3DEffect(.degrees(turn), axis: (x: 0, y: 1, z: 0), perspective: 0.4)
+            .contentShape(Rectangle())
+            .onTapGesture(perform: flip)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Vista previa de la tarjeta, \(side == .front ? "frente" : "reverso")")
+        .accessibilityHint(side == .front ? "Toca para ver \(backName)" : "Toca para ver el frente")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { flip() }
+    }
+
+    private var backName: String { cardType == .stamps ? "los sellos" : "los puntos" }
+
+    private func flip() {
+        let next: PreviewPayload.Side = side == .front ? .back : .front
+        guard !reduceMotion else {
+            side = next
+            return
+        }
+        withAnimation(.easeIn(duration: 0.14)) { turn = 90 } completion: {
+            side = next
+            turn = -90
+            withAnimation(.easeOut(duration: 0.16)) { turn = 0 }
+        }
+    }
+}
+
+/// Tarjeta nativa sencilla: color primario de la tarjeta y su nombre. Es el placeholder de la vista previa
+/// y la miniatura de la lista.
+struct CardSwatch: View {
+    static let ratio: CGFloat = 230 / 380
+
+    let colorHex: String
+    let title: String
+    var compact = false
+
+    var body: some View {
+        let color = Color(hexString: colorHex) ?? Theme.coral
+        RoundedRectangle(cornerRadius: compact ? 8 : Theme.Radius.card)
+            .fill(LinearGradient(
+                colors: [Color(hex: 0x0E0604), color.opacity(0.55), color],
+                startPoint: .topLeading, endPoint: .bottomTrailing
+            ))
+            .overlay(alignment: .bottomLeading) {
+                if !compact {
+                    Text(title)
+                        .font(Theme.display(20))
+                        .foregroundStyle(Theme.fg)
+                        .lineLimit(2)
+                        .padding(20)
+                }
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+extension Color {
+    /// `#RRGGBB` (o `RRGGBB`). `nil` si no es un color válido.
+    init?(hexString: String) {
+        var text = hexString.trimmingCharacters(in: .whitespaces)
+        if text.hasPrefix("#") { text.removeFirst() }
+        guard text.count == 6, let value = UInt32(text, radix: 16) else { return nil }
+        self.init(hex: value)
+    }
+}

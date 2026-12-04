@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Pestañas de la app. Tarjetas y Plan siguen vacías: las Tasks 11 y 12 las llenan.
+/// Pestañas de la app. Plan sigue vacía: la Task 12 la llena.
 struct MainTabView: View {
     enum Tab: Hashable { case home, cards, stats, plan }
 
@@ -12,6 +12,7 @@ struct MainTabView: View {
     @State private var showingSettings = false
     @State private var home: HomeViewModel
     @State private var stats: StatsViewModel
+    @State private var cards: CardsViewModel
 
     init(trialExpired: Bool, businessName: String, session: SessionStore, api: APIClientProtocol) {
         self.trialExpired = trialExpired
@@ -22,6 +23,7 @@ struct MainTabView: View {
         _selection = State(initialValue: trialExpired ? .plan : .home)
         _home = State(initialValue: HomeViewModel(api: api))
         _stats = State(initialValue: StatsViewModel(api: api))
+        _cards = State(initialValue: CardsViewModel(api: api))
     }
 
     var body: some View {
@@ -34,8 +36,12 @@ struct MainTabView: View {
             .tag(Tab.home)
             .tabItem { Label("Inicio", systemImage: "house") }
 
-            placeholder("Tarjetas").tag(Tab.cards)
-                .tabItem { Label("Tarjetas", systemImage: "creditcard") }
+            CardsListView(
+                model: cards, tier: tier, businessName: businessName,
+                previewURL: Self.previewURL, seePlans: { selection = .plan }
+            )
+            .tag(Tab.cards)
+            .tabItem { Label("Tarjetas", systemImage: "creditcard") }
 
             StatsView(model: stats, seePlans: { selection = .plan })
                 .tag(Tab.stats)
@@ -50,6 +56,14 @@ struct MainTabView: View {
                 .presentationCornerRadius(Theme.Radius.sheet)
         }
     }
+
+    /// Nivel de funciones de la sesión (decide qué opciones del builder llevan candado).
+    private var tier: Tier {
+        if case .signedIn(let me) = session.state { return me.tier }
+        return .unknown
+    }
+
+    private static let previewURL = AppConfig.load().cardPreviewURL
 
     static let trialBanner = "Tu prueba gratuita terminó. Elige un plan para seguir creando tarjetas."
 

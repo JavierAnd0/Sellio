@@ -9,6 +9,9 @@ struct AppConfig: Sendable {
     /// Raíz de la API móvil: `API_BASE_URL + /api/mobile/v1`.
     var mobileAPIURL: URL { apiBaseURL.appendingPathComponent("api/mobile/v1") }
 
+    /// Página de la web que pinta la vista previa de la tarjeta para el builder (`/embed/card-preview`).
+    var cardPreviewURL: URL { apiBaseURL.appendingPathComponent("embed/card-preview") }
+
     init(apiBaseURL: URL, supabaseURL: URL, supabaseAnonKey: String) {
         self.apiBaseURL = apiBaseURL
         self.supabaseURL = supabaseURL
