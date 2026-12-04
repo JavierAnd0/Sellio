@@ -713,6 +713,29 @@ export interface Database {
       [_ in never]: never;
     };
     Functions: {
+      /** Única vía para crear clientes (solo service_role). Ver migración 20261204000010. */
+      enroll_customer: {
+        Args: {
+          p_org_id: string;
+          p_phone: string;
+          p_name: string | null;
+          p_max_customers: number | null;
+          p_org_throttle_max?: number | null;
+          p_org_throttle_seconds?: number | null;
+          p_ip_key?: string | null;
+          p_ip_throttle_max?: number | null;
+          p_ip_throttle_seconds?: number | null;
+        };
+        Returns: {
+          customer_id: string | null;
+          customer_name: string | null;
+          status: 'existing' | 'created' | 'cap' | 'throttled';
+        }[];
+      };
+      normalize_phone: {
+        Args: { p: string };
+        Returns: string;
+      };
       delete_organization_for_account: {
         Args: { p_org_id: string };
         Returns: undefined;
