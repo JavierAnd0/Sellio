@@ -4,8 +4,24 @@ import StoreKitTest
 import Testing
 @testable import Sellio
 
+/// En algunos entornos (Xcode 27.2, local y CI) `SKTestSession` no puede guardar su configuración
+/// (`SKInternalErrorDomain` 3) y StoreKit no devuelve productos. Se comprueba una vez y, si no hay productos,
+/// las suites de StoreKit quedan omitidas con su motivo en vez de fallar todas.
+enum StoreKitTestEnvironment {
+    static let isAvailable = Task<Bool, Never> {
+        guard let session = try? SKTestSession(configurationFileNamed: "Sellio") else { return false }
+        session.disableDialogs = true
+        let products = (try? await Product.products(for: StoreService.productPlans.keys)) ?? []
+        return withExtendedLifetime(session) { !products.isEmpty }
+    }
+}
+
 /// Todo lo que usa `SKTestSession` (estado global de StoreKit) corre en serie dentro de esta suite.
-@Suite(.serialized) struct StoreKitSuites {}
+@Suite(
+    .serialized,
+    .enabled("SKTestSession no entrega productos en este entorno") { await StoreKitTestEnvironment.isAvailable.value }
+)
+struct StoreKitSuites {}
 
 /// Sesión StoreKit de prueba con `Sellio.storekit`, sin diálogos ni suscripciones activas, y sin transacciones
 /// sin terminar de un test anterior (para que cada conteo parta de cero). Cada test la mantiene viva hasta el final.
