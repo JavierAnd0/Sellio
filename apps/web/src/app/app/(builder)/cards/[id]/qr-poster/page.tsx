@@ -56,8 +56,11 @@ export default async function QRPosterPage({ params }: QRPosterPageProps) {
     qrCodeDataUrl = await QRCode.toDataURL(checkInUrl, {
       width: 600,
       margin: 1,
+      // Corrección alta: el logo del centro tapa módulos y el QR debe seguir leyéndose.
+      errorCorrectionLevel: 'H',
       color: {
-        dark: primaryColor, // Custom brand-colored QR code
+        // Con el color del comercio solo si se lee sobre blanco; si no, negro para que escanee.
+        dark: qrDarkColor(primaryColor),
         light: '#FFFFFF',
       },
     });
@@ -86,12 +89,6 @@ export default async function QRPosterPage({ params }: QRPosterPageProps) {
               background: `linear-gradient(135deg, ${primaryColor}F0, ${primaryColor})`,
             }}
           >
-            {/* Subtle background circles for premium graphic layout */}
-            <div className="absolute inset-0 opacity-20 pointer-events-none mix-blend-overlay">
-              <div className="absolute -left-12 -top-12 w-48 h-48 rounded-full bg-white blur-3xl animate-pulse" />
-              <div className="absolute -right-12 -bottom-12 w-48 h-48 rounded-full bg-black blur-3xl" />
-            </div>
-
             <span className="text-[9px] font-black uppercase tracking-[0.25em] text-white bg-white/15 border border-white/10 px-3.5 py-1 rounded-full backdrop-blur-md mb-3 shadow-inner">
               Programa de Lealtad
             </span>
@@ -127,11 +124,8 @@ export default async function QRPosterPage({ params }: QRPosterPageProps) {
             {/* QR Code Container */}
             <div className="flex flex-col items-center my-auto">
               <div 
-                className="relative p-5 rounded-[36px] bg-white border flex items-center justify-center transition-transform hover:scale-105 duration-500 shadow-[0_16px_48px_rgba(0,0,0,0.04)]"
-                style={{ 
-                  borderColor: `${primaryColor}20`,
-                  boxShadow: `0 20px 60px ${primaryColor}10`
-                }}
+                className="relative p-5 rounded-[36px] bg-white border flex items-center justify-center"
+                style={{ borderColor: `${primaryColor}20` }}
               >
                 {qrCodeDataUrl ? (
                   <img 
@@ -140,25 +134,32 @@ export default async function QRPosterPage({ params }: QRPosterPageProps) {
                     className="w-52 h-52 sm:w-60 sm:h-60 object-contain rounded-2xl"
                   />
                 ) : (
-                  <div className="w-52 h-52 sm:w-60 sm:h-60 bg-gray-50 animate-pulse rounded-2xl" />
+                  <div role="alert" className="w-52 h-52 sm:w-60 sm:h-60 rounded-2xl bg-gray-50 flex items-center justify-center p-6 text-center text-sm font-semibold text-gray-700 print:hidden">
+                    No pudimos generar el QR. Recarga la página antes de imprimir.
+                  </div>
                 )}
 
-                {/* Center overlay brand icon (Razor sharp branding) */}
-                <div className="absolute w-11 h-11 bg-white rounded-xl border-2 border-white shadow-md flex items-center justify-center p-0.5 overflow-hidden">
-                  <div 
-                    className="w-full h-full rounded-lg flex items-center justify-center font-display font-black text-white text-[11px]"
-                    style={{ backgroundColor: primaryColor }}
-                  >
-                    S
+                {/* Centro del QR: la marca del comercio (logo o inicial), no la de Sellio. */}
+                {qrCodeDataUrl && (
+                  <div className="absolute w-11 h-11 bg-white rounded-xl border-2 border-white shadow-md flex items-center justify-center p-0.5 overflow-hidden">
+                    {org.logoUrl ? (
+                      <img src={org.logoUrl} alt="" className="w-full h-full rounded-lg object-cover" />
+                    ) : (
+                      <div
+                        className="w-full h-full rounded-lg flex items-center justify-center font-display font-black text-white text-[13px]"
+                        style={{ backgroundColor: qrDarkColor(primaryColor) }}
+                      >
+                        {org.name.trim().slice(0, 1).toUpperCase()}
+                      </div>
+                    )}
                   </div>
-                </div>
+                )}
               </div>
 
-              {/* Status pulse badge */}
-              <div className="mt-6 flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-gray-50 border border-gray-100 shadow-inner">
-                <span className="w-2 h-2 rounded-full animate-ping" style={{ backgroundColor: primaryColor }} />
-                <span className="text-[9px] font-black text-gray-400 uppercase tracking-[0.18em]">Escanea para acumular visitas</span>
-              </div>
+              {/* La instrucción principal del póster: se lee de lejos y en papel. */}
+              <p className="mt-6 text-center text-base font-bold text-gray-900">
+                Escanea para acumular visitas
+              </p>
             </div>
 
             {/* Instruction Columns */}
@@ -263,4 +264,19 @@ export default async function QRPosterPage({ params }: QRPosterPageProps) {
       `}} />
     </div>
   );
+}
+
+/** Contraste con el blanco (WCAG). Los lectores de QR fallan con módulos claros. */
+function qrDarkColor(hex: string): string {
+  const m = /^#?([0-9a-f]{6})/i.exec(hex);
+  if (!m) return '#0A0A0A';
+  const n = parseInt(m[1]!, 16);
+  const lin = (c: number) => {
+    const v = c / 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  };
+  const L = 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+  const contrast = 1.05 / (L + 0.05);
+  // 3:1 deja pasar el coral (4,2:1) y tonos medios; amarillos y verdes claros van a negro.
+  return contrast >= 3 ? `#${m[1]}` : '#0A0A0A';
 }

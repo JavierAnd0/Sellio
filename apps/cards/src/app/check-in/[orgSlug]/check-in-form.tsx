@@ -158,12 +158,13 @@ export function CheckInForm({
                 <input
                   id="check-in-name"
                   name="name"
+                  autoComplete="name"
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Ej. Juan Pérez"
                   required
-                  className="w-full rounded-xl border border-border/50 bg-surface-2/60 px-4 py-3 text-[15px] text-fg placeholder:text-muted/50 outline-none transition-all focus:border-[var(--accent)]/60 focus:ring-2 focus:ring-[var(--accent)]/10"
+                  className="w-full rounded-xl border border-border/50 bg-surface-2/60 px-4 py-3 text-base text-fg placeholder:text-muted outline-none transition-colors focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/40"
                   style={{ '--accent': primaryColor } as React.CSSProperties}
                 />
               </div>
@@ -175,12 +176,13 @@ export function CheckInForm({
                 <input
                   id="check-in-phone"
                   name="phone"
+                  autoComplete="tel"
                   type="tel"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="+57 300 000 0000"
                   required
-                  className="w-full rounded-xl border border-border/50 bg-surface-2/60 px-4 py-3 text-[15px] text-fg placeholder:text-muted/50 outline-none transition-all focus:border-[var(--accent)]/60 focus:ring-2 focus:ring-[var(--accent)]/10"
+                  className="w-full rounded-xl border border-border/50 bg-surface-2/60 px-4 py-3 text-base text-fg placeholder:text-muted outline-none transition-colors focus:border-[var(--accent)] focus:ring-2 focus:ring-[var(--accent)]/40"
                   style={{ '--accent': primaryColor } as React.CSSProperties}
                 />
               </div>

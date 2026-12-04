@@ -2,11 +2,13 @@ import { NextResponse } from 'next/server';
 
 import { createClient } from '@sellio/db/server';
 
+import { safeNextPath } from '@/lib/safe-next';
+
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get('code');
-  // If "next" parameter exists, use it as redirect target, otherwise redirect to /app
-  const next = searchParams.get('next') ?? '/app';
+  // Solo rutas internas: un "next" como "@otro-sitio.com" no puede sacar al usuario de Sellio.
+  const next = safeNextPath(searchParams.get('next')) ?? '/app';
 
   if (code) {
     const supabase = await createClient();
