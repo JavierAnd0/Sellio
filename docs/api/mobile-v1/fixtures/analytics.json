@@ -14,5 +14,5 @@
   "cardStats": [
     { "id": "c3a4b5d6-7e8f-4901-a2b3-c4d5e6f70811", "name": "Café", "members": 148, "totalPoints": 530, "checkinsMonth": 96, "active": 61 }
   ],
-  "cohorts": [{ "cohortMonth": "2026-10-01", "newUsers": 20, "m1": 45, "m2": 30, "m3": 22 }]
+  "cohorts": [{ "cohortMonth": "2026-10", "newUsers": 13, "m1": 76.9, "m2": 30.8, "m3": 22 }]
 }

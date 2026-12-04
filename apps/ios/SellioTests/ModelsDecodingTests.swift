@@ -11,6 +11,7 @@ import Testing
         #expect(me.billing.managedIn == .web)
         #expect(me.billing.provider == .wompi)
         #expect(me.billing.status == .active)
+        #expect(me.billing.cancelAtPeriodEnd == false)
         #expect(me.user.fullName == "Camila Rojas")
         #expect(me.org.slug == "cafe-aurora")
         #expect(me.trialDaysLeft == nil)
@@ -71,7 +72,8 @@ import Testing
         #expect(a.txByDayOfWeek.map(\.label) == ["Dom", "Lun"])
         #expect(a.sourceBreakdown.first?.key == "checkin")
         #expect(a.cardStats.first?.name == "Café")
-        #expect(a.cohorts.first?.cohortMonth == "2026-10-01")
+        #expect(a.cohorts.first?.cohortMonth == "2026-10")
+        #expect(a.cohorts.first?.m1 == 76.9)
         #expect(a.cohorts.first?.m3 == 22)
     }
 
