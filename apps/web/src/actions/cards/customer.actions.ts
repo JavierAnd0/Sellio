@@ -312,22 +312,20 @@ export async function addCustomerAction(
     const membershipRepo = new SupabaseMembershipRepository();
 
     // Alta con la RPC (service role, ya autorizado arriba): busca por teléfono
-    // normalizado y aplica el tope solo a clientes nuevos, con lock por negocio.
+    // normalizado, aplica el tope solo a clientes nuevos, con lock por negocio,
+    // y crea la membresía de esta tarjeta en la misma transacción.
     const enrolled = await customerRepo.enroll(
       { orgId: org.id, phone, name: name ?? null },
       { maxCustomers: maxCustomersForEnrollment(org.plan) },
       createAdminClient(),
+      { cardId },
     );
-    if (enrolled.status === 'cap' || enrolled.status === 'throttled') {
+    if (enrolled.status === 'cap' || enrolled.status === 'throttled' || enrolled.status === 'verify') {
       return { ok: false, error: customerCapError(org.plan) };
     }
 
-    const existingMembership = await membershipRepo.findByCardAndCustomer(cardId, enrolled.customerId);
-    if (existingMembership) {
-      return { ok: true, membership: existingMembership };
-    }
-
-    const membership = await membershipRepo.create(cardId, enrolled.customerId);
+    const membership = await membershipRepo.findByCardAndCustomer(cardId, enrolled.customerId);
+    if (!membership) throw new Error('membership missing after enroll');
     return { ok: true, membership };
   } catch (err) {
     console.error('[addCustomerAction]', err);
@@ -369,11 +367,12 @@ export async function importCustomersAction(
     }
 
     const customerRepo = new SupabaseCustomerRepository();
-    const membershipRepo = new SupabaseMembershipRepository();
 
     // La importación llena hasta el tope del plan (no usa el margen, que es
     // para quien se inscribe en el local) y reporta cuántos quedaron fuera.
-    // Cada alta pasa por la RPC, que cuenta e inserta de forma atómica.
+    // Cada alta pasa por la RPC, que cuenta e inserta de forma atómica, con la
+    // membresía de esta tarjeta en la misma transacción: una fila nunca deja un
+    // cliente creado sin tarjeta.
     const limit = PLAN_CUSTOMER_LIMIT[org.plan];
     const admin = createAdminClient();
 
@@ -391,15 +390,15 @@ export async function importCustomersAction(
       }
 
       try {
-        const enrolled = await customerRepo.enroll({ orgId: org.id, phone, name: name || null }, { maxCustomers: limit }, admin);
-        if (enrolled.status === 'cap' || enrolled.status === 'throttled') {
+        const enrolled = await customerRepo.enroll(
+          { orgId: org.id, phone, name: name || null },
+          { maxCustomers: limit },
+          admin,
+          { cardId },
+        );
+        if (enrolled.status === 'cap' || enrolled.status === 'throttled' || enrolled.status === 'verify') {
           overCap++;
           continue;
-        }
-
-        const existingMembership = await membershipRepo.findByCardAndCustomer(cardId, enrolled.customerId);
-        if (!existingMembership) {
-          await membershipRepo.create(cardId, enrolled.customerId);
         }
 
         imported++;

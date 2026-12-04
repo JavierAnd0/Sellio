@@ -1,7 +1,9 @@
 import {
   type CreateCustomerInput,
   type Customer,
+  type DeleteCustomerResult,
   type EnrollCustomerLimits,
+  type EnrollCustomerOptions,
   type EnrollCustomerResult,
   type ICustomerRepository,
 } from '@sellio/domain';
@@ -32,6 +34,7 @@ export class SupabaseCustomerRepository implements ICustomerRepository {
       .from('customers')
       .select()
       .eq('id', id)
+      .is('deleted_at', null)
       .maybeSingle();
 
     if (error) throw new Error(error.message);
@@ -60,8 +63,10 @@ export class SupabaseCustomerRepository implements ICustomerRepository {
 
     const { data, error } = await db
       .from('memberships')
-      .select('*, customers(*)')
+      // !inner: las membresías de clientes borrados (anonimizados) no salen.
+      .select('*, customers!inner(*)')
       .eq('card_id', cardId)
+      .is('customers.deleted_at', null)
       .order('joined_at', { ascending: false });
 
     if (error) throw new Error(error.message);
@@ -88,7 +93,8 @@ export class SupabaseCustomerRepository implements ICustomerRepository {
     const { count, error } = await db
       .from('customers')
       .select('*', { count: 'exact', head: true })
-      .eq('org_id', orgId);
+      .eq('org_id', orgId)
+      .is('deleted_at', null);
 
     if (error) throw new Error(error.message);
     return count ?? 0;
@@ -100,11 +106,14 @@ export class SupabaseCustomerRepository implements ICustomerRepository {
    * los frenos solo a clientes nuevos. Solo funciona con el cliente de
    * servicio (`createAdminClient`): los miembros ya no insertan por PostgREST.
    * Quien llama ya comprobó que el usuario puede dar de alta en `orgId`.
+   * Con `options.cardId`, la membresía de esa tarjeta se crea en la misma
+   * transacción: o quedan las dos cosas, o ninguna.
    */
   async enroll(
     input: CreateCustomerInput,
     limits: EnrollCustomerLimits,
     admin: SupabaseClient<Database>,
+    options: EnrollCustomerOptions = {},
   ): Promise<EnrollCustomerResult> {
     const { data, error } = await admin.rpc('enroll_customer', {
       p_org_id: input.orgId,
@@ -116,12 +125,31 @@ export class SupabaseCustomerRepository implements ICustomerRepository {
       p_ip_key: limits.ipThrottle?.key ?? null,
       p_ip_throttle_max: limits.ipThrottle?.max ?? null,
       p_ip_throttle_seconds: limits.ipThrottle?.windowSeconds ?? null,
+      p_card_id: options.cardId ?? null,
+      p_allow_create: options.allowCreate ?? true,
     });
     if (error) throw new Error(error.message);
     const row = data?.[0];
     if (!row) throw new Error('enroll_customer returned no row');
-    if (row.status === 'cap' || row.status === 'throttled') return { status: row.status };
+    if (row.status === 'cap' || row.status === 'throttled' || row.status === 'verify') return { status: row.status };
     if (!row.customer_id) throw new Error('enroll_customer returned no customer');
-    return { status: row.status, customerId: row.customer_id, customerName: row.customer_name };
+    const membership =
+      row.membership_id && row.membership_slug
+        ? { id: row.membership_id, slug: row.membership_slug, points: row.membership_points ?? 0 }
+        : null;
+    if (options.cardId && !membership) throw new Error('enroll_customer returned no membership');
+    return { status: row.status, customerId: row.customer_id, customerName: row.customer_name, membership };
+  }
+
+  /**
+   * Borra un cliente con la RPC `delete_customer`, que exige dueño o admin del
+   * negocio (con la sesión de `db`). Sin movimientos se borra; con movimientos
+   * se anonimiza para no romper el ledger. En ambos casos libera su cupo.
+   */
+  async delete(customerId: string, db: SupabaseClient<Database>): Promise<DeleteCustomerResult> {
+    const { data, error } = await db.rpc('delete_customer', { p_customer_id: customerId });
+    if (error) throw new Error(error.message);
+    if (data !== 'deleted' && data !== 'anonymized') throw new Error('delete_customer returned no result');
+    return data;
   }
 }
