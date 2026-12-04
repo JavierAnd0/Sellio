@@ -4,6 +4,8 @@ import { notFound } from 'next/navigation';
 import { createAdminClient } from '@sellio/db/admin';
 import { SELLIO_BRAND_TEXT, SELLIO_LANDING_URL, effectiveTier, showsSellioBrand, type PlanId } from '@sellio/domain';
 
+import { turnstileSiteKey } from '@/lib/turnstile';
+
 import { CheckInForm } from './check-in-form';
 
 interface CheckInPageProps {
@@ -54,6 +56,7 @@ export default async function CheckInPage({ params }: CheckInPageProps) {
       pointsForReward={card.points_for_reward}
       rewardDescription={card.reward_description}
       primaryColor={primaryColor}
+      turnstileSiteKey={turnstileSiteKey()}
       sellioBrand={
         showsSellioBrand(
           effectiveTier({ plan: org.plan as PlanId, trialEndsAt: org.trial_ends_at ? new Date(org.trial_ends_at) : null }),

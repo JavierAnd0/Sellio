@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const createAdminClient = vi.fn();
 const headerValues = new Map<string, string>();
@@ -20,11 +20,13 @@ vi.mock('next/headers', () => ({ headers: async () => ({ get: (k: string) => hea
 
 vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn() }));
 
-type EnrollStatus = 'existing' | 'created' | 'cap' | 'throttled';
+type EnrollStatus = 'existing' | 'created' | 'cap' | 'throttled' | 'verify';
 
 interface FakeState {
   plan: 'free' | 'basic' | 'elite';
   enroll: { status: EnrollStatus } | { error: string };
+  /** Si la RPC recibe p_allow_create = false y el cliente es nuevo, responde 'verify'. */
+  isNew?: boolean;
 }
 
 type Call = { table: string; op: string; args: unknown[] };
@@ -33,19 +35,18 @@ function fakeDb(state: FakeState) {
   const calls: Call[] = [];
   const rpc = vi.fn(async (_fn: string, _args: Record<string, unknown>) => {
     if ('error' in state.enroll) return { data: null, error: { message: state.enroll.error } };
-    const s = state.enroll.status;
-    const row = s === 'cap' || s === 'throttled'
-      ? { customer_id: null, customer_name: null, status: s }
-      : { customer_id: 'cust1', customer_name: 'Ana', status: s };
+    let s = state.enroll.status;
+    if (state.isNew && _args.p_allow_create === false) s = 'verify';
+    const row = s === 'cap' || s === 'throttled' || s === 'verify'
+      ? { customer_id: null, customer_name: null, status: s, membership_id: null, membership_slug: null, membership_points: null }
+      : { customer_id: 'cust1', customer_name: 'Ana', status: s, membership_id: 'm1', membership_slug: 'ana-1', membership_points: 3 };
     return { data: [row], error: null };
   });
-  const result = (table: string, ops: Call[]) => {
-    const has = (op: string) => ops.some((c) => c.op === op);
+  const result = (table: string, _ops: Call[]) => {
     if (table === 'organizations') return { data: { id: 'org1', name: 'Café', plan: state.plan }, error: null };
     if (table === 'cards') {
       return { data: { id: 'card1', points_per_checkin: 1, points_for_reward: 10, reward_description: 'Café' }, error: null };
     }
-    if (table === 'memberships' && has('upsert')) return { data: { id: 'm1', points: 3, slug: 'ana-1' }, error: null };
     return { data: null, error: null };
   };
 
@@ -69,10 +70,11 @@ function fakeDb(state: FakeState) {
   };
 }
 
-function form(phone = '+57 300 000 0000') {
+function form(phone = '+57 300 000 0000', token?: string) {
   const f = new FormData();
   f.set('name', 'Ana García');
   f.set('phone', phone);
+  if (token) f.set('cf-turnstile-response', token);
   return f;
 }
 
@@ -128,6 +130,9 @@ describe('checkInAction', () => {
       p_ip_throttle_max: 30,
       p_ip_throttle_seconds: 3600,
     });
+    // La membresía va en la misma llamada (atómica), sin upsert aparte.
+    expect(args).toMatchObject({ p_card_id: 'card1', p_allow_create: true });
+    expect(db.calls.some((c) => c.table === 'memberships' && c.op === 'upsert')).toBe(false);
     expect(args.p_ip_key).toMatch(/^[0-9a-f]{32}$/);
     expect(args.p_ip_key).not.toContain('203.0.113.7');
     // Nunca inserta clientes directo: solo por la RPC.
@@ -210,5 +215,106 @@ describe('checkInAction', () => {
     }
     expect(keys[0]).toMatch(/^[0-9a-f]{32}$/);
     expect(keys[0]).not.toBe(keys[1]);
+  });
+
+  describe('Turnstile (only for new customers)', () => {
+    const fetchMock = vi.fn();
+    const siteverify = (body: unknown, ok = true) =>
+      fetchMock.mockResolvedValue({ ok, json: async () => body } as Response);
+
+    beforeEach(() => {
+      fetchMock.mockReset();
+      vi.stubGlobal('fetch', fetchMock);
+      vi.stubEnv('TURNSTILE_SITE_KEY', 'site-key');
+      vi.stubEnv('TURNSTILE_SECRET_KEY', 'secret-key');
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('an existing customer checks in with no token and never sees the challenge', async () => {
+      const db = fakeDb({ plan: 'free', enroll: { status: 'existing' }, isNew: false });
+      createAdminClient.mockReturnValue(db);
+      const { checkInAction } = await import('./actions');
+
+      const result = await checkInAction('cafe', form());
+
+      expect(result).toMatchObject({ ok: true, newPoints: 4 });
+      expect(db.rpc.mock.calls[0]![1]).toMatchObject({ p_allow_create: false });
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('a new customer without a token is asked for the challenge and is not created', async () => {
+      const db = fakeDb({ plan: 'free', enroll: { status: 'created' }, isNew: true });
+      createAdminClient.mockReturnValue(db);
+      const { checkInAction } = await import('./actions');
+
+      const result = await checkInAction('cafe', form());
+
+      expect(result).toEqual({
+        ok: false,
+        error: 'Un paso más para inscribirte: confirma que eres una persona.',
+        challenge: true,
+      });
+      expect(db.calls.some((c) => c.table === 'point_transactions' && c.op === 'insert')).toBe(false);
+    });
+
+    it('a new customer with a valid token is verified server-side and enrolled', async () => {
+      headerValues.set('x-forwarded-for', '203.0.113.7');
+      siteverify({ success: true, action: 'check-in' });
+      const db = fakeDb({ plan: 'free', enroll: { status: 'created' }, isNew: true });
+      createAdminClient.mockReturnValue(db);
+      const { checkInAction } = await import('./actions');
+
+      const result = await checkInAction('cafe', form(undefined, 'tok-ok'));
+
+      expect(result).toMatchObject({ ok: true });
+      expect(db.rpc.mock.calls[0]![1]).toMatchObject({ p_allow_create: true });
+      const [url, init] = fetchMock.mock.calls[0]!;
+      expect(url).toBe('https://challenges.cloudflare.com/turnstile/v0/siteverify');
+      const body = init.body as URLSearchParams;
+      expect(body.get('secret')).toBe('secret-key');
+      expect(body.get('response')).toBe('tok-ok');
+      expect(body.get('remoteip')).toBe('203.0.113.7');
+    });
+
+    it('a rejected token never reaches the RPC', async () => {
+      siteverify({ success: false, 'error-codes': ['invalid-input-response'] });
+      const db = fakeDb({ plan: 'free', enroll: { status: 'created' }, isNew: true });
+      createAdminClient.mockReturnValue(db);
+      const { checkInAction } = await import('./actions');
+
+      const result = await checkInAction('cafe', form(undefined, 'tok-bad'));
+
+      expect(result).toEqual({
+        ok: false,
+        error: 'No pudimos confirmar que eres una persona. Intenta de nuevo.',
+        challenge: true,
+      });
+      expect(db.rpc).not.toHaveBeenCalled();
+    });
+
+    it('fails closed when Cloudflare is unreachable', async () => {
+      fetchMock.mockRejectedValue(new Error('network'));
+      const db = fakeDb({ plan: 'free', enroll: { status: 'created' }, isNew: true });
+      createAdminClient.mockReturnValue(db);
+      const { checkInAction } = await import('./actions');
+
+      expect(await checkInAction('cafe', form(undefined, 'tok'))).toMatchObject({ ok: false, challenge: true });
+      expect(db.rpc).not.toHaveBeenCalled();
+    });
+
+    it('is skipped without keys (development): new customers enroll with no challenge', async () => {
+      vi.stubEnv('TURNSTILE_SITE_KEY', '');
+      vi.stubEnv('TURNSTILE_SECRET_KEY', '');
+      const db = fakeDb({ plan: 'free', enroll: { status: 'created' }, isNew: true });
+      createAdminClient.mockReturnValue(db);
+      const { checkInAction } = await import('./actions');
+
+      expect(await checkInAction('cafe', form())).toMatchObject({ ok: true });
+      expect(db.rpc.mock.calls[0]![1]).toMatchObject({ p_allow_create: true });
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
   });
 });

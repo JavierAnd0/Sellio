@@ -48,6 +48,12 @@ const optionalIntegrations = {
     'APPLE_IAP_BUNDLE_ID',
     'APPLE_IAP_ENVIRONMENT',
   ],
+  // Reto anti-bots del check-in público, solo para clientes nuevos. Sin las
+  // dos llaves no se pide (desarrollo).
+  turnstile: [
+    'TURNSTILE_SITE_KEY',
+    'TURNSTILE_SECRET_KEY',
+  ],
 };
 
 const envName = process.env.SELLIO_ENV ?? process.env.NODE_ENV ?? 'development';
