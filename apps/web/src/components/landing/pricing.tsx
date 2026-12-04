@@ -1,14 +1,16 @@
 import type React from 'react';
 import Link from 'next/link';
+import { PLAN_FEATURES, TRIAL_PITCH } from '@/lib/plans';
+
 import { Reveal } from './reveal';
 
-// Mismos planes y textos que en Ajustes → Facturación.
+// Mismos planes y textos que en Ajustes → Facturación (lib/plans.ts).
 const PLANS = [
   {
-    name: 'Gratuito',
+    name: 'Gratis',
     price: '$0',
     note: 'Para siempre',
-    features: ['1 tarjeta de lealtad activa', 'Hasta 50 clientes registrados', '1 sucursal de negocio', 'Soporte básico por correo'],
+    features: PLAN_FEATURES.free,
     cta: 'Empezar gratis',
     primary: true,
   },
@@ -16,13 +18,7 @@ const PLANS = [
     name: 'Basic',
     price: '$35.000',
     note: 'COP al mes',
-    features: [
-      '3 tarjetas de lealtad activas',
-      'Hasta 500 clientes registrados',
-      '3 sucursales de negocio',
-      'Analytics del dashboard básico',
-      'Soporte por correo prioritario',
-    ],
+    features: PLAN_FEATURES.basic,
     cta: 'Elegir Basic',
     primary: false,
   },
@@ -30,14 +26,7 @@ const PLANS = [
     name: 'Elite',
     price: '$95.000',
     note: 'COP al mes',
-    features: [
-      'Tarjetas de lealtad ilimitadas',
-      'Clientes registrados ilimitados',
-      'Sucursales de negocio ilimitadas',
-      'Analytics avanzado en tiempo real',
-      'Acceso a la API pública de Sellio',
-      'Soporte dedicado 24/7',
-    ],
+    features: PLAN_FEATURES.elite,
     cta: 'Elegir Elite',
     primary: false,
   },
@@ -59,7 +48,9 @@ export default function LandingPricing() {
           </p>
         </Reveal>
 
-        <Reveal className="mt-14 grid gap-2 lg:mt-20 lg:grid-cols-3">
+        <p className="mt-14 text-lg font-semibold leading-snug text-[#15120F] lg:mt-20">{TRIAL_PITCH}</p>
+
+        <Reveal className="mt-6 grid gap-2 lg:grid-cols-3">
           {PLANS.map((plan, i) => (
             <div
               key={plan.name}

@@ -8,10 +8,9 @@ import { SupabaseCardRepository, SupabaseMembershipRepository, SupabaseOrganizat
 import { Button } from '@sellio/ui';
 
 import { CardListItem } from '@/components/cards/card-list-item';
+import { PLAN_LABEL, cardLimit } from '@/lib/plans';
 
 export const metadata: Metadata = { title: 'Tarjetas de lealtad' };
-
-const FREE_CARD_LIMIT = 1;
 
 export default async function CardsPage() {
   const db = await createClient();
@@ -39,7 +38,11 @@ export default async function CardsPage() {
   );
 
   const statsMap = Object.fromEntries(cardStats.map((s) => [s.cardId, s]));
-  const atLimit = cards.length >= FREE_CARD_LIMIT;
+  // Se rige por el plan (la prueba Elite también tiene 1). null = sin límite.
+  const limit = cardLimit(org.plan);
+  const atLimit = limit !== null && cards.length >= limit;
+  const nextPlan = org.plan === 'free' ? 'basic' : 'elite';
+  const nextLimit = cardLimit(nextPlan);
 
   return (
     <div>
@@ -49,7 +52,9 @@ export default async function CardsPage() {
             Mis Tarjetas
           </h1>
           <p className="mt-1 text-base font-medium text-muted">
-            {cards.length}/{FREE_CARD_LIMIT} tarjetas
+            {limit === null
+              ? `${cards.length} ${cards.length === 1 ? 'tarjeta' : 'tarjetas'}`
+              : `${cards.length}/${limit} ${limit === 1 ? 'tarjeta' : 'tarjetas'}`}
           </p>
         </div>
         {!atLimit ? (
@@ -61,22 +66,27 @@ export default async function CardsPage() {
           </Link>
         ) : (
           <Link
-            href="/app/settings/profile"
+            href="/app/settings/billing"
             className="inline-flex items-center gap-1.5 rounded-full border border-[#E9C38F]/50 bg-[#F4D9B2]/30 px-4 py-2 text-sm font-bold text-[#D08F27] transition-all hover:bg-[#F4D9B2]/50"
           >
-            <Lock size={14} /> Upgradar para más
+            <Lock size={14} /> Mejora tu plan para más
           </Link>
         )}
       </div>
 
-      {/* Plan banner: neutro, sin un segundo color de acento. */}
+      {/* Plan banner: neutro, sin un segundo color de acento. Solo con límite de tarjetas. */}
+      {limit !== null && (
       <div className="mb-10 flex flex-col items-start justify-between gap-4 rounded-[20px] border border-border/10 bg-surface p-6 sm:flex-row sm:items-center">
         <div className="flex items-start gap-4">
           <Lock size={20} className="mt-0.5 shrink-0 text-muted" aria-hidden />
           <div>
-            <p className="mb-1 text-base font-semibold text-fg">Plan Free: 1 tarjeta</p>
+            <p className="mb-1 text-base font-semibold text-fg">
+              Plan {PLAN_LABEL[org.plan]}: {limit} {limit === 1 ? 'tarjeta' : 'tarjetas'}
+            </p>
             <p className="max-w-2xl text-sm leading-relaxed text-muted">
-              Con el plan Basic creas hasta 5 tarjetas, para distintos programas o negocios.
+              {nextLimit === null
+                ? `Con el plan ${PLAN_LABEL[nextPlan]} creas tarjetas ilimitadas, para distintos programas o negocios.`
+                : `Con el plan ${PLAN_LABEL[nextPlan]} creas hasta ${nextLimit} tarjetas, para distintos programas o negocios.`}
             </p>
           </div>
         </div>
@@ -87,6 +97,7 @@ export default async function CardsPage() {
           Ver planes
         </Link>
       </div>
+      )}
 
       {cards.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-surface py-20 text-center">

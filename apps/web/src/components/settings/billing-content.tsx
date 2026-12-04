@@ -6,14 +6,17 @@ import { Alert, cn } from '@sellio/ui';
 import { Check, Loader2 } from 'lucide-react';
 
 import { createCheckoutSessionAction } from '@/actions/billing/billing.actions';
+import { PLAN_FEATURES, TRIAL_ENDED_MESSAGE } from '@/lib/plans';
 
 interface BillingContentProps {
   currentPlan: string;
   /** El plan lo cobra App Store: no se ofrece pagar con Wompi para no cobrar dos veces. */
   managedByAppStore?: boolean;
+  /** La prueba de Elite terminó y el negocio sigue en el plan Gratis. */
+  trialEnded?: boolean;
 }
 
-export function BillingContent({ currentPlan, managedByAppStore = false }: BillingContentProps) {
+export function BillingContent({ currentPlan, managedByAppStore = false, trialEnded = false }: BillingContentProps) {
   const [activeTab, setActiveTab] = useState('plan');
   const [loadingPlan, setLoadingPlan] = useState<'basic' | 'elite' | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -21,7 +24,6 @@ export function BillingContent({ currentPlan, managedByAppStore = false }: Billi
   const searchParams = useSearchParams();
   const sessionSuccess = searchParams.get('session') === 'success';
   const sessionCancel = searchParams.get('session') === 'cancel';
-  const isExpired = searchParams.get('expired') === 'true';
 
   const handleUpgrade = async (planId: 'basic' | 'elite') => {
     setLoadingPlan(planId);
@@ -64,9 +66,9 @@ export function BillingContent({ currentPlan, managedByAppStore = false }: Billi
         </Alert>
       )}
 
-      {isExpired && (
-        <Alert variant="error" className="mb-6">
-          Tu periodo de prueba ha expirado. Por favor, selecciona un plan para continuar usando Sellio.
+      {trialEnded && (
+        <Alert variant="info" className="mb-6">
+          {TRIAL_ENDED_MESSAGE}
         </Alert>
       )}
 
@@ -129,7 +131,7 @@ export function BillingContent({ currentPlan, managedByAppStore = false }: Billi
             )}>
               <div className="mb-6">
                 <div className="flex items-center gap-3 mb-4">
-                  <h3 className="font-display text-lg font-bold text-fg">Gratuito</h3>
+                  <h3 className="font-display text-lg font-bold text-fg">Gratis</h3>
                   {currentPlan === 'free' && (
                     <span className="bg-fg text-bg text-xs font-semibold px-2 py-0.5 rounded-full">
                       Actual
@@ -146,10 +148,7 @@ export function BillingContent({ currentPlan, managedByAppStore = false }: Billi
               </div>
               
               <div className="space-y-4 mb-8 flex-1">
-                <FeatureItem text="1 tarjeta de lealtad activa" />
-                <FeatureItem text="Hasta 50 clientes registrados" />
-                <FeatureItem text="1 sucursal de negocio" />
-                <FeatureItem text="Soporte básico por correo" />
+                {PLAN_FEATURES.free.map((f) => <FeatureItem key={f} text={f} />)}
               </div>
 
               <button disabled className="w-full py-3.5 rounded-xl bg-surface-2 text-muted font-bold text-base cursor-not-allowed">
@@ -181,11 +180,7 @@ export function BillingContent({ currentPlan, managedByAppStore = false }: Billi
               </div>
               
               <div className="space-y-4 mb-8 flex-1">
-                <FeatureItem text="3 tarjetas de lealtad activas" />
-                <FeatureItem text="Hasta 500 clientes registrados" />
-                <FeatureItem text="3 sucursales de negocio" />
-                <FeatureItem text="Analytics del dashboard básico" />
-                <FeatureItem text="Soporte por correo prioritario" />
+                {PLAN_FEATURES.basic.map((f) => <FeatureItem key={f} text={f} />)}
               </div>
 
               <button 
@@ -227,12 +222,7 @@ export function BillingContent({ currentPlan, managedByAppStore = false }: Billi
               </div>
               
               <div className="space-y-4 mb-8 flex-1">
-                <FeatureItem text="Tarjetas de lealtad ilimitadas" />
-                <FeatureItem text="Clientes registrados ilimitados" />
-                <FeatureItem text="Sucursales de negocio ilimitadas" />
-                <FeatureItem text="Analytics avanzado en tiempo real" />
-                <FeatureItem text="Acceso a la API pública de Sellio" />
-                <FeatureItem text="Soporte dedicado 24/7" />
+                {PLAN_FEATURES.elite.map((f) => <FeatureItem key={f} text={f} />)}
               </div>
 
               <button 

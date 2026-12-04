@@ -10,20 +10,15 @@ import { Logo, cn } from '@sellio/ui';
 import { useUiStore } from '@/lib/stores/ui.store';
 
 import type { OrgPlan, OrgRole } from '@sellio/db';
-import { PLAN_CUSTOMER_LIMIT } from '@/lib/plans';
-import { TRIAL_DAYS } from '@/lib/trial';
+import { PLAN_CARD_LIMIT, PLAN_CUSTOMER_LIMIT, PLAN_LABEL, hasEliteFeatures } from '@/lib/plans';
 // Carga normal (no diferida): así "Ayuda" responde desde el primer toque.
 import { DashboardTour } from './dashboard-tour';
 
-const PLAN_CONFIG: Record<OrgPlan, { label: string; maxCards: number | null; maxCustomers: number | null }> = {
-  free:       { label: 'Prueba gratuita', maxCards: 5,    maxCustomers: PLAN_CUSTOMER_LIMIT.free },
-  basic:      { label: 'Plan Basic',      maxCards: 5,    maxCustomers: PLAN_CUSTOMER_LIMIT.basic },
-  elite:      { label: 'Plan Elite',      maxCards: null, maxCustomers: PLAN_CUSTOMER_LIMIT.elite },
-  enterprise: { label: 'Enterprise',      maxCards: null, maxCustomers: PLAN_CUSTOMER_LIMIT.enterprise },
-};
-
 interface SidebarProps {
+  /** Plan contratado (decide límites y etiqueta). */
   plan?: OrgPlan;
+  /** Tier efectivo (decide estadísticas y campañas): elite durante la prueba. */
+  tier?: OrgPlan;
   trialDaysLeft?: number | null;
   totalCards?: number;
   totalCustomers?: number;
@@ -121,7 +116,7 @@ function SidebarItem({ href, icon: Icon, children, badge, activeIcon: ActiveIcon
   );
 }
 
-export function Sidebar({ plan = 'free', trialDaysLeft, totalCards = 0, totalCustomers = 0, firstCardId, orgName, userEmail, role = 'owner', cards = [] }: SidebarProps) {
+export function Sidebar({ plan = 'free', tier = plan, trialDaysLeft, totalCards = 0, totalCustomers = 0, firstCardId, orgName, userEmail, role = 'owner', cards = [] }: SidebarProps) {
   const pathname = usePathname();
   const { sidebarOpen, setSidebarOpen } = useUiStore();
   // Al ir a otra página desde el menú del celular, el menú se cierra.
@@ -130,15 +125,20 @@ export function Sidebar({ plan = 'free', trialDaysLeft, totalCards = 0, totalCus
   }, [pathname, setSidebarOpen]);
   const tNav = useTranslations('nav');
   const tSidebar = useTranslations('sidebar');
-  const config = PLAN_CONFIG[plan];
+  const maxCards = PLAN_CARD_LIMIT[plan];
+  const maxCustomers = PLAN_CUSTOMER_LIMIT[plan];
   const isElite = plan === 'elite' || plan === 'enterprise';
-  const hasAnalytics = plan === 'elite' || plan === 'enterprise';
+  const hasAnalytics = hasEliteFeatures(tier);
+  // Prueba vigente: Elite por unos días. Al terminar, plan Gratis (sin aviso de error).
   const isTrial = plan === 'free' && trialDaysLeft !== null && trialDaysLeft !== undefined && trialDaysLeft > 0;
-  const isTrialExpired = plan === 'free' && trialDaysLeft === 0;
+  const planLabel = isTrial ? tSidebar('eliteTrial', { days: trialDaysLeft }) : `Plan ${PLAN_LABEL[plan]}`;
 
-  const progressPercent = isElite || !config.maxCustomers
+  const progressPercent = !maxCustomers
     ? 0
-    : Math.min(100, Math.max(0, (totalCustomers / config.maxCustomers) * 100));
+    : Math.min(100, Math.max(0, (totalCustomers / maxCustomers) * 100));
+  const cardsUsage = maxCards === null
+    ? (totalCards !== 1 ? tSidebar('cardsPlural', { count: totalCards }) : tSidebar('cards', { count: totalCards }))
+    : `${totalCards}/${maxCards !== 1 ? tSidebar('cardsPlural', { count: maxCards }) : tSidebar('cards', { count: maxCards })}`;
 
   const clientesHref = firstCardId ? `/app/cards/${firstCardId}/customers` : '/app/cards';
   const isCashier = role === 'cashier';
@@ -329,66 +329,42 @@ export function Sidebar({ plan = 'free', trialDaysLeft, totalCards = 0, totalCus
 
           {/* Plan Widget (solo para quien administra el negocio) */}
           {!isCashier && (
-          <div className={`mx-4 rounded-[20px] border p-5 ${isTrialExpired ? 'border-coral/30 bg-surface-2' : 'border-border/10 bg-surface-2'}`}>
+          <div className="mx-4 rounded-[20px] border border-border/10 bg-surface-2 p-5">
             <div className="mb-2">
-              <p className={`mb-1 text-xs font-semibold ${isTrialExpired ? 'text-fg' : 'text-muted'}`}>
-                {isTrial ? tSidebar('freeTrial') : isTrialExpired ? tSidebar('trialExpired') : config.label}
-              </p>
-              {isTrial ? (
+              <p className="mb-1 text-xs font-semibold text-muted">{planLabel}</p>
+              {isElite ? (
                 <p className="text-xs font-semibold text-muted">
-                  {trialDaysLeft === 1 ? tSidebar('oneDay') : tSidebar('daysLeft', { days: trialDaysLeft })}
-                </p>
-              ) : isTrialExpired ? (
-                <p className="text-xs font-semibold text-fg">
-                  {tSidebar('readOnly')}
-                </p>
-              ) : isElite ? (
-                <p className="text-xs font-semibold text-muted">
-                  {tSidebar('clients', { count: totalCustomers })} · {totalCards !== 1 ? tSidebar('cardsPlural', { count: totalCards }) : tSidebar('cards', { count: totalCards })}
+                  {tSidebar('clients', { count: totalCustomers })} · {cardsUsage}
                 </p>
               ) : (
                 <p className="text-xs font-semibold text-muted">
-                  {totalCustomers}/{tSidebar('clients', { count: config.maxCustomers ?? 0 })} · {totalCards !== 1 ? tSidebar('cardsPlural', { count: totalCards }) : tSidebar('cards', { count: totalCards })}
+                  {totalCustomers}/{tSidebar('clients', { count: maxCustomers ?? 0 })} · {cardsUsage}
                 </p>
               )}
             </div>
 
-            {isTrial && (
-              <>
-                <div className="h-1.5 w-full bg-border/15 rounded-full mb-3 overflow-hidden relative">
-                  <div
-                    className="absolute top-0 left-0 h-full bg-fg/60 rounded-full transition-all duration-1000"
-                    style={{ width: `${Math.round(((TRIAL_DAYS - (trialDaysLeft ?? 0)) / TRIAL_DAYS) * 100)}%` }}
-                  />
-                </div>
-                <p className="text-xs font-semibold text-muted">
-                  {trialDaysLeft! <= 3 ? tSidebar('aboutToExpire') : tSidebar('upgradeWhenReady')}
-                </p>
-                <Link
-                  href="/app/settings/billing"
-                  className="-ml-1 mt-1 inline-flex min-h-11 items-center rounded-lg px-1 text-xs font-semibold text-fg underline decoration-border/30 underline-offset-4 hover:decoration-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral md:min-h-8"
-                >
-                  {tSidebar('upgradeButton')}
-                </Link>
-              </>
-            )}
-
-            {isTrialExpired && (
-              <Link
-                href="/app/settings/billing"
-                className="mt-3 flex min-h-11 w-full items-center justify-center rounded-xl bg-coral-deep text-sm font-bold text-white transition-colors hover:bg-coral-deeper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral focus-visible:ring-offset-2 focus-visible:ring-offset-surface md:min-h-10"
-              >
-                {tSidebar('upgradeButton')}
-              </Link>
-            )}
-
-            {!isTrial && !isTrialExpired && !isElite && (
+            {!isElite && (
               <div className="h-1.5 w-full bg-border/15 rounded-full mb-3 overflow-hidden relative">
                 <div
                   className="absolute top-0 left-0 h-full bg-fg/60 rounded-full transition-all duration-1000"
                   style={{ width: `${progressPercent}%` }}
                 />
               </div>
+            )}
+
+            {isTrial && (
+              <p className="text-xs font-semibold text-muted">
+                {trialDaysLeft! <= 3 ? tSidebar('aboutToExpire') : tSidebar('upgradeWhenReady')}
+              </p>
+            )}
+
+            {!isElite && (
+              <Link
+                href="/app/settings/billing"
+                className="-ml-1 mt-1 inline-flex min-h-11 items-center rounded-lg px-1 text-xs font-semibold text-fg underline decoration-border/30 underline-offset-4 hover:decoration-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-coral md:min-h-8"
+              >
+                {tSidebar('upgradeButton')}
+              </Link>
             )}
 
             {isElite && (
