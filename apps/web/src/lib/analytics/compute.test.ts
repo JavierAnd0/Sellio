@@ -98,9 +98,10 @@ describe('computeAnalytics', () => {
 
   it('maps cohort rows to camelCase', () => {
     const s = computeAnalytics(
-      input({ cohorts: [{ cohort_month: '2026-10-01', new_users: 5, m1_retention: 40, m2_retention: 20, m3_retention: 10 }] }),
+      // Forma real de get_cohort_retention: to_char(..., 'YYYY-MM') y porcentaje con un decimal.
+      input({ cohorts: [{ cohort_month: '2026-10', new_users: 13, m1_retention: 76.9, m2_retention: 30.8, m3_retention: 0 }] }),
       now,
     );
-    expect(s.cohorts).toEqual([{ cohortMonth: '2026-10-01', newUsers: 5, m1: 40, m2: 20, m3: 10 }]);
+    expect(s.cohorts).toEqual([{ cohortMonth: '2026-10', newUsers: 13, m1: 76.9, m2: 30.8, m3: 0 }]);
   });
 });
