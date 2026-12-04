@@ -1,11 +1,14 @@
-import type {
-  CreateCustomerInput,
-  Customer,
-  ICustomerRepository,
+import {
+  type CreateCustomerInput,
+  type Customer,
+  type EnrollCustomerLimits,
+  type EnrollCustomerResult,
+  type ICustomerRepository,
 } from '@sellio/domain';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { createClient } from '../server';
-import type { Tables } from '../types';
+import type { Database, Tables } from '../types';
 
 type CustomerRow = Tables<'customers'>;
 
@@ -22,25 +25,6 @@ export function customerRowToEntity(row: CustomerRow): Customer {
 }
 
 export class SupabaseCustomerRepository implements ICustomerRepository {
-  async create(input: CreateCustomerInput): Promise<Customer> {
-    const db = await createClient();
-
-    const { data, error } = await db
-      .from('customers')
-      .insert({
-        org_id: input.orgId,
-        phone: input.phone,
-        name: input.name ?? null,
-        email: input.email ?? null,
-      })
-      .select()
-      .single();
-
-    if (error) throw new Error(error.message);
-
-    return customerRowToEntity(data);
-  }
-
   async findById(id: string): Promise<Customer | null> {
     const db = await createClient();
 
@@ -48,22 +32,6 @@ export class SupabaseCustomerRepository implements ICustomerRepository {
       .from('customers')
       .select()
       .eq('id', id)
-      .maybeSingle();
-
-    if (error) throw new Error(error.message);
-    if (!data) return null;
-
-    return customerRowToEntity(data);
-  }
-
-  async findByPhone(orgId: string, phone: string): Promise<Customer | null> {
-    const db = await createClient();
-
-    const { data, error } = await db
-      .from('customers')
-      .select()
-      .eq('org_id', orgId)
-      .eq('phone', phone)
       .maybeSingle();
 
     if (error) throw new Error(error.message);
@@ -126,25 +94,34 @@ export class SupabaseCustomerRepository implements ICustomerRepository {
     return count ?? 0;
   }
 
-  async upsert(input: CreateCustomerInput): Promise<Customer> {
-    const db = await createClient();
-
-    const { data, error } = await db
-      .from('customers')
-      .upsert(
-        {
-          org_id: input.orgId,
-          phone: input.phone,
-          name: input.name ?? null,
-          email: input.email ?? null,
-        },
-        { onConflict: 'org_id,phone' },
-      )
-      .select()
-      .single();
-
+  /**
+   * Crea el cliente (o encuentra el que ya existe con ese teléfono) con la RPC
+   * `enroll_customer`, que serializa las altas del negocio y aplica el tope y
+   * los frenos solo a clientes nuevos. Solo funciona con el cliente de
+   * servicio (`createAdminClient`): los miembros ya no insertan por PostgREST.
+   * Quien llama ya comprobó que el usuario puede dar de alta en `orgId`.
+   */
+  async enroll(
+    input: CreateCustomerInput,
+    limits: EnrollCustomerLimits,
+    admin: SupabaseClient<Database>,
+  ): Promise<EnrollCustomerResult> {
+    const { data, error } = await admin.rpc('enroll_customer', {
+      p_org_id: input.orgId,
+      p_phone: input.phone,
+      p_name: input.name ?? null,
+      p_max_customers: limits.maxCustomers,
+      p_org_throttle_max: limits.orgThrottle?.max ?? null,
+      p_org_throttle_seconds: limits.orgThrottle?.windowSeconds ?? null,
+      p_ip_key: limits.ipThrottle?.key ?? null,
+      p_ip_throttle_max: limits.ipThrottle?.max ?? null,
+      p_ip_throttle_seconds: limits.ipThrottle?.windowSeconds ?? null,
+    });
     if (error) throw new Error(error.message);
-
-    return customerRowToEntity(data);
+    const row = data?.[0];
+    if (!row) throw new Error('enroll_customer returned no row');
+    if (row.status === 'cap' || row.status === 'throttled') return { status: row.status };
+    if (!row.customer_id) throw new Error('enroll_customer returned no customer');
+    return { status: row.status, customerId: row.customer_id, customerName: row.customer_name };
   }
 }

@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation';
 import QRCode from 'qrcode';
 
 import { PosterActionBar } from '@/components/cards/poster-action-bar';
+import { buildCheckInUrl } from '@/lib/cards/public-url';
 
 import { createClient } from '@sellio/db/server';
 import {
@@ -43,8 +44,7 @@ export default async function QRPosterPage({ params }: QRPosterPageProps) {
   if (!card || card.orgId !== org.id) notFound();
 
   // Cards app URL for QR scan destination
-  const cardsBaseUrl = process.env.NEXT_PUBLIC_CARDS_URL || 'http://localhost:3001';
-  const checkInUrl = `${cardsBaseUrl}/check-in/${org.slug}`;
+  const checkInUrl = buildCheckInUrl(org.slug);
 
   // Get primary color
   const cardDesign = (card.design ?? {}) as Record<string, unknown>;

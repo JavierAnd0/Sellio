@@ -1,0 +1,7 @@
+// Valores de producción. Reemplaza SUPABASE_* antes de publicar.
+// En xcconfig `//` empieza un comentario: las URLs se escriben como `https:/$()/host`.
+API_BASE_URL = https:/$()/app.sellio.co
+SUPABASE_URL = https:/$()/REPLACE_WITH_PROJECT_REF.supabase.co
+SUPABASE_ANON_KEY = REPLACE_WITH_PRODUCTION_ANON_KEY
+
+#include? "Release.local.xcconfig"

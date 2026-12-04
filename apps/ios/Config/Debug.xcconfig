@@ -1,0 +1,7 @@
+// Valores de desarrollo. Los tuyos van en Debug.local.xcconfig (no se versiona).
+// En xcconfig `//` empieza un comentario: las URLs se escriben como `https:/$()/host`.
+API_BASE_URL = http:/$()/localhost:3000
+SUPABASE_URL = http:/$()/127.0.0.1:54321
+SUPABASE_ANON_KEY = REPLACE_WITH_LOCAL_ANON_KEY
+
+#include? "Debug.local.xcconfig"

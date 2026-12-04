@@ -9,6 +9,9 @@ import { createClient } from '@sellio/db/server';
 import { SupabaseOrganizationRepository } from '@sellio/db/repositories';
 import { deliverCampaignToWallets, type WalletDeliveryStatus } from '@sellio/db/wallet-campaigns';
 
+import { hasEliteFeatures } from '@/lib/plans';
+import { getEffectiveTier } from '@/lib/trial';
+
 const TITLE_MAX = 60;
 const MESSAGE_MAX = 200;
 
@@ -34,8 +37,6 @@ export type SendCampaignResult =
   | { ok: true; campaignId: string; apple: number; google: number; status: WalletDeliveryStatus }
   | { ok: false; error: string; field?: string };
 
-const CAMPAIGN_PLANS = new Set(['elite', 'enterprise']);
-
 type Db = Awaited<ReturnType<typeof createClient>>;
 
 /** Auth + organización + plan. Común a todas las acciones de campañas. */
@@ -48,7 +49,8 @@ async function resolveOrgForCampaigns(): Promise<
 
   const org = await new SupabaseOrganizationRepository().findManagedBy(user.id);
   if (!org) return { ok: false, error: 'Organización no encontrada.' };
-  if (!CAMPAIGN_PLANS.has(org.plan)) {
+  // Elite y Enterprise, y la prueba (que es Elite).
+  if (!hasEliteFeatures(getEffectiveTier(org))) {
     return { ok: false, error: 'Las campañas están disponibles en los planes Elite y Enterprise.' };
   }
   return { ok: true, db, orgId: org.id };

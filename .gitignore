@@ -46,6 +46,7 @@ skills-lock.json
 
 # Supabase
 packages/db/supabase/.temp/
+packages/db/supabase/.branches/
 
 # Testing
 coverage/
@@ -53,5 +54,17 @@ coverage/
 
 # Misc
 *.tgz
+
+# SDD working files
+.superpowers/
+
+# iOS (apps/ios)
+apps/ios/*.xcodeproj
+apps/ios/build/
+apps/ios/Config/*.local.xcconfig
+apps/ios/DerivedData/
+apps/ios/.build/
+apps/ios/.swiftpm/
+apps/ios/**/xcuserdata/
 
 .vercel

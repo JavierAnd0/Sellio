@@ -16,11 +16,25 @@ import {
   Image as ImageIcon
 } from 'lucide-react';
 
+import {
+  type Tier, type TemplateId, type GradientStyleId, type PointsStyleId, type StampShapeId,
+  type CustomGradient, type FontOption, type SpecialEffectId,
+  TIER_ORDER, canUse, BASE_PALETTES, GRADIENT_STYLES, SPECIAL_EFFECTS, FONTS, TEMPLATES,
+  POINTS_STYLES, STAMP_SHAPES,
+} from './builder-catalog';
+
+export type {
+  Tier, TemplateId, GradientStyleId, PointsStyleId, StampShapeId,
+  CustomGradient, FontOption, SpecialEffectId,
+};
+export type { Palette } from './builder-catalog';
+export {
+  TIER_ORDER, canUse, BASE_PALETTES, GRADIENT_STYLES, SPECIAL_EFFECTS, FONTS, TEMPLATES,
+  POINTS_STYLES, STAMP_SHAPES,
+};
+
 // ── Types ──────────────────────────────────────────────────────
 
-export type Tier = 'free' | 'basic' | 'elite' | 'enterprise';
-export type TemplateId = 'classic' | 'bold' | 'split' | 'luxury' | 'stamp' | 'minimal' | 'custom'
-  | 'night' | 'gold' | 'glass' | 'marble' | 'neon' | 'paper' | 'carbon' | 'canvas';
 
 // ── Free Layout ───────────────────────────────────────────────
 
@@ -63,16 +77,6 @@ export function defaultFreeElemsBack(pal: { primary: string }): FreeLayoutElem[]
   ];
 }
 export type CustomLayoutId = 'stack' | 'centered' | 'split';
-export type GradientStyleId = 'diagonal' | 'flat' | 'radial' | 'sweep' | 'bottom';
-export const GRADIENT_STYLES: Array<{ id: GradientStyleId; label: string }> = [
-  { id: 'diagonal', label: 'Diagonal' },
-  { id: 'flat',     label: 'Plano'    },
-  { id: 'radial',   label: 'Radial'   },
-  { id: 'sweep',    label: 'Barrido'  },
-  { id: 'bottom',   label: 'Inferior' },
-];
-export type PointsStyleId = 'number' | 'bar' | 'stamps' | 'stars';
-export type StampShapeId = 'square' | 'circle' | 'pill' | 'diamond' | 'hexagon';
 export type TabId = 'templates' | 'colors' | 'typography' | 'elements';
 export type StampIconId =
   | 'check' | 'star' | 'heart' | 'gift' | 'crown' | 'gem' | 'shield' | 'flame' | 'zap'
@@ -91,9 +95,6 @@ export type StampIconId =
   | 'trees' | 'apple' | 'wine' | 'beer' | 'candy' | 'lollipop' | 'wheat' | 'dices'
   | 'custom';
 
-export interface Palette { id: string; primary: string; dark: string; bg: string; name: string }
-export interface CustomGradient { id: string; primary: string; bg: string; name: string }
-export interface FontOption { id: string; display: string; body: string; name: string; tier: Tier }
 export type CardType = 'points' | 'stamps';
 
 export interface BuilderState {
@@ -137,18 +138,7 @@ export interface BuilderState {
 
 // ── Data ──────────────────────────────────────────────────────
 
-export const TIER_ORDER: Record<Tier, number> = { free: 0, basic: 1, elite: 2, enterprise: 3 };
-export const canUse = (tier: Tier, required: string) =>
-  TIER_ORDER[tier] >= TIER_ORDER[required as Tier];
 
-export const BASE_PALETTES: Palette[] = [
-  { id: 'coral',   primary: '#E8341A', dark: '#0E0604', bg: 'linear-gradient(135deg,#1A0806 0%,#3A1006 55%,#E8341A 100%)', name: 'Coral' },
-  { id: 'indigo',  primary: '#5B3FE8', dark: '#060412', bg: 'linear-gradient(135deg,#09061A 0%,#1A0D4A 55%,#5B3FE8 100%)', name: 'Índigo' },
-  { id: 'emerald', primary: '#1A8C5B', dark: '#020C06', bg: 'linear-gradient(135deg,#021208 0%,#083220 55%,#1A8C5B 100%)', name: 'Esmeralda' },
-  { id: 'amber',   primary: '#C17D3C', dark: '#080602', bg: 'linear-gradient(135deg,#100B04 0%,#2E1E08 55%,#C17D3C 100%)', name: 'Ámbar' },
-  { id: 'violet',  primary: '#9B3FE8', dark: '#060310', bg: 'linear-gradient(135deg,#0A0618 0%,#22084A 55%,#9B3FE8 100%)', name: 'Violeta' },
-  { id: 'teal',    primary: '#00A8A0', dark: '#020C0C', bg: 'linear-gradient(135deg,#021010 0%,#083030 55%,#00A8A0 100%)', name: 'Teal' },
-];
 
 export function buildGradientBg(primary: string, dark: string, baseBg: string, style: GradientStyleId): string {
   switch (style) {
@@ -161,12 +151,6 @@ export function buildGradientBg(primary: string, dark: string, baseBg: string, s
   }
 }
 
-export const SPECIAL_EFFECTS: Array<{ id: BuilderState['specialEffect']; label: string }> = [
-  { id: 'none',   label: 'Ninguno' },
-  { id: 'foil',   label: 'Foil'    },
-  { id: 'emboss', label: 'Emboss'  },
-  { id: 'glow',   label: 'Glow'    },
-];
 
 export function effectWrapperStyle(effect: BuilderState['specialEffect'], primary: string): React.CSSProperties {
   if (effect === 'glow') {
@@ -215,54 +199,10 @@ export const PATTERNS = [
   { id: 'diagonal', name: 'Diagonal',   css: 'repeating-linear-gradient(-45deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 1px, transparent 1px, transparent 8px)',              size: '' },
 ];
 
-export const FONTS: FontOption[] = [
-  { id: 'syne',       display: 'Syne',              body: 'Space Grotesk',    name: 'Syne + Space Grotesk',       tier: 'free'  },
-  { id: 'outfit',     display: 'Outfit',             body: 'Nunito',           name: 'Outfit + Nunito',             tier: 'free'  },
-  { id: 'raleway',    display: 'Raleway',            body: 'Lato',             name: 'Raleway + Lato',             tier: 'free'  },
-  { id: 'montserrat', display: 'Montserrat',         body: 'Inter',            name: 'Montserrat + Inter',         tier: 'basic' },
-  { id: 'poppins',    display: 'Poppins',            body: 'Nunito',           name: 'Poppins + Nunito',           tier: 'basic' },
-  { id: 'playfair',   display: 'Playfair Display',  body: 'DM Sans',          name: 'Playfair + DM Sans',         tier: 'basic' },
-  { id: 'cormorant',  display: 'Cormorant Garamond', body: 'Lato',            name: 'Cormorant + Lato',           tier: 'basic' },
-  { id: 'cabinet',    display: 'Plus Jakarta Sans',   body: 'Space Grotesk',   name: 'Jakarta + Grotesk',          tier: 'basic' },
-  { id: 'bebas',      display: 'Bebas Neue',         body: 'Inter',           name: 'Bebas Neue + Inter',         tier: 'basic' },
-  { id: 'fraunces',   display: 'Fraunces',           body: 'DM Sans',          name: 'Fraunces + DM Sans',         tier: 'elite' },
-  { id: 'josefin',    display: 'Josefin Sans',       body: 'Source Serif 4',  name: 'Josefin + Source Serif',     tier: 'elite' },
-  { id: 'cinzel',     display: 'Cinzel',             body: 'Lato',             name: 'Cinzel + Lato',              tier: 'elite' },
-  { id: 'mono',       display: 'Space Grotesk',      body: 'Space Grotesk',   name: 'Monoespaciado',              tier: 'elite' },
-];
 
-export const TEMPLATES: Array<{ id: TemplateId; name: string; tier: Tier }> = [
-  { id: 'classic', name: 'Classic',       tier: 'free'  },
-  { id: 'bold',    name: 'Bold',          tier: 'basic' },
-  { id: 'split',   name: 'Split',         tier: 'basic' },
-  { id: 'luxury',  name: 'Luxury',        tier: 'elite' },
-  { id: 'stamp',   name: 'Stamp',         tier: 'basic' },
-  { id: 'minimal', name: 'Minimal',       tier: 'basic' },
-  { id: 'night',   name: 'Night',         tier: 'basic' },
-  { id: 'gold',    name: 'Gold',          tier: 'basic' },
-  { id: 'glass',   name: 'Glass',         tier: 'elite' },
-  { id: 'marble',  name: 'Marble',        tier: 'elite' },
-  { id: 'neon',    name: 'Neon',          tier: 'basic' },
-  { id: 'paper',   name: 'Paper',         tier: 'basic' },
-  { id: 'carbon',  name: 'Carbon',        tier: 'elite' },
-  { id: 'custom',  name: 'Personalizada', tier: 'free'  },
-];
 
 export const BADGE_OPTIONS = ['Gold Member', 'Silver Member', 'Bronze Member', 'VIP', 'Founding Member', 'Loyal Customer'];
-export const POINTS_STYLES: Array<{ id: PointsStyleId; label: string; tier: Tier }> = [
-  { id: 'number', label: 'Número',    tier: 'free' },
-  { id: 'bar',    label: 'Barra',     tier: 'basic' },
-  { id: 'stamps', label: 'Sellos',    tier: 'basic' },
-  { id: 'stars',  label: 'Estrellas', tier: 'elite' },
-];
 
-export const STAMP_SHAPES: Array<{ id: StampShapeId; label: string; tier: Tier }> = [
-  { id: 'square',  label: 'Cuadrado', tier: 'basic' },
-  { id: 'circle',  label: 'Círculo',  tier: 'basic' },
-  { id: 'pill',    label: 'Píldora',  tier: 'basic' },
-  { id: 'diamond', label: 'Diamante', tier: 'elite' },
-  { id: 'hexagon', label: 'Hexágono', tier: 'elite' },
-];
 
 /** Returns the CSS needed to render a stamp cell in the given shape */
 export function stampShapeStyle(shape: StampShapeId, filled: boolean, primary: string, size: number): React.CSSProperties {
@@ -1330,7 +1270,7 @@ interface CardFromDesignProps {
   memberNumber?: number;
 }
 
-export function CardFromDesign({ design, primaryColor = '#E8341A', W = 380, H = 230, noShadow, memberNumber }: CardFromDesignProps) {
+export function resolveCardDesign(design: Record<string, unknown>, primaryColor: string) {
   const template = (design.template as TemplateId) ?? 'classic';
   const paletteId = (design.palette as string) ?? 'coral';
   const customGradient = (design.customGradient as CustomGradient | null) ?? null;
@@ -1399,6 +1339,12 @@ export function CardFromDesign({ design, primaryColor = '#E8341A', W = 380, H = 
     specialEffect: (design.specialEffect as BuilderState['specialEffect']) ?? 'none',
   };
 
+  return { s, pal, font, pattern, customFontUrl };
+}
+
+export function CardFromDesign({ design, primaryColor = '#E8341A', W = 380, H = 230, noShadow, memberNumber }: CardFromDesignProps) {
+  const { s, pal, font, pattern, customFontUrl } = resolveCardDesign(design, primaryColor);
+  const template = s.template;
   const CardComp = CARD_RENDERERS[template] ?? ClassicCard;
   const isFree = s.freeLayout && (s.freeElems.length > 0);
   return (
@@ -1416,6 +1362,135 @@ export function CardFromDesign({ design, primaryColor = '#E8341A', W = 380, H = 
             <SpecialEffectOverlay effect={s.specialEffect} primary={pal.primary} />
           </div>
         )}
+      </div>
+    </>
+  );
+}
+
+// ── Back face — shared by the builder and the embeddable preview ──
+
+export function backFaceBackground(pal: { primary: string; bg: string }, gradientStyle: GradientStyleId): string {
+  return buildGradientBg(pal.primary, '#080604', pal.bg, gradientStyle);
+}
+
+export interface CardBackFaceProps {
+  s: BuilderState;
+  pal: { primary: string; bg: string };
+  font: FontOption;
+  pattern: CardProps['pattern'];
+  pointsForReward: number;
+  /** Position being dragged right now in the builder; overrides the stored one. */
+  livePos?: { id: string; x: number; y: number } | null;
+  /** Builder-only: drag handles drawn over the stamp grid. */
+  renderOverlay?: (layout: { cols: number; rows: number; cellPx: number }) => React.ReactNode;
+}
+
+export function CardBackFace({ s, pal, font, pattern, pointsForReward, livePos, renderOverlay }: CardBackFaceProps) {
+  const backFaceBg = backFaceBackground(pal, s.gradientStyle);
+  const backPal = { ...pal, bg: backFaceBg };
+
+  if (s.cardType === 'points') {
+    const BackCard = CARD_RENDERERS[s.template] ?? ClassicCard;
+    return (
+      <div style={{ position: 'relative', ...effectWrapperStyle(s.specialEffect, pal.primary) }}>
+        <BackCard s={s} pal={backPal} font={font} pattern={pattern} W={380} H={230} noShadow hidePoints={false} />
+        <SpecialEffectOverlay effect={s.specialEffect} primary={pal.primary} />
+      </div>
+    );
+  }
+
+  const freeElemsBack: FreeLayoutElem[] = s.freeElemsBack.length > 0 ? s.freeElemsBack : defaultFreeElemsBack(pal);
+  const IconComp = STAMP_ICONS_EXTENDED.find(x => x.id === s.stampIcon)?.icon ?? STAMP_ICONS_EXTENDED[0]!.icon;
+  const totalStamps = Math.min(pointsForReward, 20);
+  const filled = Math.round(totalStamps * 0.7);
+  let cols = Math.min(totalStamps, 5);
+  let minWaste = cols * Math.ceil(totalStamps / cols) - totalStamps;
+  for (let c = Math.min(totalStamps, 7); c >= 2; c--) {
+    const w = c * Math.ceil(totalStamps / c) - totalStamps;
+    if (w < minWaste) { minWaste = w; cols = c; }
+    if (w === 0) break;
+  }
+  const rows = Math.ceil(totalStamps / cols);
+  const iconSize = cols <= 3 ? 20 : cols <= 4 ? 17 : cols <= 5 ? 14 : cols <= 6 ? 12 : 10;
+  const backBizElem = freeElemsBack.find(e => e.id === 'biz') ?? { x: 18, y: 14, fontSize: 10, color: pal.primary, fontWeight: 800, visible: true, id: 'biz' as const };
+  const backGridElem = freeElemsBack.find(e => e.id === 'points') ?? { x: 18, y: 50, fontSize: 44, color: pal.primary, fontWeight: 900, visible: true, id: 'points' as const };
+  const cellPx = cols <= 3 ? 64 : cols <= 4 ? 54 : cols <= 5 ? 46 : cols <= 6 ? 38 : 32;
+  return (
+    <div style={{ position: 'relative', width: 380, height: 230, ...effectWrapperStyle(s.specialEffect, pal.primary) }}>
+      <div style={{ position: 'absolute', inset: 0, borderRadius: 20, background: backFaceBg }}>
+        {pattern.id !== 'none' && <div style={{ position: 'absolute', inset: 0, backgroundImage: pattern.css, backgroundSize: pattern.size || undefined, borderRadius: 20 }} />}
+      </div>
+      {/* Business name — absolutely positioned */}
+      {backBizElem.visible && (() => {
+        const liveBiz = livePos?.id === 'biz';
+        const bx = liveBiz ? livePos!.x : backBizElem.x;
+        const by = liveBiz ? livePos!.y : backBizElem.y;
+        return (
+          <div style={{ position: 'absolute', left: bx, top: by }}>
+            <div style={{ fontSize: backBizElem.fontSize, fontWeight: backBizElem.fontWeight, fontFamily: `'${font.display}',sans-serif`, color: backBizElem.color, letterSpacing: '-0.01em', whiteSpace: 'nowrap' }}>{s.businessName || 'Tu Negocio'}</div>
+            <div style={{ fontSize: Math.round(backBizElem.fontSize * 0.7), color: 'rgba(255,255,255,0.35)', letterSpacing: '0.12em', textTransform: 'uppercase', marginTop: 1 }}>Stamp Card</div>
+          </div>
+        );
+      })()}
+      {/* Stamp grid — absolutely positioned */}
+      {backGridElem.visible && (() => {
+        const liveGrid = livePos?.id === 'points';
+        const gx = liveGrid ? livePos!.x : backGridElem.x;
+        const gy = liveGrid ? livePos!.y : backGridElem.y;
+        return (
+          <div style={{ position: 'absolute', left: gx, top: gy, display: 'flex', flexDirection: 'column', gap: s.stampShape === 'pill' ? 3 : 5 }}>
+            {Array.from({ length: rows }, (_, r) => (
+              <div key={r} style={{ display: 'flex', gap: s.stampShape === 'pill' ? 4 : 5 }}>
+                {Array.from({ length: cols }, (_, c) => {
+                  const i = r * cols + c;
+                  if (i >= totalStamps) return <div key={c} style={{ width: s.stampShape === 'pill' ? cellPx * 1.5 : cellPx }} />;
+                  const isFilled = i < filled;
+                  const shapeStyle = stampShapeStyle(s.stampShape, isFilled, pal.primary, cellPx);
+                  return (
+                    <div key={c} style={shapeStyle}>
+                      {s.pointsStyle === 'stars'
+                        ? <span style={{ fontSize: iconSize, color: isFilled ? '#fff' : 'rgba(255,255,255,0.2)', transform: s.stampShape === 'diamond' ? 'rotate(-45deg)' : undefined, display: 'inline-block', lineHeight: 1 }}>★</span>
+                        : <IconComp size={iconSize} color={isFilled ? '#fff' : 'rgba(255,255,255,0.22)'} style={s.stampShape === 'diamond' ? { transform: 'rotate(-45deg)' } as React.CSSProperties : undefined} />
+                      }
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        );
+      })()}
+      {/* Fixed footer */}
+      <div style={{ position: 'absolute', bottom: 12, left: 18, right: 18, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div style={{ fontSize: 8.5, color: 'rgba(255,255,255,0.3)', fontFamily: `'${font.display}',sans-serif` }}>
+          {filled}/{totalStamps} · <span style={{ color: pal.primary, fontWeight: 700 }}>{totalStamps - filled} para la recompensa</span>
+        </div>
+        <div style={{ fontSize: 7, fontWeight: 800, color: 'rgba(255,255,255,0.1)', letterSpacing: '0.12em' }}>SELLIO</div>
+      </div>
+      {renderOverlay?.({ cols, rows, cellPx })}
+      <SpecialEffectOverlay effect={s.specialEffect} primary={pal.primary} />
+    </div>
+  );
+}
+
+interface CardBackFromDesignProps {
+  design: Record<string, unknown>;
+  primaryColor?: string;
+  W?: number;
+}
+
+/** Back face of a stored design, scaled like CardFromDesign (W wide, 380:230). */
+export function CardBackFromDesign({ design, primaryColor = '#E8341A', W = 380 }: CardBackFromDesignProps) {
+  const { s, pal, font, pattern, customFontUrl } = resolveCardDesign(design, primaryColor);
+  const pointsForReward = typeof design.pointsForReward === 'number' ? design.pointsForReward : 10;
+  const scale = W / 380;
+  return (
+    <>
+      {customFontUrl && <link rel="stylesheet" href={customFontUrl} />}
+      <div style={{ width: W, height: Math.round(230 * scale), position: 'relative' }}>
+        <div style={{ width: 380, height: 230, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
+          <CardBackFace s={s} pal={pal} font={font} pattern={pattern} pointsForReward={pointsForReward} />
+        </div>
       </div>
     </>
   );

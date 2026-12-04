@@ -4,8 +4,9 @@ import type {
   Organization,
   UpdateOrganizationInput,
 } from '@sellio/domain';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
-import type { OrgRole, Tables } from '../types';
+import type { Database, OrgRole, Tables } from '../types';
 
 type OrgRow = Tables<'organizations'>;
 
@@ -26,9 +27,16 @@ export function orgRowToEntity(row: OrgRow): Organization {
 }
 
 export class SupabaseOrganizationRepository implements IOrganizationRepository {
-  async create(input: CreateOrganizationInput): Promise<Organization> {
-    const { createClient } = await import('../server');
-    const db = await createClient();
+  async create(
+    input: CreateOrganizationInput,
+    client?: SupabaseClient<Database>,
+  ): Promise<Organization> {
+    // `client` permite crear la org sin sesión (registro con confirmación de email).
+    let db = client;
+    if (!db) {
+      const { createClient } = await import('../server');
+      db = await createClient();
+    }
     const orgId = crypto.randomUUID();
 
     const { error: orgError } = await db
@@ -91,11 +99,19 @@ export class SupabaseOrganizationRepository implements IOrganizationRepository {
 
   /**
    * Organización a la que pertenece el usuario con cualquier rol (owner,
-   * admin o cashier) y su rol. Si pertenece a varias, prioriza la que es suya.
+   * admin o cashier) y su rol. Si pertenece a varias, prioriza la que es suya y,
+   * a igual rol, la creada primero.
    */
-  async findForMember(userId: string): Promise<{ org: Organization; role: OrgRole } | null> {
-    const { createClient } = await import('../server');
-    const db = await createClient();
+  async findForMember(
+    userId: string,
+    client?: SupabaseClient<Database>,
+  ): Promise<{ org: Organization; role: OrgRole } | null> {
+    // `client` permite pasar un cliente con bearer (API móvil), que no tiene cookies.
+    let db = client;
+    if (!db) {
+      const { createClient } = await import('../server');
+      db = await createClient();
+    }
 
     const { data, error } = await db
       .from('organizations')
@@ -108,7 +124,14 @@ export class SupabaseOrganizationRepository implements IOrganizationRepository {
 
     const rank: Record<OrgRole, number> = { owner: 0, admin: 1, cashier: 2 };
     const roleOf = (r: (typeof rows)[number]) => r.organization_members[0]?.role ?? 'cashier';
-    const best = [...rows].sort((a, b) => rank[roleOf(a)] - rank[roleOf(b)])[0]!;
+    // Orden determinista para que todas las rutas (/me, billing, borrado) resuelvan
+    // la misma org: rol, luego la más antigua, luego id.
+    const best = [...rows].sort(
+      (a, b) =>
+        rank[roleOf(a)] - rank[roleOf(b)] ||
+        Date.parse(a.created_at) - Date.parse(b.created_at) ||
+        a.id.localeCompare(b.id),
+    )[0]!;
     return { org: orgRowToEntity(best), role: roleOf(best) };
   }
 
@@ -116,8 +139,8 @@ export class SupabaseOrganizationRepository implements IOrganizationRepository {
    * Organización que el usuario puede administrar (owner o admin). Los
    * cajeros no administran: devuelve null para ellos.
    */
-  async findManagedBy(userId: string): Promise<Organization | null> {
-    const member = await this.findForMember(userId);
+  async findManagedBy(userId: string, client?: SupabaseClient<Database>): Promise<Organization | null> {
+    const member = await this.findForMember(userId, client);
     return member && member.role !== 'cashier' ? member.org : null;
   }
 

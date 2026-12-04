@@ -1,0 +1,87 @@
+name: iOS
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/ios/**'
+      - '.github/workflows/ios.yml'
+      # Los tests de la app leen los fixtures del contrato de la API.
+      - 'docs/api/mobile-v1/**'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/ios/**'
+      - '.github/workflows/ios.yml'
+      - 'docs/api/mobile-v1/**'
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test
+    runs-on: macos-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/ios
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Select Xcode
+        run: |
+          # Xcode más nuevo instalado en el runner (el proyecto pide iOS 18+ y SKTestSession).
+          XCODE=$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -1)
+          if [ -n "$XCODE" ]; then sudo xcode-select -s "$XCODE/Contents/Developer"; fi
+          xcodebuild -version
+
+      - name: Pick an iPhone simulator
+        id: sim
+        run: |
+          # Modelo estándar ("iPhone 17"), el de número más alto; los Pro/Air/Duo hacen fallar los tests de StoreKit.
+          # Si no hay ninguno, cualquier iPhone que no sea Duo. Runtimes ordenados por versión numérica.
+          UDID=$(xcrun simctl list devices available iPhone -j | python3 -c "
+          import json, re, sys
+          def ver(rt):
+              m = re.search(r'iOS-([0-9-]+)$', rt)
+              return tuple(int(x) for x in m.group(1).split('-')) if m else None
+          runtimes = sorted((r for r in json.load(sys.stdin)['devices'].items() if ver(r[0])), key=lambda r: ver(r[0]), reverse=True)
+          for plain in (True, False):
+              for runtime, devices in runtimes:
+                  cands = []
+                  for d in devices:
+                      if not d.get('isAvailable', True) or not d['name'].startswith('iPhone') or 'Duo' in d['name']:
+                          continue
+                      m = re.fullmatch(r'iPhone (\\d+)', d['name'])
+                      if plain and m:
+                          cands.append((int(m.group(1)), d['udid']))
+                      elif not plain:
+                          cands.append((0, d['udid']))
+                  if cands:
+                      print(max(cands)[1]); sys.exit(0)
+          sys.exit(1)
+          ")
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          echo "Simulator: $UDID"
+          xcrun simctl list devices available | grep "$UDID"
+
+      # Debug.xcconfig trae REPLACE_WITH_* y los tests no leen Info.plist (AppConfig recibe valores de prueba),
+      # así que no hacen falta secretos.
+      - name: Test
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project Sellio.xcodeproj \
+            -scheme Sellio \
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
+            CODE_SIGNING_ALLOWED=NO

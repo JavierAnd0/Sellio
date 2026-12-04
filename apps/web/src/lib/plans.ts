@@ -1,52 +1,72 @@
-import type { OrgPlan } from '@sellio/db';
+/**
+ * Reglas de los planes. Los números viven en `@sellio/domain` (los usa también
+ * apps/cards); aquí se reexportan para la web y se arman los textos de venta.
+ * No repitas números: usa estas constantes.
+ */
+import { PLAN_CARD_LIMIT, PLAN_CUSTOMER_LIMIT, type PlanId } from '@sellio/domain';
 
 import { TRIAL_DAYS } from './trial';
 
-/**
- * Clientes registrados que permite cada plan (null = sin límite). Úsala en vez
- * de repetir números: el menú lateral decía 500 para el plan gratis y Clientes, 50.
- */
-export const PLAN_CUSTOMER_LIMIT: Record<OrgPlan, number | null> = {
-  free: 50,
-  basic: 500,
-  elite: null,
-  enterprise: null,
+export {
+  CUSTOMER_NEAR_RATIO,
+  PLAN_CARD_LIMIT,
+  PLAN_CUSTOMER_GRACE,
+  PLAN_CUSTOMER_LIMIT,
+  SELLIO_BRAND_TEXT,
+  SELLIO_LANDING_URL,
+  CHECKIN_NEW_CUSTOMER_THROTTLE,
+  canEnrollNewCustomer,
+  cardLimit,
+  customerCapState,
+  customerHardCap,
+  hasEliteFeatures,
+  maxCustomersForEnrollment,
+  showsSellioBrand,
+  type CustomerCapState,
+  type PlanId,
+} from '@sellio/domain';
+
+const n = (value: number) => value.toLocaleString('es-CO');
+
+/** Nombre del plan para el comerciante. */
+export const PLAN_LABEL: Record<PlanId, string> = {
+  free: 'Gratis',
+  basic: 'Basic',
+  elite: 'Elite',
+  enterprise: 'Enterprise',
 };
 
-/**
- * Tarjetas activas que permite cada plan (null = sin límite). La misma cifra
- * la usan el servidor al crear tarjetas, el menú lateral y las páginas de precios.
- */
-export const PLAN_CARD_LIMIT: Record<OrgPlan, number | null> = {
-  free: 1,
-  basic: 3,
-  elite: null,
-  enterprise: null,
-};
+function cardsLine(plan: PlanId): string {
+  const limit = PLAN_CARD_LIMIT[plan];
+  if (limit === null) return 'Tarjetas ilimitadas';
+  return limit === 1 ? '1 tarjeta de lealtad' : `${n(limit)} tarjetas de lealtad`;
+}
+
+function customersLine(plan: PlanId): string {
+  const limit = PLAN_CUSTOMER_LIMIT[plan];
+  return limit === null ? 'Clientes ilimitados' : `Hasta ${n(limit)} clientes`;
+}
 
 /**
- * Lo que incluye cada plan, tal como lo leen el comercio en la landing y en
- * Ajustes → Facturación. Solo lo que el producto hace hoy: nada de sucursales,
- * API ni soporte 24/7 mientras no existan.
+ * Lo que incluye cada plan a la venta. Mismo texto en la landing y en
+ * Facturación (y en la app iOS, que lo copia en `PlanView.features`).
+ * Solo funciones que existen: Wallet (Apple y Google), diseños por plan,
+ * inicio con estadísticas para todos, estadísticas avanzadas y campañas en Elite.
  */
 export const PLAN_FEATURES: Record<'free' | 'basic' | 'elite', string[]> = {
-  free: [
-    `${PLAN_CARD_LIMIT.free} tarjeta de puntos`,
-    `Hasta ${PLAN_CUSTOMER_LIMIT.free} clientes registrados`,
-    `Diseños del plan Basic durante ${TRIAL_DAYS} días`,
-    'Soporte por correo',
-  ],
-  basic: [
-    `${PLAN_CARD_LIMIT.basic} tarjetas de puntos`,
-    `Hasta ${PLAN_CUSTOMER_LIMIT.basic} clientes registrados`,
-    'Resumen de clientes y visitas en el inicio',
-    'Soporte por correo prioritario',
-  ],
+  free: [cardsLine('free'), customersLine('free'), 'Apple Wallet y Google Wallet', '"Hecho con Sellio" en la tarjeta'],
+  basic: [cardsLine('basic'), customersLine('basic'), 'Más diseños para tu tarjeta', 'Estadísticas del panel', 'Sin la marca Sellio'],
   elite: [
-    'Tarjetas de puntos ilimitadas',
-    'Clientes registrados ilimitados',
-    'Analytics con cohortes de retención',
-    'Campañas que llegan al Wallet de tus clientes',
-    'Soporte por correo prioritario',
+    cardsLine('elite'),
+    customersLine('elite'),
+    'Todos los diseños, incluidos los Elite',
+    'Campañas a Apple Wallet y Google Wallet',
+    'Estadísticas avanzadas',
   ],
 };
+
+/** Línea sobre los planes (landing). */
+export const TRIAL_PITCH = `Empieza con ${TRIAL_DAYS} días de Elite gratis. Sin tarjeta de crédito.`;
+
+/** Aviso al terminar la prueba (Facturación y app iOS). */
+export const TRIAL_ENDED_MESSAGE = `Tu prueba de Elite terminó. Sigues en el plan Gratis: ${cardsLine('free').replace(' de lealtad', '')} y ${customersLine('free').toLowerCase()}.`;

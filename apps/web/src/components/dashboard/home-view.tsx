@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { Check, ChevronRight, QrCode } from 'lucide-react';
 import type { OrgRole } from '@sellio/db';
 
@@ -21,10 +22,12 @@ interface HomeViewProps {
   role: OrgRole;
   cards: TillCard[];
   data: HomeData;
+  /** Aviso de cupo de clientes (lo arma la página; solo para dueño y admin). */
+  banner?: ReactNode;
 }
 
 /** Inicio del panel: la caja primero, tres cifras reales y lo último que pasó. */
-export function HomeView({ org, role, cards, data }: HomeViewProps) {
+export function HomeView({ org, role, cards, data, banner }: HomeViewProps) {
   const hasCards = cards.length > 0;
   const activeCard = cards[0];
 
@@ -79,6 +82,8 @@ export function HomeView({ org, role, cards, data }: HomeViewProps) {
           )}
         </div>
       </header>
+
+      {banner}
 
       {hasCards ? (
         <section id="tour-card-banner" aria-labelledby="till-heading" className={`${panel} max-sm:p-4`}>

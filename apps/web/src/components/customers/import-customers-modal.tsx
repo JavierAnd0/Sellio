@@ -3,6 +3,7 @@
 import React, { useState, useTransition, useRef } from 'react';
 import { Upload, X, FileText, CheckCircle2, AlertCircle, Loader2, Users } from 'lucide-react';
 import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { importCustomersAction } from '@/actions/cards/customer.actions';
 import { cn } from '@sellio/ui';
 
@@ -21,7 +22,7 @@ export function ImportCustomersModal({ cardId }: ImportCustomersModalProps) {
   const [file, setFile] = useState<File | null>(null);
   const [parsedData, setParsedData] = useState<ParsedCustomer[]>([]);
   const [error, setError] = useState<string | null>(null);
-  const [importResult, setImportResult] = useState<{ imported: number; skipped: number } | null>(null);
+  const [importResult, setImportResult] = useState<{ imported: number; skipped: number; notice?: string } | null>(null);
   
   const [isPending, startTransition] = useTransition();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -204,7 +205,8 @@ export function ImportCustomersModal({ cardId }: ImportCustomersModalProps) {
     startTransition(async () => {
       const res = await importCustomersAction(cardId, parsedData);
       if (res.ok) {
-        setImportResult({ imported: res.imported, skipped: res.skipped });
+        // `error` con ok: clientes que quedaron fuera por el tope del plan.
+        setImportResult({ imported: res.imported, skipped: res.skipped, notice: res.error });
         router.refresh();
       } else {
         setError(res.error || 'Ocurrió un error inesperado al importar.');
@@ -380,6 +382,14 @@ export function ImportCustomersModal({ cardId }: ImportCustomersModalProps) {
                       <span className="text-2xl font-black text-muted mt-1 block tabular-nums">{importResult.skipped}</span>
                     </div>
                   </div>
+                  {importResult.notice && (
+                    <p className="max-w-sm text-sm font-semibold leading-relaxed text-fg">
+                      {importResult.notice}{' '}
+                      <Link href="/app/settings/billing" className="underline underline-offset-4">
+                        Ver planes
+                      </Link>
+                    </p>
+                  )}
                 </div>
               )}
             </div>
