@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
 import { createAdminClient } from '@sellio/db/admin';
+import { SELLIO_BRAND_TEXT, SELLIO_LANDING_URL, effectiveTier, showsSellioBrand, type PlanId } from '@sellio/domain';
 
 import { CheckInForm } from './check-in-form';
 
@@ -22,7 +23,7 @@ export default async function CheckInPage({ params }: CheckInPageProps) {
   const db = createAdminClient();
   const { data: org } = await db
     .from('organizations')
-    .select('id, name, primary_color')
+    .select('id, name, primary_color, plan, trial_ends_at')
     .eq('slug', orgSlug)
     .maybeSingle();
 
@@ -53,6 +54,13 @@ export default async function CheckInPage({ params }: CheckInPageProps) {
       pointsForReward={card.points_for_reward}
       rewardDescription={card.reward_description}
       primaryColor={primaryColor}
+      sellioBrand={
+        showsSellioBrand(
+          effectiveTier({ plan: org.plan as PlanId, trialEndsAt: org.trial_ends_at ? new Date(org.trial_ends_at) : null }),
+        )
+          ? { text: SELLIO_BRAND_TEXT, url: SELLIO_LANDING_URL }
+          : null
+      }
     />
   );
 }
