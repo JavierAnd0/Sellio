@@ -1,0 +1,77 @@
+# Publicar la app de iOS (TestFlight y App Store)
+
+Lista de lo que haces tú a mano. Orden sugerido: 1 a 4 antes de subir el primer build; 5 a 7 antes de pedir revisión.
+La app está lista en el repo: ícono, `PrivacyInfo.xcprivacy`, versión `1.0.0` (build `1`) y `ITSAppUsesNonExemptEncryption = NO`.
+
+## 1. Base de datos y web (antes de desplegar)
+
+- [ ] Aplica las migraciones nuevas en **staging y luego en producción**, antes de desplegar la web:
+  - `20261203000001_apple_billing.sql`
+  - `20261203000002_subscription_latest_transaction.sql`
+  - `20261203000003_allow_account_deletion.sql`: cambia el trigger de inmutabilidad de `point_transactions` para que solo el RPC `delete_organization_for_account` (rol de servicio) pueda purgar. **Prueba el borrado de cuenta en staging primero.**
+- [ ] Regenera o verifica los tipos de la base (`packages/db`) y que `pnpm typecheck` siga pasando.
+- [ ] Variables de entorno en Vercel (todos los entornos donde corra la web):
+  - `SUPABASE_SERVICE_ROLE_KEY`: ahora es obligatoria para el registro web y para la API móvil.
+  - `APPLE_IAP_BUNDLE_ID` = `co.sellio.app`
+  - `APPLE_IAP_APP_APPLE_ID` = Apple ID numérico de la app (obligatorio en Production)
+  - `APPLE_IAP_ENVIRONMENT` = `Production` en producción, `Sandbox` en staging
+  - `APPLE_IAP_ISSUER_ID`, `APPLE_IAP_KEY_ID`, `APPLE_IAP_PRIVATE_KEY` (contenido del `.p8` con `\n` literales): hoy el código todavía no las lee (reservadas para la App Store Server API), pero déjalas cargadas.
+  - Sin estas variables, `/api/mobile/v1/billing/apple` y `/api/webhooks/apple` responden 500.
+
+## 2. Apple Developer y App Store Connect
+
+- [ ] Apple Developer Program activo, en el **mismo equipo** del Pass Type ID de Wallet.
+- [ ] App ID `co.sellio.app` (Identifiers). Sin capacidades extra: las compras dentro de la app no requieren una.
+- [ ] En App Store Connect, crea la app (nombre Sellio, bundle `co.sellio.app`, idioma español de Colombia) y anota su Apple ID numérico (`APPLE_IAP_APP_APPLE_ID`).
+- [ ] Inscríbete en el **App Store Small Business Program** (comisión del 15%).
+- [ ] Suscripciones: crea el grupo **"Planes Sellio"** con dos productos, `co.sellio.app.basic.monthly` y `co.sellio.app.elite.monthly` (Elite en el nivel superior del grupo). Mensuales, con nombre y descripción en español.
+- [ ] **Precios**: en la web se cobra $35.000 (Basic) y $95.000 (Elite) COP por Wompi. El `Sellio.storekit` local usa 49.900 y 99.900 solo para pruebas (no es de producción). Elige el precio de Apple más cercano a cada valor y decide si absorbes la comisión (subir el precio en la app) o la dejas bajar tu margen. La app muestra siempre `Product.displayPrice`.
+- [ ] **Decisión pendiente, límites de tarjetas**: el servidor impone free 1 / basic 3 / elite sin límite, pero el sidebar de la web muestra 5 para free y basic (`apps/web/src/components/dashboard/sidebar.tsx`). Decide cuál es el real y alinea el otro antes de publicar los textos de la ficha.
+- [ ] Llave de **App Store Server API** (Usuarios y acceso → Integraciones → In-App Purchase): descarga el `.p8` (solo se baja una vez), anota Issuer ID y Key ID, y cárgalos en Vercel como `APPLE_IAP_*`.
+- [ ] **App Store Server Notifications V2**: en la app → Información de la app, pon `https://app.sellio.co/api/webhooks/apple` en la URL de **producción** y en la de **sandbox** (versión 2). Confirma que `app.sellio.co` es el dominio de producción de la web.
+- [ ] Confirma que `API_BASE_URL` de `apps/ios/Config/Release.xcconfig` (`https://app.sellio.co`) es correcto, y completa en `Config/Release.local.xcconfig` (no se versiona) `SUPABASE_URL` y `SUPABASE_ANON_KEY` de **producción**. Con los `REPLACE_WITH_*` la app no arranca.
+
+## 3. Decisión de seguridad que debes confirmar
+
+- [ ] En producción el servidor acepta transacciones firmadas por **Sandbox** (verifica Production primero y cae a Sandbox) para que App Review y TestFlight puedan comprar. Riesgo: un tester de Sandbox (solo los que tú crees) podría activar un plan de pago gratis. Cada uso queda en el log.
+  - Mitigación posible tras la aprobación (**no implementada**, seguimiento): una variable de entorno que desactive el respaldo de Sandbox en producción.
+
+## 4. Términos y privacidad
+
+- [ ] La app enlaza `https://sellio.co/terminos` y `https://sellio.co/privacidad` (App Review lo exige). **Verifica que existan y respondan 200**: en este repo no hay páginas con esas rutas (`apps/web` y `apps/cards`), así que probablemente viven en la landing; si no, hay que crearlas.
+- [ ] Pon la misma URL de privacidad en la ficha de App Store Connect.
+- [ ] En "Privacidad de la app" declara lo mismo que `PrivacyInfo.xcprivacy`: correo, nombre, identificador de usuario e historial de compras; todo vinculado al usuario, para funcionalidad de la app, sin rastreo. (La app no usa `UserDefaults` ni otras API de razón requerida, por eso ese manifiesto no declara ninguna.)
+
+## 5. Build y subida
+
+- [ ] `cd apps/ios && xcodegen generate`, abre `Sellio.xcodeproj`, elige tu equipo en Signing & Capabilities (firma automática).
+- [ ] Product → Archive con la configuración Release → Distribute App → App Store Connect.
+- [ ] Cada subida nueva necesita un `CURRENT_PROJECT_VERSION` mayor (hoy 1) en `apps/ios/project.yml`.
+- [ ] Verificación sin firma (la misma que corre en CI): `xcodebuild -scheme Sellio -configuration Release -destination 'generic/platform=iOS' archive -archivePath build/Sellio.xcarchive CODE_SIGNING_ALLOWED=NO`.
+
+## 6. Prueba en TestFlight (iPhone real, cuenta Sandbox)
+
+Crea testers de Sandbox en App Store Connect → Usuarios y acceso → Sandbox. Ya en el iPhone:
+
+- [ ] Comprar Basic: el plan cambia en la app y en la web.
+- [ ] Subir a Elite (upgrade dentro del grupo).
+- [ ] En la web, `/app/settings/billing` dice que el plan se gestiona en App Store.
+- [ ] Restaurar compras.
+- [ ] Ask to Buy / pendiente, si puedes simularlo: la app muestra el estado pendiente sin activar el plan.
+- [ ] La hoja de gestionar suscripción abre y cancelar/cambiar funciona.
+- [ ] El precio sale en formato colombiano (`$ 49.900`, o el precio de Apple que elijas).
+- [ ] En un iPhone con Apple Account, **al abrir la app no aparece ninguna petición de Sign in with Apple**.
+- [ ] Tras una compra exitosa no quedan transacciones sin finalizar (reabrir la app no vuelve a pedir ni a procesar nada).
+- [ ] Borrar una cuenta de prueba (Ajustes → Borrar mi cuenta): funciona y recuerda cancelar la suscripción de Apple.
+- [ ] Una cuenta con suscripción Wompi activa no puede comprar por Apple, y al revés.
+
+## 7. App Review
+
+- [ ] **Cuenta demo** para el revisor: organización en plan Elite con varias tarjetas y datos (clientes, sellos, analíticas). Correo y contraseña en "Información de inicio de sesión". Sin verificación por correo ni 2FA.
+- [ ] **Notas para el revisor** (ejemplo):
+  - Sellio es para comercios (dueños y administradores) que crean tarjetas de fidelidad. Los clientes finales no usan esta app.
+  - Para probar la compra: iniciar sesión con la cuenta demo, pestaña Plan, elegir un plan y pagar con la cuenta Sandbox de Apple. (Si la cuenta demo ya es Elite, usar una nueva con plan free; el registro es dentro de la app.)
+  - Borrar cuenta: Ajustes → Borrar mi cuenta.
+  - Términos y privacidad enlazados en el registro y en la pestaña Plan.
+- [ ] Texto de la ficha (subtítulo, descripción, palabras clave) y **capturas de 6.9"** (iPhone 17 Pro Max o similar): Inicio, tarjetas, builder, analíticas, plan.
+- [ ] Clasificación por edades, categoría (Negocios) y precio de la app (gratis, con compras dentro de la app).
