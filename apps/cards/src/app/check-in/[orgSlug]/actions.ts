@@ -4,6 +4,7 @@ import { after } from 'next/server';
 
 import { createAdminClient } from '@sellio/db/admin';
 import { notifyAppleWalletPassUpdated } from '@sellio/db/apple-wallet';
+import { PLAN_CUSTOMER_LIMIT, canEnrollNewCustomer, type PlanId } from '@sellio/domain';
 import * as Sentry from '@sentry/nextjs';
 import { updateGoogleWalletPass } from '@/lib/wallet-updates';
 
@@ -18,6 +19,9 @@ export type CheckInResult =
       pointsAdded: number;
     }
   | { ok: false; error: string; retryAfterMinutes?: number };
+
+/** Lo ve el cliente final cuando el negocio llegó al corte duro de su plan. */
+const CUSTOMER_CAP_MESSAGE = 'Este negocio llenó su cupo de clientes en Sellio. Avísale al personal.';
 
 export async function checkInAction(orgSlug: string, formData: FormData): Promise<CheckInResult> {
   const rawPhone = (formData.get('phone') as string | null)?.trim() ?? '';
@@ -36,7 +40,7 @@ export async function checkInAction(orgSlug: string, formData: FormData): Promis
 
   const { data: org } = await db
     .from('organizations')
-    .select('id, name')
+    .select('id, name, plan')
     .eq('slug', orgSlug)
     .maybeSingle();
 
@@ -52,6 +56,30 @@ export async function checkInAction(orgSlug: string, formData: FormData): Promis
     .maybeSingle();
 
   if (!card) return { ok: false, error: 'Este negocio no tiene una tarjeta activa.' };
+
+  // Tope de clientes del plan: solo frena a clientes NUEVOS del negocio. Quien
+  // ya está inscrito sigue sumando puntos aunque el negocio pase el tope.
+  // El tope se rige por el plan (la prueba Elite tiene el cupo de Gratis).
+  const plan = org.plan as PlanId;
+  if (PLAN_CUSTOMER_LIMIT[plan] !== null) {
+    const { data: existing } = await db
+      .from('customers')
+      .select('id')
+      .eq('org_id', org.id)
+      .eq('phone', phone)
+      .maybeSingle();
+    if (!existing) {
+      // Conteo exacto sin traer filas, en esta misma petición y justo antes de insertar.
+      const { count, error: countError } = await db
+        .from('customers')
+        .select('id', { count: 'exact', head: true })
+        .eq('org_id', org.id);
+      if (countError) return { ok: false, error: 'Error al registrar tu información.' };
+      if (!canEnrollNewCustomer(plan, count ?? 0)) {
+        return { ok: false, error: CUSTOMER_CAP_MESSAGE };
+      }
+    }
+  }
 
   const { data: customer, error: customerError } = await db
     .from('customers')
