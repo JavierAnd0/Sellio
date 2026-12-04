@@ -18,7 +18,7 @@ settings:
   base:
     SWIFT_VERSION: "5"
     TARGETED_DEVICE_FAMILY: "1"
-    MARKETING_VERSION: "1.0"
+    MARKETING_VERSION: "1.0.0"
     CURRENT_PROJECT_VERSION: "1"
 targets:
   Sellio:
@@ -34,10 +34,14 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: co.sellio.app
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     info:
       path: Sellio/App/Info.plist
       properties:
         CFBundleDisplayName: Sellio
+        ITSAppUsesNonExemptEncryption: false
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
         UIUserInterfaceStyle: Dark
         UISupportedInterfaceOrientations:

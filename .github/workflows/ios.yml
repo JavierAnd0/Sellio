@@ -1,0 +1,67 @@
+name: iOS
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/ios/**'
+      - '.github/workflows/ios.yml'
+      # Los tests de la app leen los fixtures del contrato de la API.
+      - 'docs/api/mobile-v1/**'
+  push:
+    branches: [main]
+    paths:
+      - 'apps/ios/**'
+      - '.github/workflows/ios.yml'
+      - 'docs/api/mobile-v1/**'
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test
+    runs-on: macos-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/ios
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Pick an iPhone simulator
+        id: sim
+        run: |
+          # No fijamos el modelo: tomamos el primer iPhone estándar disponible en el runner (runtime más nuevo primero).
+          UDID=$(xcrun simctl list devices available iPhone -j | python3 -c "
+          import json, sys
+          for runtime, devices in sorted(json.load(sys.stdin)['devices'].items(), reverse=True):
+              if 'iOS' not in runtime:
+                  continue
+              for d in devices:
+                  if d['name'].startswith('iPhone') and 'Duo' not in d['name'] and d.get('isAvailable', True):
+                      print(d['udid']); sys.exit(0)
+          sys.exit(1)
+          ")
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          echo "Simulator: $UDID"
+
+      # Debug.xcconfig trae REPLACE_WITH_* y los tests no leen Info.plist (AppConfig recibe valores de prueba),
+      # así que no hacen falta secretos.
+      - name: Test
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project Sellio.xcodeproj \
+            -scheme Sellio \
+            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
+            CODE_SIGNING_ALLOWED=NO
