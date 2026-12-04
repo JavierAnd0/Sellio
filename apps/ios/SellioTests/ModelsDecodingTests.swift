@@ -18,6 +18,22 @@ import Testing
         #expect(me.trialExpired == false)
         let end = try #require(me.billing.currentPeriodEnd)
         #expect(end == Date(timeIntervalSince1970: 1_798_416_000)) // 2026-12-28T00:00:00Z
+        #expect(me.limits == PlanLimits(cards: 3, customers: 500))
+        #expect(me.usage == PlanUsage(cards: 2, customers: 128))
+    }
+
+    @Test func decodesUnlimitedLimitsAsNil() throws {
+        let json = ##"{"user":{"id":"u","email":"a@b.co","fullName":null},"org":{"id":"o","name":"N","slug":"n","primaryColor":"#000000"},"role":"owner","plan":"elite","tier":"elite","trialDaysLeft":null,"trialExpired":false,"limits":{"cards":null,"customers":null},"usage":{"cards":7,"customers":2400},"billing":{"provider":null,"status":null,"currentPeriodEnd":null,"managedIn":null}}"##
+        let me = try JSONDecoder.sellio.decode(Me.self, from: Data(json.utf8))
+        #expect(me.limits == PlanLimits(cards: nil, customers: nil))
+        #expect(me.usage == PlanUsage(cards: 7, customers: 2400))
+    }
+
+    @Test func decodesOlderMeWithoutLimitsOrUsage() throws {
+        let json = ##"{"user":{"id":"u","email":"a@b.co","fullName":null},"org":{"id":"o","name":"N","slug":"n","primaryColor":"#000000"},"role":"owner","plan":"free","tier":"basic","trialDaysLeft":5,"trialExpired":false,"billing":{"provider":null,"status":null,"currentPeriodEnd":null,"managedIn":null}}"##
+        let me = try JSONDecoder.sellio.decode(Me.self, from: Data(json.utf8))
+        #expect(me.limits == nil)
+        #expect(me.usage == nil)
     }
 
     @Test func unknownPlanFallsBackToUnknown() throws {

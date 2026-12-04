@@ -76,8 +76,24 @@ struct Me: Codable, Equatable, Sendable {
     let plan: Plan
     let tier: Tier
     let trialDaysLeft: Int?
+    /// La prueba de Elite terminó y el plan es free. Ya no bloquea nada: el negocio sigue en el plan Gratis.
     let trialExpired: Bool
     let billing: BillingSummary
+    /// Límites del plan. Opcional: servidores anteriores no lo mandan.
+    var limits: PlanLimits? = nil
+    /// Tarjetas y clientes registrados del negocio. Opcional por la misma razón.
+    var usage: PlanUsage? = nil
+}
+
+/// `nil` = sin límite.
+struct PlanLimits: Codable, Equatable, Sendable {
+    let cards: Int?
+    let customers: Int?
+}
+
+struct PlanUsage: Codable, Equatable, Sendable {
+    let cards: Int
+    let customers: Int
 }
 
 struct BillingSummary: Codable, Equatable, Sendable {

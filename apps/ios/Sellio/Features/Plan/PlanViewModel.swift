@@ -72,9 +72,35 @@ final class PlanViewModel {
     /// Solo el dueño compra o restaura (el servidor responde 403 a los demás).
     static func canPurchase(_ me: Me) -> Bool { me.role == .owner }
 
+    /// Mismo texto que Facturación en la web (`TRIAL_ENDED_MESSAGE` en apps/web/src/lib/plans.ts).
+    static let trialEndedMessage = "Tu prueba de Elite terminó. Sigues en el plan Gratis: 1 tarjeta y hasta 50 clientes."
+
+    /// Prueba vigente: plan free con días de prueba (el tier es Elite).
+    static func isTrialRunning(_ me: Me) -> Bool {
+        me.plan == .free && !me.trialExpired && (me.trialDaysLeft ?? 0) > 0
+    }
+
+    /// "Prueba Elite · N días" durante la prueba; si no, el nombre del plan ("Gratis" al terminarla).
+    static func currentPlanTitle(for me: Me) -> String {
+        guard isTrialRunning(me), let days = me.trialDaysLeft else { return planName(me.plan) }
+        return "Prueba Elite · \(days) \(days == 1 ? "día" : "días")"
+    }
+
+    /// Línea bajo el título durante la prueba.
     static func trialText(for me: Me) -> String? {
-        guard !me.trialExpired, let days = me.trialDaysLeft, days > 0 else { return nil }
-        return days == 1 ? "Te queda 1 día de prueba" : "Te quedan \(days) días de prueba"
+        isTrialRunning(me) ? "Después sigues en el plan Gratis" : nil
+    }
+
+    /// Uso de clientes contra el tope del plan, para la barra de "Tu plan".
+    struct Usage: Equatable {
+        let text: String
+        let fraction: Double
+    }
+
+    static func customerUsage(for me: Me) -> Usage? {
+        guard let limit = me.limits?.customers, limit > 0, let count = me.usage?.customers else { return nil }
+        let fmt: (Int) -> String = { $0.formatted(.number.locale(Locale(identifier: "es_CO"))) }
+        return Usage(text: "\(fmt(count)) de \(fmt(limit)) clientes", fraction: min(1, Double(count) / Double(limit)))
     }
 
     /// Línea bajo el plan: renovación, fin del periodo o cobro pendiente en Apple.
@@ -97,7 +123,7 @@ final class PlanViewModel {
 
     static func planName(_ plan: Plan) -> String {
         switch plan {
-        case .free: "Prueba gratuita"
+        case .free: "Gratis"
         case .basic: "Basic"
         case .elite: "Elite"
         case .enterprise: "Enterprise"

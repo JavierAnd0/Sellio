@@ -40,3 +40,15 @@ extension Me {
         #expect(RootRouter.destination(for: .signedIn(.stub(trialExpired: true))) == .main(trialExpired: true))
     }
 }
+
+@MainActor
+@Suite struct MainTabViewTests {
+    @Test func opensOnHomeEvenWhenTheTrialEnded() {
+        #expect(MainTabView.initialTab(trialExpired: true) == .home)
+        #expect(MainTabView.initialTab(trialExpired: false) == .home)
+    }
+
+    @Test func trialEndedBannerIsTheFreePlanMessage() {
+        #expect(MainTabView.trialBanner == PlanViewModel.trialEndedMessage)
+    }
+}
