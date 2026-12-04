@@ -9,6 +9,7 @@ import {
   customerCapState,
   effectiveTier,
   isTrialActive,
+  maxCustomersForEnrollment,
   showsSellioBrand,
 } from './plans';
 
@@ -73,6 +74,14 @@ describe('canEnrollNewCustomer', () => {
 
   it('never cuts elite', () => {
     expect(canEnrollNewCustomer('elite', 10_000)).toBe(true);
+  });
+});
+
+describe('maxCustomersForEnrollment', () => {
+  it('is the hard cut minus one (the last customer that may enter)', () => {
+    expect(maxCustomersForEnrollment('free')).toBe(59);
+    expect(maxCustomersForEnrollment('basic')).toBe(549);
+    expect(maxCustomersForEnrollment('elite')).toBeNull();
   });
 });
 

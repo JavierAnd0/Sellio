@@ -11,3 +11,4 @@ export * from './domain/profile/profile.port';
 export * from './points/calculate';
 export * from './qr/sign';
 export * from './plans/plans';
+export * from './phone/normalize';

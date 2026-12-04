@@ -74,6 +74,28 @@ export function canEnrollNewCustomer(plan: PlanId, count: number): boolean {
   return customerCapState(plan, count + 1) !== 'blocked';
 }
 
+/**
+ * Máximo de clientes que puede llegar a tener el negocio tras inscribir uno
+ * nuevo uno por uno (QR del local o panel): el corte duro menos uno.
+ * null = sin límite. Es lo que recibe la RPC `enroll_customer`.
+ */
+export function maxCustomersForEnrollment(plan: PlanId): number | null {
+  const hardCap = customerHardCap(plan);
+  return hardCap === null ? null : hardCap - 1;
+}
+
+/**
+ * Freno a las inscripciones NUEVAS por el QR público (los clientes ya
+ * inscritos nunca se frenan). Evita que un script llene el cupo de un negocio.
+ * - por negocio: como mucho `max` clientes nuevos en `windowSeconds` (ventana móvil);
+ * - por IP: como mucho `max` clientes nuevos en una ventana fija de `windowSeconds`
+ *   (alto a propósito: en un local muchos clientes comparten el wifi).
+ */
+export const CHECKIN_NEW_CUSTOMER_THROTTLE = {
+  perOrg: { max: 20, windowSeconds: 10 * 60 },
+  perIp: { max: 30, windowSeconds: 60 * 60 },
+} as const;
+
 export interface TrialInfo {
   plan: PlanId;
   trialEndsAt?: Date | null;
