@@ -1,15 +1,19 @@
 import { randomUUID } from 'node:crypto';
 
-import { maxCustomersForEnrollment } from '@sellio/domain';
+import {
+  CHECKIN_NEW_CUSTOMER_THROTTLE,
+  checkInOrgThrottle,
+  maxCustomersForEnrollment,
+  type PlanId,
+} from '@sellio/domain';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
 
 import type { Database } from './types';
 
 /**
  * Integración contra un Supabase LOCAL con la migración
- * 20261204000010_customer_enrollment.sql aplicada. Se omite si no hay
+ * 20261204000010_customer_enrollment.sql y 20261204000011 aplicadas. Se omite si no hay
  * SELLIO_LOCAL_SUPABASE_URL / SELLIO_LOCAL_SERVICE_KEY / SELLIO_LOCAL_ANON_KEY.
  * Crea su propio negocio y usuario y los borra al final.
  */
@@ -24,6 +28,9 @@ describe.skipIf(!url || !serviceKey || !anonKey)('enroll_customer (local Supabas
   const password = `T-${randomUUID()}`;
   let userId = '';
   const max = maxCustomersForEnrollment('free'); // 59
+
+  // rate_limits no está en los tipos generados (solo service_role la usa).
+  const rateLimits = () => (admin as unknown as SupabaseClient).from('rate_limits');
 
   const enroll = (phone: string, extra: Partial<Database['public']['Functions']['enroll_customer']['Args']> = {}) =>
     admin.rpc('enroll_customer', { p_org_id: orgId, p_phone: phone, p_name: 'Cliente', p_max_customers: max, ...extra });
@@ -45,6 +52,7 @@ describe.skipIf(!url || !serviceKey || !anonKey)('enroll_customer (local Supabas
 
   afterAll(async () => {
     if (!admin) return;
+    await rateLimits().delete().like('key', `enroll:%${orgId}%`);
     await admin.from('organizations').delete().eq('id', orgId);
     if (userId) await admin.auth.admin.deleteUser(userId);
   });
@@ -106,6 +114,53 @@ describe.skipIf(!url || !serviceKey || !anonKey)('enroll_customer (local Supabas
     expect([a, b, c].map((r) => r.data?.[0]?.status)).toEqual(['created', 'created', 'throttled']);
     const existing = await enroll('+573130000001', throttle);
     expect(existing.data?.[0]?.status).toBe('existing');
+  });
+
+  /** Los mismos argumentos de tope y frenos que arma el check-in público para `plan`. */
+  const checkInLimits = (plan: PlanId, ipKey: string) => {
+    const perOrg = checkInOrgThrottle(plan);
+    const { perIp } = CHECKIN_NEW_CUSTOMER_THROTTLE;
+    return {
+      p_max_customers: maxCustomersForEnrollment(plan),
+      p_org_throttle_max: perOrg?.max ?? null,
+      p_org_throttle_seconds: perOrg?.windowSeconds ?? null,
+      p_ip_key: ipKey,
+      p_ip_throttle_max: perIp.max,
+      p_ip_throttle_seconds: perIp.windowSeconds,
+    };
+  };
+
+  it('an Elite business takes more than the per-org throttle of new customers from different IPs', async () => {
+    await admin.from('customers').delete().eq('org_id', orgId);
+    const n = CHECKIN_NEW_CUSTOMER_THROTTLE.perOrg.max + 5;
+    const statuses: (string | undefined)[] = [];
+    for (let i = 0; i < n; i++) {
+      const r = await enroll(`+5731400${String(i).padStart(5, '0')}`, checkInLimits('elite', `elite-ip-${orgId}-${i}`));
+      statuses.push(r.data?.[0]?.status);
+    }
+    expect(statuses.every((s) => s === 'created')).toBe(true);
+    // Un plan con tope sí se frena en el mismo número.
+    const freeLimits = checkInLimits('free', `free-ip-${orgId}`);
+    expect(freeLimits.p_org_throttle_max).toBe(CHECKIN_NEW_CUSTOMER_THROTTLE.perOrg.max);
+  });
+
+  it('a sign-up rejected by the IP throttle does not use up the per-org throttle', async () => {
+    await admin.from('customers').delete().eq('org_id', orgId);
+    // El test de freno por negocio ya gastó el contador de este negocio en la ventana.
+    await rateLimits().delete().eq('key', `enroll:org:${orgId}`);
+    const limits = (ip: string) => ({
+      p_max_customers: null,
+      p_org_throttle_max: 2,
+      p_org_throttle_seconds: 3600,
+      p_ip_key: `${ip}-${orgId}`,
+      p_ip_throttle_max: 1,
+      p_ip_throttle_seconds: 3600,
+    });
+    const run = async (phone: string, ip: string) => (await enroll(phone, limits(ip))).data?.[0]?.status;
+    expect(await run('+573150000001', 'ip-x')).toBe('created');
+    expect(await run('+573150000002', 'ip-x')).toBe('throttled'); // por IP
+    expect(await run('+573150000003', 'ip-y')).toBe('created'); // el negocio aún tiene cupo de freno
+    expect(await run('+573150000004', 'ip-z')).toBe('throttled'); // ahora sí, por negocio
   });
 
   it('members cannot insert customers directly through PostgREST, and cannot call the RPC', async () => {
