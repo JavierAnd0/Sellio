@@ -3,6 +3,7 @@ import type { OrgPlan, OrgRole } from '@sellio/db/types';
 
 import type { Tier } from '@/components/cards/card-renderer';
 import { billingManagedBy } from '@/lib/billing/billing-guard';
+import { PLAN_CARD_LIMIT, PLAN_CUSTOMER_LIMIT } from '@/lib/plans';
 import { getEffectiveTier, getTrialDaysLeft, isTrialExpired } from '@/lib/trial';
 
 import type { MobileContext } from './context';
@@ -23,7 +24,12 @@ export interface MeResponse {
   plan: OrgPlan;
   tier: Tier;
   trialDaysLeft: number | null;
+  /** La prueba terminó y el plan es free. Ya no implica bloqueo: el negocio sigue en el plan Gratis. */
   trialExpired: boolean;
+  /** Límites del plan (null = sin límite). Tarjetas y clientes se rigen por el plan, no por el tier. */
+  limits: { cards: number | null; customers: number | null };
+  /** Uso actual: tarjetas y clientes registrados del negocio. */
+  usage: { cards: number; customers: number };
   billing: BillingSummary;
 }
 
@@ -72,8 +78,23 @@ export async function loadBillingSummary(orgId: string, now: Date = new Date()):
   };
 }
 
+/** Conteo exacto sin traer filas (sirve para orgs grandes). */
+async function countByOrg(ctx: MobileContext, table: 'cards' | 'customers'): Promise<number> {
+  const { count, error } = await ctx.db
+    .from(table)
+    .select('id', { count: 'exact', head: true })
+    .eq('org_id', ctx.org.id);
+  if (error) throw new Error(error.message);
+  return count ?? 0;
+}
+
 export async function buildMeResponse(ctx: MobileContext): Promise<MeResponse> {
   const { org, user, role } = ctx;
+  const [billing, cards, customers] = await Promise.all([
+    loadBillingSummary(org.id),
+    countByOrg(ctx, 'cards'),
+    countByOrg(ctx, 'customers'),
+  ]);
   return {
     user: { id: user.id, email: user.email, fullName: user.fullName },
     org: { id: org.id, name: org.name, slug: org.slug, primaryColor: org.primaryColor },
@@ -82,6 +103,8 @@ export async function buildMeResponse(ctx: MobileContext): Promise<MeResponse> {
     tier: getEffectiveTier(org),
     trialDaysLeft: getTrialDaysLeft(org),
     trialExpired: isTrialExpired(org),
-    billing: await loadBillingSummary(org.id),
+    limits: { cards: PLAN_CARD_LIMIT[org.plan], customers: PLAN_CUSTOMER_LIMIT[org.plan] },
+    usage: { cards, customers },
+    billing,
   };
 }

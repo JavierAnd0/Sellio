@@ -5,6 +5,19 @@ import fixture from '../../../../../../../../docs/api/mobile-v1/fixtures/me.json
 const getUser = vi.fn();
 const maybeSingle = vi.fn();
 const findForMember = vi.fn();
+const counts: Record<string, number> = { cards: 2, customers: 128 };
+const countCalls: Array<{ table: string; options: unknown; orgId: unknown }> = [];
+
+function countQuery(table: string) {
+  return {
+    select: (_cols: string, options: unknown) => ({
+      eq: async (_col: string, orgId: unknown) => {
+        countCalls.push({ table, options, orgId });
+        return { count: counts[table], data: null, error: null };
+      },
+    }),
+  };
+}
 
 function subscriptionsQuery() {
   const api: Record<string, unknown> = {};
@@ -18,6 +31,7 @@ function subscriptionsQuery() {
 vi.mock('@sellio/db/bearer', () => ({
   createBearerClient: vi.fn(() => ({
     auth: { getUser },
+    from: countQuery,
   })),
 }));
 
@@ -54,6 +68,9 @@ function authed() {
 describe('GET /api/mobile/v1/me', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    countCalls.length = 0;
+    counts.cards = 2;
+    counts.customers = 128;
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-03T12:00:00Z'));
     vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -107,6 +124,38 @@ describe('GET /api/mobile/v1/me', () => {
     expect(Object.keys(body).sort()).toEqual(Object.keys(fixture).sort());
     expect(Object.keys(body.billing).sort()).toEqual(Object.keys(fixture.billing).sort());
     expect(body).toEqual(fixture);
+  });
+
+  it('reports limits and exact head-only usage counts', async () => {
+    const { GET } = await import('./route');
+    const body = await (await GET(authed())).json();
+    expect(body.limits).toEqual({ cards: 3, customers: 500 });
+    expect(body.usage).toEqual({ cards: 2, customers: 128 });
+    expect(countCalls.map((c) => c.table).sort()).toEqual(['cards', 'customers']);
+    for (const c of countCalls) {
+      expect(c.options).toEqual({ count: 'exact', head: true });
+      expect(c.orgId).toBe(org.id);
+    }
+  });
+
+  it('gives elite tier with free limits during the trial, and no lockout after it', async () => {
+    findForMember.mockResolvedValue({ org: { ...org, plan: 'free', trialEndsAt: new Date('2026-12-10T00:00:00Z') }, role: 'owner' });
+    maybeSingle.mockResolvedValue({ data: null, error: null });
+    const { GET } = await import('./route');
+    const trial = await (await GET(authed())).json();
+    expect(trial).toMatchObject({ plan: 'free', tier: 'elite', trialDaysLeft: 7, trialExpired: false, limits: { cards: 1, customers: 50 } });
+
+    findForMember.mockResolvedValue({ org: { ...org, plan: 'free', trialEndsAt: new Date('2026-12-01T00:00:00Z') }, role: 'owner' });
+    counts.customers = 51;
+    const after = await (await GET(authed())).json();
+    expect(after).toMatchObject({ tier: 'free', trialExpired: true, limits: { cards: 1, customers: 50 }, usage: { cards: 2, customers: 51 } });
+  });
+
+  it('reports null limits for elite', async () => {
+    findForMember.mockResolvedValue({ org: { ...org, plan: 'elite' }, role: 'owner' });
+    const { GET } = await import('./route');
+    const body = await (await GET(authed())).json();
+    expect(body.limits).toEqual({ cards: null, customers: null });
   });
 
   it('reports managedIn app_store for an active apple subscription', async () => {

@@ -6,6 +6,8 @@
   "tier": "basic",
   "trialDaysLeft": null,
   "trialExpired": false,
+  "limits": { "cards": 3, "customers": 500 },
+  "usage": { "cards": 2, "customers": 128 },
   "billing": {
     "provider": "wompi",
     "status": "active",
