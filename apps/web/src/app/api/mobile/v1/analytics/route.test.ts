@@ -47,6 +47,14 @@ describe('GET /analytics', () => {
     expect(loadAnalytics).not.toHaveBeenCalled();
   });
 
+  it('allows a free org during its Elite trial, and blocks it after', async () => {
+    getMobileContext.mockResolvedValue(ctx({ plan: 'free', trialEndsAt: new Date(Date.now() + 86_400_000) }));
+    const { GET } = await import('./route');
+    expect((await GET(req())).status).toBe(200);
+    getMobileContext.mockResolvedValue(ctx({ plan: 'free', trialEndsAt: new Date(Date.now() - 86_400_000) }));
+    expect((await GET(req())).status).toBe(403);
+  });
+
   it('allows enterprise', async () => {
     getMobileContext.mockResolvedValue(ctx({ plan: 'enterprise' }));
     const { GET } = await import('./route');
