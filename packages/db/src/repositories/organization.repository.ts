@@ -4,7 +4,6 @@ import type {
   Organization,
   UpdateOrganizationInput,
 } from '@sellio/domain';
-
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import type { Database, OrgRole, Tables } from '../types';
