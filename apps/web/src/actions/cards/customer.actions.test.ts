@@ -25,7 +25,7 @@ vi.mock('@sellio/db/repositories', () => ({
   SupabaseMembershipRepository: class { findByCardAndCustomer = findByCardAndCustomer; create = createMembership; },
 }));
 
-import { addCustomerAction, importCustomersAction } from './customer.actions';
+import { addCustomerAction, deleteCustomerAction, importCustomersAction } from './customer.actions';
 
 const org = { id: 'org1', plan: 'free', trialEndsAt: new Date('2020-01-01') };
 
@@ -137,5 +137,43 @@ describe('importCustomersAction', () => {
     const res = await importCustomersAction('card1', rows(3));
     expect(res).toMatchObject({ ok: true, imported: 3, overCap: 0 });
     expect(enroll.mock.calls[0]![1]).toEqual({ maxCustomers: null });
+  });
+});
+
+describe('deleteCustomerAction', () => {
+  const id = '6f1c2a4e-1b2c-4d3e-8f90-0a1b2c3d4e5f';
+
+  it('lets the owner or an admin delete, through the RPC with their session', async () => {
+    deleteCustomer.mockResolvedValue('anonymized');
+    const res = await deleteCustomerAction(id);
+    expect(res).toEqual({ ok: true, outcome: 'anonymized' });
+    expect(deleteCustomer).toHaveBeenCalledWith(id, sessionClient);
+  });
+
+  it('refuses cashiers (findManagedBy only returns owner/admin orgs)', async () => {
+    findManagedBy.mockResolvedValue(null);
+    const res = await deleteCustomerAction(id);
+    expect(res).toEqual({ ok: false, error: 'Solo el dueño o un administrador puede borrar clientes.' });
+    expect(deleteCustomer).not.toHaveBeenCalled();
+  });
+
+  it('asks to log in again without a session', async () => {
+    getUser.mockResolvedValue({ data: { user: null } });
+    const res = await deleteCustomerAction(id);
+    expect(res).toMatchObject({ ok: false, needsLogin: true });
+    expect(deleteCustomer).not.toHaveBeenCalled();
+  });
+
+  it('rejects ids that are not UUIDs before touching the database', async () => {
+    const res = await deleteCustomerAction('nope');
+    expect(res).toEqual({ ok: false, error: 'Solicitud inválida.' });
+    expect(getUser).not.toHaveBeenCalled();
+  });
+
+  it('reports a generic error when the RPC fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    deleteCustomer.mockRejectedValue(new Error('customer not found or not allowed'));
+    const res = await deleteCustomerAction(id);
+    expect(res).toEqual({ ok: false, error: 'No pudimos borrar al cliente. Intenta de nuevo.' });
   });
 });

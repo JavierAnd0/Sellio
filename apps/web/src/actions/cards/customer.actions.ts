@@ -424,3 +424,34 @@ export async function importCustomersAction(
     return { ok: false, imported: 0, skipped: 0, error: err?.message || 'Error interno del servidor al importar.' };
   }
 }
+
+export type DeleteCustomerActionResult =
+  | { ok: true; outcome: 'deleted' | 'anonymized' }
+  | { ok: false; error: string; needsLogin?: boolean };
+
+/**
+ * Borra un cliente del negocio (de todas sus tarjetas) y libera su cupo del
+ * plan. Solo dueño o admin; la RPC `delete_customer` lo vuelve a comprobar con
+ * la sesión. Si el cliente tiene movimientos de puntos, el ledger no se toca:
+ * el cliente queda anónimo y fuera del conteo.
+ */
+export async function deleteCustomerAction(customerId: string): Promise<DeleteCustomerActionResult> {
+  if (!UUID_RE.test(customerId)) return { ok: false, error: 'Solicitud inválida.' };
+
+  const db = await createClient();
+  const {
+    data: { user },
+  } = await db.auth.getUser();
+  if (!user) return { ok: false, error: 'Tu sesión expiró.', needsLogin: true };
+
+  const org = await new SupabaseOrganizationRepository().findManagedBy(user.id);
+  if (!org) return { ok: false, error: 'Solo el dueño o un administrador puede borrar clientes.' };
+
+  try {
+    const outcome = await new SupabaseCustomerRepository().delete(customerId, db);
+    return { ok: true, outcome };
+  } catch (err) {
+    console.error('[deleteCustomerAction]', err);
+    return { ok: false, error: 'No pudimos borrar al cliente. Intenta de nuevo.' };
+  }
+}
