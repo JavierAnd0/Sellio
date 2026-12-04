@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Pestañas de la app. Plan sigue vacía: la Task 12 la llena.
+/// Pestañas de la app.
 struct MainTabView: View {
     enum Tab: Hashable { case home, cards, stats, plan }
 
@@ -13,8 +13,9 @@ struct MainTabView: View {
     @State private var home: HomeViewModel
     @State private var stats: StatsViewModel
     @State private var cards: CardsViewModel
+    @State private var plan: PlanViewModel
 
-    init(trialExpired: Bool, businessName: String, session: SessionStore, api: APIClientProtocol) {
+    init(trialExpired: Bool, businessName: String, session: SessionStore, api: APIClientProtocol, store: StoreServiceProtocol) {
         self.trialExpired = trialExpired
         self.businessName = businessName
         self.session = session
@@ -24,6 +25,7 @@ struct MainTabView: View {
         _home = State(initialValue: HomeViewModel(api: api))
         _stats = State(initialValue: StatsViewModel(api: api))
         _cards = State(initialValue: CardsViewModel(api: api))
+        _plan = State(initialValue: PlanViewModel(store: store, refresh: { [session] in await session.refreshMe() }))
     }
 
     var body: some View {
@@ -47,14 +49,30 @@ struct MainTabView: View {
                 .tag(Tab.stats)
                 .tabItem { Label("Estadísticas", systemImage: "chart.bar") }
 
-            placeholder("Plan", banner: trialExpired ? Self.trialBanner : nil).tag(Tab.plan)
+            planTab
+                .tag(Tab.plan)
                 .tabItem { Label("Plan", systemImage: "crown") }
         }
         .tint(Theme.coral)
         .sheet(isPresented: $showingSettings) {
-            SettingsPlaceholderView(session: session)
-                .presentationCornerRadius(Theme.Radius.sheet)
+            if let me {
+                SettingsView(me: me, session: session, api: api)
+                    .presentationCornerRadius(Theme.Radius.sheet)
+            }
         }
+    }
+
+    @ViewBuilder private var planTab: some View {
+        if let me {
+            PlanView(me: me, model: plan, banner: trialExpired ? Self.trialBanner : nil)
+        } else {
+            Theme.bg.ignoresSafeArea()
+        }
+    }
+
+    private var me: Me? {
+        if case .signedIn(let me) = session.state { return me }
+        return nil
     }
 
     /// Nivel de funciones de la sesión (decide qué opciones del builder llevan candado).
@@ -66,45 +84,4 @@ struct MainTabView: View {
     private static let previewURL = AppConfig.load().cardPreviewURL
 
     static let trialBanner = "Tu prueba gratuita terminó. Elige un plan para seguir creando tarjetas."
-
-    private func placeholder(_ title: String, banner: String? = nil) -> some View {
-        ZStack {
-            Theme.bg.ignoresSafeArea()
-            VStack(spacing: 24) {
-                if let banner {
-                    Text(banner)
-                        .font(Theme.body(.body, weight: .medium))
-                        .foregroundStyle(Theme.fg)
-                        .padding(16)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Theme.surfaceRaised, in: RoundedRectangle(cornerRadius: Theme.Radius.md))
-                        .padding(.horizontal, 20)
-                }
-                EmptyState(title: title, message: "Muy pronto.")
-            }
-        }
-    }
-}
-
-/// Provisional hasta que la Task 12 ponga los Ajustes reales.
-private struct SettingsPlaceholderView: View {
-    let session: SessionStore
-    @Environment(\.dismiss) private var dismiss
-
-    var body: some View {
-        ZStack {
-            Theme.bg.ignoresSafeArea()
-            VStack(spacing: 24) {
-                Text("Ajustes").font(Theme.display(22)).foregroundStyle(Theme.fg)
-                Button("Cerrar sesión") {
-                    dismiss()
-                    Task { await session.signOut(notice: nil) }
-                }
-                .font(Theme.body(.body, weight: .medium))
-                .foregroundStyle(Theme.coral)
-                .frame(minHeight: 44)
-            }
-        }
-        .presentationDetents([.medium])
-    }
 }

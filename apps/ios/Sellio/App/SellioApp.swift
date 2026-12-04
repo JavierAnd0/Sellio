@@ -5,6 +5,9 @@ struct SellioApp: App {
     @State private var session: SessionStore
     private let auth: AuthServiceProtocol
     private let api: APIClientProtocol
+    private let store: StoreServiceProtocol
+    /// Escucha de `Transaction.updates` durante toda la vida de la app.
+    private let transactionListener: Task<Void, Never>?
 
     init() {
         let config = AppConfig.load()
@@ -26,11 +29,17 @@ struct SellioApp: App {
         _session = State(initialValue: store)
         self.auth = auth
         self.api = api
+        // Sin sesión guardada no hay con qué activar la compra: queda sin terminar para el próximo arranque.
+        let storeService = StoreService(api: api, canSync: { await auth.hasStoredSession() })
+        self.store = storeService
+        // El host de los tests no escucha: las transacciones de SKTestSession son de cada test.
+        let isTestHost = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+        transactionListener = isTestHost ? nil : storeService.listenForTransactions()
     }
 
     var body: some Scene {
         WindowGroup {
-            RootView(session: session, auth: auth, api: api)
+            RootView(session: session, auth: auth, api: api, store: store)
                 .task { await session.bootstrap() }
         }
     }

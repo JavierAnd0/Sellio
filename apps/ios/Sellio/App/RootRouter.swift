@@ -26,6 +26,7 @@ struct RootView: View {
     let session: SessionStore
     let auth: AuthServiceProtocol
     let api: APIClientProtocol
+    let store: StoreServiceProtocol
 
     private var signedInName: String {
         if case .signedIn(let me) = session.state { return me.org.name }
@@ -46,7 +47,10 @@ struct RootView: View {
                 CashierNoticeView(session: session)
             case .main(let trialExpired):
                 let businessName = signedInName
-                MainTabView(trialExpired: trialExpired, businessName: businessName, session: session, api: api)
+                MainTabView(
+                    trialExpired: trialExpired, businessName: businessName,
+                    session: session, api: api, store: store
+                )
             }
         }
         .preferredColorScheme(.dark)

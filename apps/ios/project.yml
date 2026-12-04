@@ -26,6 +26,8 @@ targets:
     platform: iOS
     sources:
       - path: Sellio
+        excludes:
+          - Resources/Sellio.storekit
     dependencies:
       - package: Supabase
         product: Supabase
@@ -56,6 +58,9 @@ targets:
       - path: ../../docs/api/mobile-v1/fixtures
         type: folder
         buildPhase: resources
+      # SKTestSession(configurationFileNamed: "Sellio") lo busca en el bundle de tests.
+      - path: Sellio/Resources/Sellio.storekit
+        buildPhase: resources
     dependencies:
       - target: Sellio
     settings:
@@ -68,6 +73,11 @@ schemes:
       targets:
         Sellio: all
         SellioTests: [test]
+    run:
+      config: Debug
+      # Compras de prueba locales en el simulador (Debug). No sirve para activar el plan en el servidor:
+      # Apple firma estas transacciones con el certificado local de Xcode, que el servidor rechaza.
+      storeKitConfiguration: Sellio/Resources/Sellio.storekit
     test:
       targets:
         - SellioTests
