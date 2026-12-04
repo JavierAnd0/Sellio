@@ -7,7 +7,7 @@ import {
   SupabaseOrganizationRepository,
 } from '@sellio/db/repositories';
 import type { Database } from '@sellio/db/types';
-import { isTrialExpired } from '@/lib/trial';
+import { PLAN_LABEL, cardLimit } from '@/lib/plans';
 
 export const cardInputSchema = z.object({
   name: z.string().min(1, 'El nombre es obligatorio').max(60, 'Máximo 60 caracteres'),
@@ -34,6 +34,10 @@ export const cardInputSchema = z.object({
 
 export type CardInput = z.infer<typeof cardInputSchema>;
 
+/**
+ * `trial_expired` ya no se emite (la prueba vencida no bloquea); se deja en la
+ * unión por compatibilidad con clientes que todavía lo manejan.
+ */
 export type CardServiceErrorCode =
   | 'trial_expired'
   | 'plan_limit'
@@ -81,26 +85,15 @@ export async function createCardForUser(
   const org = await new SupabaseOrganizationRepository().findManagedBy(userId, db);
   if (!org) return { ok: false, error: 'Organización no encontrada.', code: 'not_found' };
 
-  if (isTrialExpired(org)) {
-    return {
-      ok: false,
-      error: 'Tu prueba gratuita ha expirado. Actualiza tu plan para crear tarjetas.',
-      code: 'trial_expired',
-    };
-  }
-
   const cardRepo = new SupabaseCardRepository();
 
-  // Enforce card limits based on organization plan
-  if (org.plan === 'free' || org.plan === 'basic') {
+  // Límite de tarjetas por plan (no por tier: la prueba Elite sigue con 1).
+  const limit = cardLimit(org.plan);
+  if (limit !== null) {
     const cards = await cardRepo.findByOrg(org.id, db);
-    const limit = org.plan === 'free' ? 1 : 3;
     if (cards.length >= limit) {
-      const base = `Has alcanzado el límite de ${limit} ${limit === 1 ? 'tarjeta' : 'tarjetas'} en el plan ${org.plan === 'free' ? 'Gratuito' : 'Basic'}.`;
-      const tail =
-        opts.surface === 'app'
-          ? 'Mejora tu plan en la pestaña Plan.'
-          : 'Por favor, actualiza tu plan en Facturación.';
+      const base = `Has alcanzado el límite de ${limit} ${limit === 1 ? 'tarjeta' : 'tarjetas'} del plan ${PLAN_LABEL[org.plan]}.`;
+      const tail = opts.surface === 'app' ? 'Mejora tu plan en la pestaña Plan.' : 'Mejora tu plan en Facturación.';
       return { ok: false, error: `${base} ${tail}`, code: 'plan_limit' };
     }
   }
@@ -156,14 +149,6 @@ export async function updateCardForUser(
 
   const org = await new SupabaseOrganizationRepository().findManagedBy(userId, db);
   if (!org || card.orgId !== org.id) return { ok: false, error: 'Sin permisos.', code: 'not_found' };
-
-  if (isTrialExpired(org)) {
-    return {
-      ok: false,
-      error: 'Tu prueba gratuita ha expirado. Actualiza tu plan para editar tarjetas.',
-      code: 'trial_expired',
-    };
-  }
 
   const { name, description, pointsPerCheckin, pointsForReward, rewardDescription, maxMembers, design } =
     parsed.data;

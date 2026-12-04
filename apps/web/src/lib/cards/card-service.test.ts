@@ -85,10 +85,11 @@ describe('updateCardForUser', () => {
     expect(res).toMatchObject({ ok: false, code: 'invalid_input', field: 'pointsForReward' });
   });
 
-  it('returns trial_expired when the trial is over', async () => {
+  it('still saves when the trial is over (free plan keeps editing its card)', async () => {
     findManagedBy.mockResolvedValue({ ...org, plan: 'free', trialEndsAt: new Date('2020-01-01') });
     const res = await updateCardForUser(db, 'u1', 'c1', base, { mergeDesign: true, surface: 'app' });
-    expect(res).toMatchObject({ ok: false, code: 'trial_expired', error: 'Tu prueba gratuita ha expirado. Actualiza tu plan para editar tarjetas.' });
+    expect(res).toEqual({ ok: true });
+    expect(update).toHaveBeenCalled();
   });
 
   it('returns invalid_input with the field for a bad payload', async () => {
@@ -102,13 +103,13 @@ describe('createCardForUser', () => {
     findManagedBy.mockResolvedValue({ ...org, plan: 'free' });
     findByOrg.mockResolvedValue([{ id: 'x' }]);
     const res = await createCardForUser(db, 'u1', base, { surface: 'web' });
-    expect(res).toMatchObject({ ok: false, code: 'plan_limit', error: 'Has alcanzado el límite de 1 tarjeta en el plan Gratuito. Por favor, actualiza tu plan en Facturación.' });
+    expect(res).toMatchObject({ ok: false, code: 'plan_limit', error: 'Has alcanzado el límite de 1 tarjeta del plan Gratis. Mejora tu plan en Facturación.' });
   });
 
   it('uses the app wording for the plan limit on the app surface', async () => {
     findByOrg.mockResolvedValue([{ id: 'x' }, { id: 'y' }, { id: 'z' }]);
     const res = await createCardForUser(db, 'u1', base, { surface: 'app' });
-    expect(res).toMatchObject({ ok: false, code: 'plan_limit', error: 'Has alcanzado el límite de 3 tarjetas en el plan Basic. Mejora tu plan en la pestaña Plan.' });
+    expect(res).toMatchObject({ ok: false, code: 'plan_limit', error: 'Has alcanzado el límite de 3 tarjetas del plan Basic. Mejora tu plan en la pestaña Plan.' });
   });
 
   it('does not limit elite', async () => {
@@ -118,10 +119,17 @@ describe('createCardForUser', () => {
     expect(findByOrg).toHaveBeenCalledTimes(1); // only the onboarding count
   });
 
-  it('returns trial_expired', async () => {
+  it('creates the first card after the trial ended (no trial_expired anymore)', async () => {
     findManagedBy.mockResolvedValue({ ...org, plan: 'free', trialEndsAt: new Date('2020-01-01') });
     const res = await createCardForUser(db, 'u1', base, { surface: 'app' });
-    expect(res).toMatchObject({ ok: false, code: 'trial_expired', error: 'Tu prueba gratuita ha expirado. Actualiza tu plan para crear tarjetas.' });
+    expect(res).toEqual({ ok: true, cardId: 'c1' });
+  });
+
+  it('keeps one card during the trial even though the tier is elite', async () => {
+    findManagedBy.mockResolvedValue({ ...org, plan: 'free', trialEndsAt: new Date(Date.now() + 5 * 86_400_000) });
+    findByOrg.mockResolvedValue([{ id: 'x' }]);
+    const res = await createCardForUser(db, 'u1', base, { surface: 'app' });
+    expect(res).toMatchObject({ ok: false, code: 'plan_limit', error: 'Has alcanzado el límite de 1 tarjeta del plan Gratis. Mejora tu plan en la pestaña Plan.' });
   });
 
   it('marks onboarding_completed_at on the first card', async () => {
