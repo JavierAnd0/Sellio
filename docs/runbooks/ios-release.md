@@ -16,6 +16,7 @@ La app está lista en el repo: ícono, `PrivacyInfo.xcprivacy`, versión `1.0.0`
     - `APPLE_IAP_BUNDLE_ID` = `co.sellio.app`
     - `APPLE_IAP_APP_APPLE_ID` = Apple ID numérico de la app (obligatorio en Production)
     - `APPLE_IAP_ENVIRONMENT` = `Production` en producción, `Sandbox` en staging
+  - Opcional: `APPLE_IAP_ALLOW_SANDBOX_IN_PROD` (por defecto `true` si no está). Con `false`, el servidor de producción rechaza las compras firmadas por Sandbox (ver §3). Debe estar en `true` (o sin definir) mientras haya una versión en App Review.
   - Reservadas, el código todavía no las lee (App Store Server API): `APPLE_IAP_ISSUER_ID`, `APPLE_IAP_KEY_ID`, `APPLE_IAP_PRIVATE_KEY` (contenido del `.p8` con `\n` literales). Puedes cargarlas desde ya.
 
 ## 2. Apple Developer y App Store Connect
@@ -33,8 +34,14 @@ La app está lista en el repo: ícono, `PrivacyInfo.xcprivacy`, versión `1.0.0`
 
 ## 3. Decisión de seguridad que debes confirmar
 
-- [ ] En producción el servidor acepta transacciones firmadas por **Sandbox** (verifica Production primero y cae a Sandbox) para que App Review y TestFlight puedan comprar. Riesgo: un tester de Sandbox (solo los que tú crees) podría activar un plan de pago gratis. Cada uso queda en el log.
-  - Mitigación posible tras la aprobación (**no implementada**, seguimiento): una variable de entorno que desactive el respaldo de Sandbox en producción.
+En producción el servidor acepta transacciones firmadas por **Sandbox** (verifica Production primero y cae a Sandbox), porque App Review y TestFlight compran en Sandbox contra el servidor de producción. Cada uso queda en el log (`[apple-verify] Accepted a Sandbox ...`).
+
+- [ ] **Entiende el riesgo real.** No solo los testers de Sandbox que tú crees: **todo tester de TestFlight compra en Sandbox**, con su Apple Account normal, sin cuenta Sandbox y sin pagar. Con un enlace público o un grupo externo de TestFlight, cualquiera podría registrar un negocio real y activarle Basic o Elite gratis.
+- [ ] **TestFlight solo interno o por invitación** (usuarios de App Store Connect o testers que invites por correo). Nunca enlace público.
+- [ ] Las suscripciones de Sandbox se renuevan muy rápido y **vencen solas** (unas pocas renovaciones). Para que el plan baje a free cuando vencen, la URL de notificaciones de **sandbox** en App Store Connect debe apuntar al servidor de **producción** (`https://app.sellio.co/api/webhooks/apple`, §2): así llega `EXPIRED`.
+- [ ] **Interruptor:** `APPLE_IAP_ALLOW_SANDBOX_IN_PROD=false` en Vercel (producción) apaga el respaldo: una compra de Sandbox en producción responde 422 y su notificación 401. Opcional una vez aprobada la app.
+  - Debe volver a `true` (o quitarse) **antes de enviar cada versión a App Review**, o el revisor no podrá comprar y rechazará la app. Y TestFlight deja de poder comprar mientras esté en `false`.
+  - Con `false` tampoco llegan los `EXPIRED` de Sandbox: antes de apagarlo, revisa en `subscriptions` las filas `provider = 'apple'` activadas por testers (su `provider_latest_transaction_id` aparece en el log de Sandbox) y bájalas a mano si no van a vencer por webhook.
 
 ## 4. Términos y privacidad
 
@@ -50,9 +57,9 @@ La app está lista en el repo: ícono, `PrivacyInfo.xcprivacy`, versión `1.0.0`
 - [ ] Cada subida nueva necesita un `CURRENT_PROJECT_VERSION` mayor (hoy 1) en `apps/ios/project.yml`.
 - [ ] Verificación sin firma (solo local: CI corre los tests, no archiva): `xcodebuild -scheme Sellio -configuration Release -destination 'generic/platform=iOS' archive -archivePath build/Sellio.xcarchive CODE_SIGNING_ALLOWED=NO`.
 
-## 6. Prueba en TestFlight (iPhone real, cuenta Sandbox)
+## 6. Prueba en TestFlight (iPhone real)
 
-Crea testers de Sandbox en App Store Connect → Usuarios y acceso → Sandbox. Ya en el iPhone:
+En TestFlight la compra va a Sandbox con la Apple Account normal del tester (no cobra ni necesita cuenta Sandbox; las cuentas de App Store Connect → Usuarios y acceso → Sandbox solo hacen falta para builds instalados desde Xcode). Ya en el iPhone:
 
 - [ ] Comprar Basic: el plan cambia en la app y en la web.
 - [ ] Subir a Elite (upgrade dentro del grupo).

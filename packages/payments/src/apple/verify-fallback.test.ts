@@ -40,7 +40,12 @@ const b64 = (v: unknown) => Buffer.from(JSON.stringify(v)).toString('base64url')
 const unsignedNotification = (environment: string) =>
   `${b64({ alg: 'ES256' })}.${b64({ notificationUUID: 'u', data: { environment } })}.sig`;
 
-const ENV_KEYS = ['APPLE_IAP_BUNDLE_ID', 'APPLE_IAP_APP_APPLE_ID', 'APPLE_IAP_ENVIRONMENT'] as const;
+const ENV_KEYS = [
+  'APPLE_IAP_BUNDLE_ID',
+  'APPLE_IAP_APP_APPLE_ID',
+  'APPLE_IAP_ENVIRONMENT',
+  'APPLE_IAP_ALLOW_SANDBOX_IN_PROD',
+] as const;
 const saved = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]));
 
 describe('Production → Sandbox fallback', () => {
@@ -48,6 +53,7 @@ describe('Production → Sandbox fallback', () => {
     process.env.APPLE_IAP_BUNDLE_ID = 'co.sellio.app';
     process.env.APPLE_IAP_APP_APPLE_ID = '6700000000';
     process.env.APPLE_IAP_ENVIRONMENT = 'Production';
+    delete process.env.APPLE_IAP_ALLOW_SANDBOX_IN_PROD;
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     for (const key of Object.keys(behaviour)) delete behaviour[key];
   });
@@ -114,6 +120,32 @@ describe('Production → Sandbox fallback', () => {
       notification: async () => ({ notificationUUID: 'u', notificationType: 'DID_RENEW', data: {} }),
     };
     await expect(verifyAppleNotification(unsignedNotification('Production'))).rejects.toBeInstanceOf(
+      AppleVerificationError,
+    );
+  });
+
+  it('falls back when APPLE_IAP_ALLOW_SANDBOX_IN_PROD=true', async () => {
+    process.env.APPLE_IAP_ALLOW_SANDBOX_IN_PROD = 'true';
+    behaviour.Production = { tx: fail(VerificationStatus.INVALID_ENVIRONMENT) };
+    behaviour.Sandbox = { tx: async () => decodedTx('Sandbox') };
+    expect((await verifyAppleTransaction('jws')).environment).toBe('Sandbox');
+  });
+
+  it('rejects a Sandbox transaction in Production when APPLE_IAP_ALLOW_SANDBOX_IN_PROD=false', async () => {
+    process.env.APPLE_IAP_ALLOW_SANDBOX_IN_PROD = 'false';
+    behaviour.Production = { tx: fail(VerificationStatus.INVALID_ENVIRONMENT) };
+    behaviour.Sandbox = { tx: async () => decodedTx('Sandbox') };
+    await expect(verifyAppleTransaction('jws')).rejects.toBeInstanceOf(AppleVerificationError);
+    expect(console.warn).not.toHaveBeenCalled();
+  });
+
+  it('rejects a Sandbox notification in Production when APPLE_IAP_ALLOW_SANDBOX_IN_PROD=false', async () => {
+    process.env.APPLE_IAP_ALLOW_SANDBOX_IN_PROD = 'false';
+    behaviour.Production = { notification: fail(VerificationStatus.INVALID_APP_IDENTIFIER) };
+    behaviour.Sandbox = {
+      notification: async () => ({ notificationUUID: 'u', notificationType: 'DID_RENEW', data: {} }),
+    };
+    await expect(verifyAppleNotification(unsignedNotification('Sandbox'))).rejects.toBeInstanceOf(
       AppleVerificationError,
     );
   });
