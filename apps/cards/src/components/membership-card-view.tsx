@@ -147,7 +147,7 @@ export async function MembershipCardView({
             <a
               href={SELLIO_LANDING_URL}
               target="_blank"
-              rel="noopener"
+              rel="noopener noreferrer"
               className="inline-flex min-h-11 items-center underline-offset-2 hover:text-fg hover:underline"
             >
               {SELLIO_BRAND_TEXT}
