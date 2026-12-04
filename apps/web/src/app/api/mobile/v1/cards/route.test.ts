@@ -97,14 +97,25 @@ describe('POST /cards', () => {
     expect(Object.keys(json).sort()).toEqual(Object.keys(cardFixture).sort());
   });
 
-  it('returns 402 when the trial expired', async () => {
+  it('creates the first card after the trial expired (no more trial_expired)', async () => {
     findManagedBy.mockResolvedValue({ ...org, plan: 'free', trialEndsAt: new Date('2020-01-01') });
     getMobileContext.mockResolvedValue(ctx({ org: { ...org, plan: 'free', trialEndsAt: new Date('2020-01-01') } }));
+    findByOrg.mockResolvedValueOnce([]).mockResolvedValue([card]);
+    const { POST } = await import('./route');
+    const res = await POST(req('POST', body));
+    expect(res.status).toBe(201);
+  });
+
+  it('returns 402 plan_limit for the second card on free after the trial', async () => {
+    findManagedBy.mockResolvedValue({ ...org, plan: 'free', trialEndsAt: new Date('2020-01-01') });
+    getMobileContext.mockResolvedValue(ctx({ org: { ...org, plan: 'free', trialEndsAt: new Date('2020-01-01') } }));
+    findByOrg.mockResolvedValue([card]);
     const { POST } = await import('./route');
     const res = await POST(req('POST', body));
     expect(res.status).toBe(402);
-    expect(await res.json()).toEqual({
-      error: { code: 'trial_expired', message: 'Tu prueba gratuita ha expirado. Actualiza tu plan para crear tarjetas.' },
+    expect((await res.json()).error).toEqual({
+      code: 'plan_limit',
+      message: 'Has alcanzado el límite de 1 tarjeta del plan Gratis. Mejora tu plan en la pestaña Plan.',
     });
   });
 
@@ -115,7 +126,7 @@ describe('POST /cards', () => {
     expect(res.status).toBe(402);
     expect((await res.json()).error).toEqual({
       code: 'plan_limit',
-      message: 'Has alcanzado el límite de 3 tarjetas en el plan Basic. Mejora tu plan en la pestaña Plan.',
+      message: 'Has alcanzado el límite de 3 tarjetas del plan Basic. Mejora tu plan en la pestaña Plan.',
     });
   });
 
