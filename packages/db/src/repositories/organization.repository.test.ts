@@ -13,6 +13,7 @@ const baseRow = {
   plan: 'free' as const,
   trial_ends_at: null,
   onboarding_completed_at: null,
+  created_by: null,
   created_at: '2024-01-15T10:00:00Z',
   updated_at: '2024-01-15T10:00:00Z',
 };
