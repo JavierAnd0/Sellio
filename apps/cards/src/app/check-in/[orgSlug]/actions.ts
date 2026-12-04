@@ -1,6 +1,6 @@
 'use server';
 
-import { createHash } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 
 import { headers } from 'next/headers';
 import { after } from 'next/server';
@@ -9,6 +9,7 @@ import { createAdminClient } from '@sellio/db/admin';
 import { notifyAppleWalletPassUpdated } from '@sellio/db/apple-wallet';
 import {
   CHECKIN_NEW_CUSTOMER_THROTTLE,
+  checkInOrgThrottle,
   maxCustomersForEnrollment,
   normalizePhone,
   type PlanId,
@@ -34,12 +35,17 @@ const CUSTOMER_CAP_MESSAGE = 'Este negocio llenó su cupo de clientes en Sellio.
 /** Freno de inscripciones nuevas (por negocio o por red). */
 const THROTTLED_MESSAGE = 'Hay muchas inscripciones nuevas en este momento. Intenta de nuevo en unos minutos.';
 
-/** Huella de la IP (nunca se guarda la IP en claro). null si no se conoce. */
+/**
+ * Huella de la IP (nunca se guarda la IP en claro). HMAC con un secreto del
+ * servidor: un SHA-256 sin clave de una IPv4 se revierte probando 2^32 IPs.
+ * null si no se conoce la IP.
+ */
 async function ipKey(): Promise<string | null> {
   const h = await headers();
   const ip = h.get('x-forwarded-for')?.split(',')[0]?.trim() || h.get('x-real-ip')?.trim();
-  if (!ip) return null;
-  return createHash('sha256').update(ip).digest('hex').slice(0, 32);
+  const secret = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!ip || !secret) return null;
+  return createHmac('sha256', secret).update(`checkin-ip:${ip}`).digest('hex').slice(0, 32);
 }
 
 export async function checkInAction(orgSlug: string, formData: FormData): Promise<CheckInResult> {
@@ -78,18 +84,20 @@ export async function checkInAction(orgSlug: string, formData: FormData): Promis
 
   // Alta atómica (RPC con lock por negocio): busca por teléfono normalizado;
   // a quien ya está inscrito nunca lo frena. Solo a los clientes NUEVOS les
-  // aplica el tope del plan (la prueba Elite tiene el cupo de Gratis) y el
-  // freno de inscripciones por negocio y por IP.
+  // aplica el tope del plan (la prueba Elite tiene el cupo de Gratis), el
+  // freno por IP (todos los planes) y el freno por negocio (solo planes con
+  // tope de clientes).
   const plan = org.plan as PlanId;
   const ip = await ipKey();
-  const { perOrg, perIp } = CHECKIN_NEW_CUSTOMER_THROTTLE;
+  const perOrg = checkInOrgThrottle(plan);
+  const { perIp } = CHECKIN_NEW_CUSTOMER_THROTTLE;
   const { data: enrolled, error: enrollError } = await db.rpc('enroll_customer', {
     p_org_id: org.id,
     p_phone: phone,
     p_name: name,
     p_max_customers: maxCustomersForEnrollment(plan),
-    p_org_throttle_max: perOrg.max,
-    p_org_throttle_seconds: perOrg.windowSeconds,
+    p_org_throttle_max: perOrg?.max ?? null,
+    p_org_throttle_seconds: perOrg?.windowSeconds ?? null,
     p_ip_key: ip,
     p_ip_throttle_max: ip ? perIp.max : null,
     p_ip_throttle_seconds: ip ? perIp.windowSeconds : null,
