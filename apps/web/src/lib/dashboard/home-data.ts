@@ -60,7 +60,11 @@ export async function loadHomeData(
     now = new Date(),
   }: { orgId: string; cardIds: string[]; timeZone: string | null; now?: Date },
 ): Promise<HomeData> {
-  const customers = await db.from('customers').select('id', { count: 'exact', head: true }).eq('org_id', orgId);
+  const customers = await db
+    .from('customers')
+    .select('id', { count: 'exact', head: true })
+    .eq('org_id', orgId)
+    .is('deleted_at', null);
   const totalCustomers = customers.error ? null : (customers.count ?? 0);
   if (cardIds.length === 0) return { ...EMPTY, totalCustomers };
 

@@ -46,6 +46,7 @@ export default async function CardCustomersPage({ params, searchParams }: Custom
 
   if (!member) redirect('/app/dashboard');
   const { org, role } = member;
+  // Importar y borrar clientes: dueño o admin (el cajero solo suma y canjea).
   const canImport = role === 'owner' || role === 'admin';
   if (!card || card.orgId !== org.id) notFound();
 
@@ -92,6 +93,7 @@ export default async function CardCustomersPage({ params, searchParams }: Custom
         pointsForReward={card.pointsForReward}
         rewardDescription={card.rewardDescription}
         initialSearch={initialSearch}
+        canDelete={canImport}
       />
     </div>
   );

@@ -6,14 +6,23 @@ const getUser = vi.fn();
 const maybeSingle = vi.fn();
 const findForMember = vi.fn();
 const counts: Record<string, number> = { cards: 2, customers: 128 };
-const countCalls: Array<{ table: string; options: unknown; orgId: unknown }> = [];
+const countCalls: Array<{ table: string; options: unknown; orgId: unknown; filters: string[] }> = [];
 
 function countQuery(table: string) {
   return {
     select: (_cols: string, options: unknown) => ({
-      eq: async (_col: string, orgId: unknown) => {
-        countCalls.push({ table, options, orgId });
-        return { count: counts[table], data: null, error: null };
+      eq: (_col: string, orgId: unknown) => {
+        const call = { table, options, orgId, filters: [] as string[] };
+        countCalls.push(call);
+        const result = { count: counts[table], data: null, error: null };
+        const query = {
+          is: (col: string, value: unknown) => {
+            call.filters.push(`${col} is ${String(value)}`);
+            return query;
+          },
+          then: (resolve: (v: typeof result) => void) => resolve(result),
+        };
+        return query;
       },
     }),
   };
@@ -136,6 +145,8 @@ describe('GET /api/mobile/v1/me', () => {
       expect(c.options).toEqual({ count: 'exact', head: true });
       expect(c.orgId).toBe(org.id);
     }
+    // Los clientes borrados (anonimizados) no cuentan para el tope.
+    expect(countCalls.find((c) => c.table === 'customers')?.filters).toEqual(['deleted_at is null']);
   });
 
   it('gives elite tier with free limits during the trial, and no lockout after it', async () => {

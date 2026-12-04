@@ -195,7 +195,7 @@ export async function loadAnalytics(db: Db, orgId: string, now: Date): Promise<A
             .range(from, to),
         )
       : Promise.resolve({ data: [] as AnalyticsMembershipRow[], error: null }),
-    db.from('customers').select('*', { count: 'exact', head: true }).eq('org_id', orgId),
+    db.from('customers').select('*', { count: 'exact', head: true }).eq('org_id', orgId).is('deleted_at', null),
     cardIds.length > 0
       ? db
           .from('redemptions')

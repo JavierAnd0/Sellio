@@ -312,22 +312,20 @@ export async function addCustomerAction(
     const membershipRepo = new SupabaseMembershipRepository();
 
     // Alta con la RPC (service role, ya autorizado arriba): busca por teléfono
-    // normalizado y aplica el tope solo a clientes nuevos, con lock por negocio.
+    // normalizado, aplica el tope solo a clientes nuevos, con lock por negocio,
+    // y crea la membresía de esta tarjeta en la misma transacción.
     const enrolled = await customerRepo.enroll(
       { orgId: org.id, phone, name: name ?? null },
       { maxCustomers: maxCustomersForEnrollment(org.plan) },
       createAdminClient(),
+      { cardId },
     );
-    if (enrolled.status === 'cap' || enrolled.status === 'throttled') {
+    if (enrolled.status === 'cap' || enrolled.status === 'throttled' || enrolled.status === 'verify') {
       return { ok: false, error: customerCapError(org.plan) };
     }
 
-    const existingMembership = await membershipRepo.findByCardAndCustomer(cardId, enrolled.customerId);
-    if (existingMembership) {
-      return { ok: true, membership: existingMembership };
-    }
-
-    const membership = await membershipRepo.create(cardId, enrolled.customerId);
+    const membership = await membershipRepo.findByCardAndCustomer(cardId, enrolled.customerId);
+    if (!membership) throw new Error('membership missing after enroll');
     return { ok: true, membership };
   } catch (err) {
     console.error('[addCustomerAction]', err);
@@ -369,11 +367,12 @@ export async function importCustomersAction(
     }
 
     const customerRepo = new SupabaseCustomerRepository();
-    const membershipRepo = new SupabaseMembershipRepository();
 
     // La importación llena hasta el tope del plan (no usa el margen, que es
     // para quien se inscribe en el local) y reporta cuántos quedaron fuera.
-    // Cada alta pasa por la RPC, que cuenta e inserta de forma atómica.
+    // Cada alta pasa por la RPC, que cuenta e inserta de forma atómica, con la
+    // membresía de esta tarjeta en la misma transacción: una fila nunca deja un
+    // cliente creado sin tarjeta.
     const limit = PLAN_CUSTOMER_LIMIT[org.plan];
     const admin = createAdminClient();
 
@@ -391,15 +390,15 @@ export async function importCustomersAction(
       }
 
       try {
-        const enrolled = await customerRepo.enroll({ orgId: org.id, phone, name: name || null }, { maxCustomers: limit }, admin);
-        if (enrolled.status === 'cap' || enrolled.status === 'throttled') {
+        const enrolled = await customerRepo.enroll(
+          { orgId: org.id, phone, name: name || null },
+          { maxCustomers: limit },
+          admin,
+          { cardId },
+        );
+        if (enrolled.status === 'cap' || enrolled.status === 'throttled' || enrolled.status === 'verify') {
           overCap++;
           continue;
-        }
-
-        const existingMembership = await membershipRepo.findByCardAndCustomer(cardId, enrolled.customerId);
-        if (!existingMembership) {
-          await membershipRepo.create(cardId, enrolled.customerId);
         }
 
         imported++;
@@ -423,5 +422,36 @@ export async function importCustomersAction(
   } catch (err: any) {
     console.error('[importCustomersAction] Fatal error:', err);
     return { ok: false, imported: 0, skipped: 0, error: err?.message || 'Error interno del servidor al importar.' };
+  }
+}
+
+export type DeleteCustomerActionResult =
+  | { ok: true; outcome: 'deleted' | 'anonymized' }
+  | { ok: false; error: string; needsLogin?: boolean };
+
+/**
+ * Borra un cliente del negocio (de todas sus tarjetas) y libera su cupo del
+ * plan. Solo dueño o admin; la RPC `delete_customer` lo vuelve a comprobar con
+ * la sesión. Si el cliente tiene movimientos de puntos, el ledger no se toca:
+ * el cliente queda anónimo y fuera del conteo.
+ */
+export async function deleteCustomerAction(customerId: string): Promise<DeleteCustomerActionResult> {
+  if (!UUID_RE.test(customerId)) return { ok: false, error: 'Solicitud inválida.' };
+
+  const db = await createClient();
+  const {
+    data: { user },
+  } = await db.auth.getUser();
+  if (!user) return { ok: false, error: 'Tu sesión expiró.', needsLogin: true };
+
+  const org = await new SupabaseOrganizationRepository().findManagedBy(user.id);
+  if (!org) return { ok: false, error: 'Solo el dueño o un administrador puede borrar clientes.' };
+
+  try {
+    const outcome = await new SupabaseCustomerRepository().delete(customerId, db);
+    return { ok: true, outcome };
+  } catch (err) {
+    console.error('[deleteCustomerAction]', err);
+    return { ok: false, error: 'No pudimos borrar al cliente. Intenta de nuevo.' };
   }
 }

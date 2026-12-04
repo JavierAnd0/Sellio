@@ -15,6 +15,7 @@ import {
   type PlanId,
 } from '@sellio/domain';
 import * as Sentry from '@sentry/nextjs';
+import { turnstileConfig, verifyTurnstileToken } from '@/lib/turnstile';
 import { updateGoogleWalletPass } from '@/lib/wallet-updates';
 
 export type CheckInResult =
@@ -27,22 +28,38 @@ export type CheckInResult =
       membershipSlug: string;
       pointsAdded: number;
     }
-  | { ok: false; error: string; retryAfterMinutes?: number };
+  | {
+      ok: false;
+      error: string;
+      retryAfterMinutes?: number;
+      /** Cliente nuevo: hay que pasar el reto anti-bots (Turnstile) y reenviar. */
+      challenge?: boolean;
+    };
 
 /** Lo ve el cliente final cuando el negocio llegó al corte duro de su plan. */
 const CUSTOMER_CAP_MESSAGE = 'Este negocio llenó su cupo de clientes en Sellio. Avísale al personal.';
 
+/** Cliente nuevo sin reto anti-bots resuelto. */
+const CHALLENGE_MESSAGE = 'Un paso más para inscribirte: confirma que eres una persona.';
+
+/** El token del reto no pasó (vencido, usado o falso). */
+const CHALLENGE_FAILED_MESSAGE = 'No pudimos confirmar que eres una persona. Intenta de nuevo.';
+
 /** Freno de inscripciones nuevas (por negocio o por red). */
 const THROTTLED_MESSAGE = 'Hay muchas inscripciones nuevas en este momento. Intenta de nuevo en unos minutos.';
+
+/** IP del cliente según el proxy, o null si no se conoce. */
+async function clientIp(): Promise<string | null> {
+  const h = await headers();
+  return h.get('x-forwarded-for')?.split(',')[0]?.trim() || h.get('x-real-ip')?.trim() || null;
+}
 
 /**
  * Huella de la IP (nunca se guarda la IP en claro). HMAC con un secreto del
  * servidor: un SHA-256 sin clave de una IPv4 se revierte probando 2^32 IPs.
  * null si no se conoce la IP.
  */
-async function ipKey(): Promise<string | null> {
-  const h = await headers();
-  const ip = h.get('x-forwarded-for')?.split(',')[0]?.trim() || h.get('x-real-ip')?.trim();
+function ipKey(ip: string | null): string | null {
   const secret = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!ip || !secret) return null;
   return createHmac('sha256', secret).update(`checkin-ip:${ip}`).digest('hex').slice(0, 32);
@@ -82,13 +99,26 @@ export async function checkInAction(orgSlug: string, formData: FormData): Promis
 
   if (!card) return { ok: false, error: 'Este negocio no tiene una tarjeta activa.' };
 
+  // Reto anti-bots (Turnstile), solo para clientes nuevos. Sin token, la RPC
+  // no crea al cliente y responde 'verify'; quien ya está inscrito pasa igual
+  // y nunca ve el reto. Con token, se verifica antes de crear a nadie.
+  const rawIp = await clientIp();
+  const turnstile = turnstileConfig();
+  const token = (formData.get('cf-turnstile-response') as string | null)?.trim() ?? '';
+  let allowCreate = true;
+  if (turnstile) {
+    allowCreate = token ? await verifyTurnstileToken(token, turnstile.secretKey, rawIp) : false;
+    if (token && !allowCreate) return { ok: false, error: CHALLENGE_FAILED_MESSAGE, challenge: true };
+  }
+
   // Alta atómica (RPC con lock por negocio): busca por teléfono normalizado;
   // a quien ya está inscrito nunca lo frena. Solo a los clientes NUEVOS les
   // aplica el tope del plan (la prueba Elite tiene el cupo de Gratis), el
   // freno por IP (todos los planes) y el freno por negocio (solo planes con
-  // tope de clientes).
+  // tope de clientes). La membresía de la tarjeta se crea en la misma
+  // transacción: nunca queda un cliente sin tarjeta.
   const plan = org.plan as PlanId;
-  const ip = await ipKey();
+  const ip = ipKey(rawIp);
   const perOrg = checkInOrgThrottle(plan);
   const { perIp } = CHECKIN_NEW_CUSTOMER_THROTTLE;
   const { data: enrolled, error: enrollError } = await db.rpc('enroll_customer', {
@@ -101,22 +131,20 @@ export async function checkInAction(orgSlug: string, formData: FormData): Promis
     p_ip_key: ip,
     p_ip_throttle_max: ip ? perIp.max : null,
     p_ip_throttle_seconds: ip ? perIp.windowSeconds : null,
+    p_card_id: card.id,
+    p_allow_create: allowCreate,
   });
   const result = enrolled?.[0];
   // Un error nunca se trata como "cupo lleno": se responde el error genérico.
   if (enrollError || !result) return { ok: false, error: 'Error al registrar tu información.' };
   if (result.status === 'cap') return { ok: false, error: CUSTOMER_CAP_MESSAGE };
   if (result.status === 'throttled') return { ok: false, error: THROTTLED_MESSAGE };
+  if (result.status === 'verify') return { ok: false, error: CHALLENGE_MESSAGE, challenge: true };
   if (!result.customer_id) return { ok: false, error: 'Error al registrar tu información.' };
   const customer = { id: result.customer_id, name: result.customer_name };
 
-  const { data: membership, error: membershipError } = await db
-    .from('memberships')
-    .upsert({ card_id: card.id, customer_id: customer.id }, { onConflict: 'card_id,customer_id' })
-    .select('id, points, slug')
-    .single();
-
-  if (membershipError || !membership) return { ok: false, error: 'Error al crear tu membresía.' };
+  if (!result.membership_id || !result.membership_slug) return { ok: false, error: 'Error al crear tu membresía.' };
+  const membership = { id: result.membership_id, slug: result.membership_slug, points: result.membership_points ?? 0 };
 
   // Rate limit: 1 check-in per 30 minutes
   const windowStart = new Date(Date.now() - 30 * 60 * 1000).toISOString();
