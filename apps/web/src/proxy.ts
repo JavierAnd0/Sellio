@@ -54,6 +54,15 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
+  // /admin es solo del fundador. Las páginas lo vuelven a comprobar con
+  // getUser (requireFounder); esto corta antes a cualquier otra sesión.
+  if (pathname.startsWith('/admin')) {
+    const founderEmail = process.env.FOUNDER_EMAIL;
+    if (!founderEmail || user?.email !== founderEmail) {
+      return NextResponse.redirect(new URL('/app/dashboard', request.url));
+    }
+  }
+
   // Redirigir a dashboard si está autenticado y entra a auth pages
   if (user && (pathname === '/login' || pathname === '/register')) {
     return NextResponse.redirect(new URL('/app', request.url));
