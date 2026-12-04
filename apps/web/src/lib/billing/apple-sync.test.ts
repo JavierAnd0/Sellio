@@ -292,4 +292,39 @@ describe('applyAppleTransaction', () => {
     await applyAppleTransaction(db, ORG, tx({ productId: 'x' }), NOW);
     expect(writes).toEqual([]);
   });
+
+  describe('cancel_at_period_end (auto-renew)', () => {
+    const stored = {
+      provider: 'apple',
+      provider_subscription_id: '2000000111',
+      provider_latest_transaction_id: '2000000999',
+      status: 'active',
+      current_period_end: FUTURE.toISOString(),
+    };
+
+    it('marks the subscription to end at period end when auto-renew is turned off, keeping the plan', async () => {
+      const { db, writes } = fakeDb({ existing: { ...stored, cancel_at_period_end: false } });
+      await applyAppleTransaction(db, ORG, tx(), NOW, { cancelAtPeriodEnd: true });
+      expect(write(writes, 'subscriptions')!.values).toMatchObject({ status: 'active', cancel_at_period_end: true });
+      expect(write(writes, 'organizations')!.values).toEqual({ plan: 'elite', trial_ends_at: null });
+    });
+
+    it('clears it when auto-renew is turned back on', async () => {
+      const { db, writes } = fakeDb({ existing: { ...stored, cancel_at_period_end: true } });
+      await applyAppleTransaction(db, ORG, tx(), NOW, { cancelAtPeriodEnd: false });
+      expect(write(writes, 'subscriptions')!.values).toMatchObject({ cancel_at_period_end: false });
+    });
+
+    it('keeps the stored value for the same subscription when the caller does not say (app re-sync)', async () => {
+      const { db, writes } = fakeDb({ existing: { ...stored, cancel_at_period_end: true } });
+      await applyAppleTransaction(db, ORG, tx(), NOW);
+      expect(write(writes, 'subscriptions')!.values).toMatchObject({ cancel_at_period_end: true });
+    });
+
+    it('starts as false for a new subscription', async () => {
+      const { db, writes } = fakeDb({ existing: null });
+      await applyAppleTransaction(db, ORG, tx(), NOW);
+      expect(write(writes, 'subscriptions')!.values).toMatchObject({ cancel_at_period_end: false });
+    });
+  });
 });

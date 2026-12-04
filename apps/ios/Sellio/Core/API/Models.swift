@@ -85,6 +85,9 @@ struct BillingSummary: Codable, Equatable, Sendable {
     let status: BillingStatus?
     let currentPeriodEnd: Date?
     let managedIn: ManagedIn?
+    /// Renovación automática apagada: el plan sigue hasta `currentPeriodEnd` y no se renueva.
+    /// Opcional para tolerar servidores anteriores que no lo mandan.
+    var cancelAtPeriodEnd: Bool? = nil
 }
 
 // MARK: - Registro

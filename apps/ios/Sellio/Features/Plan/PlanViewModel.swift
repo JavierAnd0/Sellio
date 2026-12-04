@@ -91,7 +91,8 @@ final class PlanViewModel {
         }
         guard let end else { return nil }
         let date = end.formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "es_CO")))
-        return me.billing.status == .canceled ? "Activo hasta el \(date)" : "Se renueva el \(date)"
+        let endsWithoutRenewal = me.billing.status == .canceled || me.billing.cancelAtPeriodEnd == true
+        return endsWithoutRenewal ? "Activo hasta el \(date)" : "Se renueva el \(date)"
     }
 
     static func planName(_ plan: Plan) -> String {

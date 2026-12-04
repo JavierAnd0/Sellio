@@ -82,6 +82,17 @@ final class FakeStore: StoreServiceProtocol, @unchecked Sendable {
         #expect(PlanViewModel.periodText(for: .planStub(plan: .free, billing: .none)) == nil)
     }
 
+    @Test func autoRenewOffShowsActiveUntil() {
+        let autoRenewOff = BillingSummary(
+            provider: .apple, status: .active, currentPeriodEnd: planTestDate, managedIn: .appStore, cancelAtPeriodEnd: true
+        )
+        #expect(PlanViewModel.periodText(for: .planStub(plan: .basic, billing: autoRenewOff))?.hasPrefix("Activo hasta el ") == true)
+        let autoRenewOn = BillingSummary(
+            provider: .apple, status: .active, currentPeriodEnd: planTestDate, managedIn: .appStore, cancelAtPeriodEnd: false
+        )
+        #expect(PlanViewModel.periodText(for: .planStub(plan: .basic, billing: autoRenewOn))?.hasPrefix("Se renueva el ") == true)
+    }
+
     @Test func onlyOwnersCanPurchase() {
         #expect(PlanViewModel.canPurchase(.planStub(role: .owner, plan: .free, billing: .none)))
         #expect(!PlanViewModel.canPurchase(.planStub(role: .admin, plan: .free, billing: .none)))

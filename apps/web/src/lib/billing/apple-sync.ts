@@ -32,6 +32,7 @@ interface ExistingSubscription {
   provider_latest_transaction_id?: string | null;
   status: string;
   current_period_end: string | null;
+  cancel_at_period_end?: boolean | null;
 }
 
 /**
@@ -57,7 +58,16 @@ export async function applyAppleTransaction(
   orgId: string,
   tx: AppleTx,
   now: Date,
-  options: { event?: AppleBillingEvent } = {},
+  options: {
+    event?: AppleBillingEvent;
+    /**
+     * Renovación automática apagada (`true`) o encendida (`false`), según
+     * DID_CHANGE_RENEWAL_STATUS, SUBSCRIBED o DID_RENEW. Sin definir se conserva
+     * lo guardado para esta misma suscripción (una compra repetida desde la app
+     * no la vuelve a encender).
+     */
+    cancelAtPeriodEnd?: boolean;
+  } = {},
 ): Promise<void> {
   const log = { orgId, originalTransactionId: tx.originalTransactionId, transactionId: tx.transactionId };
   const productPlan = planForProduct(tx.productId);
@@ -68,7 +78,7 @@ export async function applyAppleTransaction(
 
   const { data: existingData, error: findErr } = await adminDb
     .from('subscriptions')
-    .select('provider, provider_subscription_id, provider_latest_transaction_id, status, current_period_end')
+    .select('provider, provider_subscription_id, provider_latest_transaction_id, status, current_period_end, cancel_at_period_end')
     .eq('org_id', orgId)
     .maybeSingle();
   if (findErr) throw new Error(findErr.message);
@@ -122,6 +132,9 @@ export async function applyAppleTransaction(
     return;
   }
 
+  const cancelAtPeriodEnd =
+    options.cancelAtPeriodEnd ?? (sameSubscription ? Boolean(existing?.cancel_at_period_end) : false);
+
   const { data: sub, error: upsertErr } = await adminDb
     .from('subscriptions')
     .upsert(
@@ -134,7 +147,7 @@ export async function applyAppleTransaction(
         provider_latest_transaction_id: tx.transactionId,
         current_period_start: tx.purchaseDate ? tx.purchaseDate.toISOString() : null,
         current_period_end: tx.expiresDate ? tx.expiresDate.toISOString() : null,
-        cancel_at_period_end: false,
+        cancel_at_period_end: cancelAtPeriodEnd,
       },
       { onConflict: 'org_id' },
     )

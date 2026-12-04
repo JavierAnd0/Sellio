@@ -131,6 +131,7 @@ describe('GET /api/mobile/v1/me', () => {
       provider: 'wompi',
       status: 'active',
       currentPeriodEnd: '2026-12-01T00:00:00.000Z',
+      cancelAtPeriodEnd: false,
       managedIn: null,
     });
   });
@@ -146,8 +147,24 @@ describe('GET /api/mobile/v1/me', () => {
       provider: 'apple',
       status: 'past_due',
       currentPeriodEnd: '2026-11-28T00:00:00.000Z',
+      cancelAtPeriodEnd: false,
       managedIn: 'app_store',
     });
+  });
+
+  it('reports cancelAtPeriodEnd when auto-renew is off, still managed in the App Store', async () => {
+    maybeSingle.mockResolvedValue({
+      data: {
+        provider: 'apple',
+        status: 'active',
+        current_period_end: '2026-12-28T00:00:00.000Z',
+        cancel_at_period_end: true,
+      },
+      error: null,
+    });
+    const { GET } = await import('./route');
+    const body = await (await GET(authed())).json();
+    expect(body.billing).toMatchObject({ status: 'active', cancelAtPeriodEnd: true, managedIn: 'app_store' });
   });
 
   it('reports managedIn null once the Apple retry window (60 days) is over', async () => {
@@ -190,7 +207,13 @@ describe('GET /api/mobile/v1/me', () => {
     maybeSingle.mockResolvedValue({ data: null, error: null });
     const { GET } = await import('./route');
     const body = await (await GET(authed())).json();
-    expect(body.billing).toEqual({ provider: null, status: null, currentPeriodEnd: null, managedIn: null });
+    expect(body.billing).toEqual({
+      provider: null,
+      status: null,
+      currentPeriodEnd: null,
+      cancelAtPeriodEnd: false,
+      managedIn: null,
+    });
 
     maybeSingle.mockResolvedValue({
       data: { provider: 'stripe', status: 'active', current_period_end: null },
