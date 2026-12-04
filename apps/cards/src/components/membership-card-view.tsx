@@ -1,4 +1,6 @@
 import QRCode from 'qrcode';
+
+import { SELLIO_BRAND_TEXT, SELLIO_LANDING_URL } from '@sellio/domain';
 import { FlippableCard } from './flippable-card';
 
 interface MembershipCardViewProps {
@@ -11,6 +13,8 @@ interface MembershipCardViewProps {
   primaryColor: string;
   checkInUrl: string | null;
   membershipSlug: string;
+  /** Pie "Hecho con Sellio": solo en el plan Gratis (sin prueba vigente). */
+  showSellioBrand?: boolean;
 }
 
 export async function MembershipCardView({
@@ -23,6 +27,7 @@ export async function MembershipCardView({
   primaryColor,
   checkInUrl,
   membershipSlug,
+  showSellioBrand = false,
 }: MembershipCardViewProps) {
   let qrSvg: string | null = null;
   if (checkInUrl) {
@@ -136,10 +141,19 @@ export async function MembershipCardView({
           </a>
         </div>
 
-        {/* Sellio branding */}
-        <p className="mt-6 text-center text-xs text-muted">
-          Powered by <span className="font-bold text-fg">Sellio</span>
-        </p>
+        {/* Marca Sellio: solo en el plan Gratis. Discreta, no compite con la del negocio. */}
+        {showSellioBrand && (
+          <p className="mt-6 text-center text-xs text-muted">
+            <a
+              href={SELLIO_LANDING_URL}
+              target="_blank"
+              rel="noopener"
+              className="inline-flex min-h-11 items-center underline-offset-2 hover:text-fg hover:underline"
+            >
+              {SELLIO_BRAND_TEXT}
+            </a>
+          </p>
+        )}
       </div>
     </div>
   );

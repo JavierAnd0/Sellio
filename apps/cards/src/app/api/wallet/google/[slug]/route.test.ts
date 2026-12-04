@@ -16,13 +16,13 @@ function configureGoogle() {
 }
 
 /** Admin client falso: memberships devuelve una membresía; wallet_registrations según `existing`. */
-function fakeDb(existing: boolean) {
+function fakeDb(existing: boolean, org: { plan: string; trial_ends_at: string | null } = { plan: 'basic', trial_ends_at: null }) {
   const insert = vi.fn(async () => ({ error: null }));
   const membership = {
     id: 'm1',
     slug: 'member-1',
     points: 3,
-    cards: { name: 'Café', points_for_reward: 10, reward_description: 'Café gratis', design: null, organizations: { name: 'Café', slug: 'cafe', primary_color: '#E8341A' } },
+    cards: { name: 'Café', points_for_reward: 10, reward_description: 'Café gratis', design: null, organizations: { name: 'Café', slug: 'cafe', primary_color: '#E8341A', ...org } },
     customers: { name: 'Ana' },
   };
   const chain = (result: unknown) => {
@@ -85,5 +85,30 @@ describe('Google Wallet route', () => {
     });
 
     expect(insert).not.toHaveBeenCalled();
+  });
+
+  async function savedLinks(org: { plan: string; trial_ends_at: string | null }) {
+    configureGoogle();
+    const { db } = fakeDb(true, org);
+    createAdminClient.mockReturnValue(db as never);
+    const { GET } = await import('./route');
+    const response = await GET(new Request('https://cards.sellio.test/api/wallet/google/member-1'), {
+      params: Promise.resolve({ slug: 'member-1' }),
+    });
+    const token = response.headers.get('location')!.split('/').pop()!;
+    const payload = JSON.parse(Buffer.from(token.split('.')[1]!, 'base64url').toString());
+    return payload.payload.genericObjects[0].linksModuleData.uris as Array<{ id: string; uri: string; description: string }>;
+  }
+
+  it('adds a "Hecho con Sellio" link on the free plan after the trial', async () => {
+    const uris = await savedLinks({ plan: 'free', trial_ends_at: '2020-01-01T00:00:00Z' });
+    expect(uris).toContainEqual({ id: 'sellio', uri: 'https://sellio.co', description: 'Hecho con Sellio' });
+  });
+
+  it('leaves the Sellio link out on paid plans and during the trial', async () => {
+    expect((await savedLinks({ plan: 'basic', trial_ends_at: null })).map((u) => u.id)).toEqual(['card']);
+    vi.resetModules();
+    const trial = await savedLinks({ plan: 'free', trial_ends_at: new Date(Date.now() + 86_400_000).toISOString() });
+    expect(trial.map((u) => u.id)).toEqual(['card']);
   });
 });
