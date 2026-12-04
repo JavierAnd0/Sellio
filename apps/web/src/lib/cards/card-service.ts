@@ -134,7 +134,8 @@ export async function createCardForUser(
     }
 
     return { ok: true, cardId: card.id };
-  } catch {
+  } catch (err) {
+    console.error('[createCardForUser]', err);
     return { ok: false, error: 'Error al crear la tarjeta. Intenta de nuevo.', code: 'server_error' };
   }
 }

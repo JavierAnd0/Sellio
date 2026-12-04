@@ -46,6 +46,7 @@ skills-lock.json
 
 # Supabase
 packages/db/supabase/.temp/
+packages/db/supabase/.branches/
 
 # Testing
 coverage/
