@@ -16,16 +16,20 @@ struct LockedChoice: Identifiable, Equatable {
 struct BuilderContext {
     let catalog: Catalog
     let tier: Tier
+    /// `true` si la tarjeta guardada ya usa esa opción (`key`, `id`): sigue disponible aunque sea de un plan más alto.
+    let isStored: (String, String) -> Bool
     /// Se llama al tocar una opción bloqueada.
     let onLocked: (LockedChoice) -> Void
 
-    func locked(_ required: Tier) -> Tier? { isLocked(required, current: tier) ? required : nil }
+    func locked(_ required: Tier, key: String, id: String) -> Tier? {
+        isLocked(required, current: tier, alreadyOnCard: isStored(key, id)) ? required : nil
+    }
 
-    /// Aplica la opción o avisa que está bloqueada. Lo que ya está elegido (p. ej. una tarjeta hecha con un plan
-    /// más alto) se puede volver a tocar sin aviso: el servidor solo revisa lo que cambia.
-    func choose(_ label: String, required: Tier, alreadySelected: Bool, apply: () -> Void) {
+    /// Aplica la opción o avisa que está bloqueada. Lo que ya está elegido, o lo que la tarjeta guardada ya usa
+    /// (p. ej. hecha con un plan más alto), se puede volver a elegir sin aviso: el servidor solo revisa lo que cambia.
+    func choose(_ label: String, required: Tier, key: String, id: String, alreadySelected: Bool, apply: () -> Void) {
         if alreadySelected { return }
-        if isLocked(required, current: tier) {
+        if isLocked(required, current: tier, alreadyOnCard: isStored(key, id)) {
             onLocked(LockedChoice(label: label, tier: required))
         } else {
             apply()
@@ -85,8 +89,8 @@ struct StyleStep: View {
                 ChipGrid {
                     ForEach(context.catalog.templates, id: \.id) { template in
                         let selected = draft.template == template.id
-                        ChoiceChip(title: template.name, isSelected: selected, lockedTier: context.locked(template.tier)) {
-                            context.choose(template.name, required: template.tier, alreadySelected: selected) {
+                        ChoiceChip(title: template.name, isSelected: selected, lockedTier: context.locked(template.tier, key: "template", id: template.id)) {
+                            context.choose(template.name, required: template.tier, key: "template", id: template.id, alreadySelected: selected) {
                                 draft.template = template.id
                             }
                         }
@@ -138,10 +142,10 @@ struct TextStep: View {
                     ForEach(context.catalog.fonts, id: \.id) { font in
                         let selected = draft.font == font.id
                         ChoiceChip(
-                            title: font.name, isSelected: selected, lockedTier: context.locked(font.tier),
+                            title: font.name, isSelected: selected, lockedTier: context.locked(font.tier, key: "font", id: font.id),
                             fullWidth: true
                         ) {
-                            context.choose(font.name, required: font.tier, alreadySelected: selected) {
+                            context.choose(font.name, required: font.tier, key: "font", id: font.id, alreadySelected: selected) {
                                 draft.font = font.id
                             }
                         }
@@ -176,8 +180,8 @@ struct MarksStep: View {
                         // "custom" es un sello subido desde la web: aquí no se puede elegir.
                         ForEach(context.catalog.stampIcons.filter { $0.id != "custom" }, id: \.id) { icon in
                             let selected = draft.stampIcon == icon.id
-                            StampIconTile(icon: icon, isSelected: selected, lockedTier: context.locked(icon.tier)) {
-                                context.choose(icon.label, required: icon.tier, alreadySelected: selected) {
+                            StampIconTile(icon: icon, isSelected: selected, lockedTier: context.locked(icon.tier, key: "stampIcon", id: icon.id)) {
+                                context.choose(icon.label, required: icon.tier, key: "stampIcon", id: icon.id, alreadySelected: selected) {
                                     draft.stampIcon = icon.id
                                 }
                             }
@@ -188,8 +192,8 @@ struct MarksStep: View {
                     ChipGrid {
                         ForEach(context.catalog.stampShapes, id: \.id) { shape in
                             let selected = draft.stampShape == shape.id
-                            ChoiceChip(title: shape.label, isSelected: selected, lockedTier: context.locked(shape.tier)) {
-                                context.choose(shape.label, required: shape.tier, alreadySelected: selected) {
+                            ChoiceChip(title: shape.label, isSelected: selected, lockedTier: context.locked(shape.tier, key: "stampShape", id: shape.id)) {
+                                context.choose(shape.label, required: shape.tier, key: "stampShape", id: shape.id, alreadySelected: selected) {
                                     draft.stampShape = shape.id
                                 }
                             }
@@ -201,8 +205,8 @@ struct MarksStep: View {
                     ChipGrid {
                         ForEach(context.catalog.pointsStyles.filter { Self.pointsStyleIds.contains($0.id) }, id: \.id) { style in
                             let selected = draft.pointsStyle == style.id
-                            ChoiceChip(title: style.label, isSelected: selected, lockedTier: context.locked(style.tier)) {
-                                context.choose(style.label, required: style.tier, alreadySelected: selected) {
+                            ChoiceChip(title: style.label, isSelected: selected, lockedTier: context.locked(style.tier, key: "pointsStyle", id: style.id)) {
+                                context.choose(style.label, required: style.tier, key: "pointsStyle", id: style.id, alreadySelected: selected) {
                                     draft.pointsStyle = style.id
                                 }
                             }

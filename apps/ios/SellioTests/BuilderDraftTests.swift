@@ -157,11 +157,45 @@ extension BuilderDraft {
         #expect(isLocked(.basic, current: .unknown))
         #expect(isLocked(.unknown, current: .elite))
         #expect(!isLocked(.free, current: .unknown))
+        // Enterprise (TIER_ORDER = 3) desbloquea todo; nunca se trata como desconocido.
+        #expect(!isLocked(.basic, current: .enterprise))
+        #expect(!isLocked(.elite, current: .enterprise))
+        #expect(!isLocked(.enterprise, current: .enterprise))
+        #expect(isLocked(.enterprise, current: .elite))
+        #expect(isLocked(.unknown, current: .enterprise))
+    }
+
+    @Test func enterpriseDecodesFromServer() throws {
+        let tier = try JSONDecoder.sellio.decode(Tier.self, from: Data(#""enterprise""#.utf8))
+        #expect(tier == .enterprise)
+    }
+
+    @Test func storedOptionStaysSelectableAbovePlan() {
+        // La tarjeta ya usa Luxury (Elite) y el plan es Basic: el servidor acepta lo que no cambia.
+        let draft = BuilderDraft(card: .stub(design: ["template": "luxury"]))
+        #expect(draft.isStoredOption(key: "template", id: "luxury"))
+        #expect(!draft.isStoredOption(key: "template", id: "glass"))
+        #expect(!isLocked(.elite, current: .basic, alreadyOnCard: draft.isStoredOption(key: "template", id: "luxury")))
+        #expect(isLocked(.elite, current: .basic, alreadyOnCard: draft.isStoredOption(key: "template", id: "glass")))
+        // Tarjeta nueva: nada está guardado.
+        #expect(!BuilderDraft(card: nil).isStoredOption(key: "template", id: "classic"))
+    }
+
+    @Test func lockedChangeNamesTheHighestPlanOption() throws {
+        let catalog = try JSONDecoder.sellio.decode(Catalog.self, from: fixture("catalog"))
+        var draft = BuilderDraft(card: .stub(design: ["template": "luxury", "font": "syne"]))
+        #expect(draft.lockedChange(in: catalog) == nil) // nada cambió
+        draft.font = "montserrat"   // basic
+        draft.template = "glass"    // elite
+        let change = try #require(draft.lockedChange(in: catalog))
+        #expect(change.tier == .elite)
+        #expect(change.label == "Glass")
     }
 
     @Test func planNames() {
         #expect(planName(for: .basic) == "Basic")
         #expect(planName(for: .elite) == "Elite")
+        #expect(planName(for: .enterprise) == "Enterprise")
     }
 
     @Test func stampSymbols() {

@@ -168,9 +168,35 @@ struct BuilderDraft: Equatable {
     }
 }
 
+// MARK: - Opciones con plan
+
+extension BuilderDraft {
+    /// `true` si la tarjeta guardada ya usa esta opción (el servidor la acepta aunque sea de un plan más alto).
+    func isStoredOption(key: String, id: String) -> Bool { storedDesign[key]?.stringValue == id }
+
+    /// La opción cambiada del plan más alto: es la que el servidor rechaza con `locked_option`.
+    /// `nil` si no cambió ninguna opción con plan (o no hay catálogo para saberlo).
+    func lockedChange(in catalog: Catalog) -> LockedChoice? {
+        var options: [(key: String, value: String, label: String, tier: Tier)] = []
+        options += catalog.templates.map { ("template", $0.id, $0.name, $0.tier) }
+        options += catalog.fonts.map { ("font", $0.id, $0.name, $0.tier) }
+        options += catalog.stampIcons.map { ("stampIcon", $0.id, $0.label, $0.tier) }
+        options += catalog.stampShapes.map { ("stampShape", $0.id, $0.label, $0.tier) }
+        options += catalog.pointsStyles.map { ("pointsStyle", $0.id, $0.label, $0.tier) }
+        let current = designPatch()
+        let changed = options.filter { option in
+            option.tier != .free
+                && current[option.key] == .string(option.value)
+                && !isStoredOption(key: option.key, id: option.value)
+        }
+        func rank(_ tier: Tier) -> Int { [.basic: 1, .elite: 2, .enterprise: 3][tier] ?? 4 }
+        return changed.max { rank($0.tier) < rank($1.tier) }.map { LockedChoice(label: $0.label, tier: $0.tier) }
+    }
+}
+
 // MARK: - Planes
 
-/// Mismo orden que `TIER_ORDER` de la web (free < basic < elite). Lo gratis nunca se bloquea;
+/// Mismo orden que `TIER_ORDER` de la web (free < basic < elite < enterprise). Lo gratis nunca se bloquea;
 /// cualquier otro caso con un plan desconocido se bloquea por seguridad (el servidor decide igual).
 func isLocked(_ requiredTier: Tier, current: Tier) -> Bool {
     func rank(_ tier: Tier) -> Int? {
@@ -178,6 +204,7 @@ func isLocked(_ requiredTier: Tier, current: Tier) -> Bool {
         case .free: 0
         case .basic: 1
         case .elite: 2
+        case .enterprise: 3
         case .unknown: nil
         }
     }
@@ -186,11 +213,17 @@ func isLocked(_ requiredTier: Tier, current: Tier) -> Bool {
     return have < required
 }
 
+/// Lo que la tarjeta ya usa nunca se bloquea: el servidor solo revisa las opciones que cambian.
+func isLocked(_ requiredTier: Tier, current: Tier, alreadyOnCard: Bool) -> Bool {
+    alreadyOnCard ? false : isLocked(requiredTier, current: current)
+}
+
 /// Nombre del plan para el usuario (igual que `planNameForTier` de la web).
 func planName(for tier: Tier) -> String {
     switch tier {
     case .free: "Gratuito"
     case .basic: "Basic"
     case .elite, .unknown: "Elite"
+    case .enterprise: "Enterprise"
     }
 }
