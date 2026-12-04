@@ -2,15 +2,16 @@
 
 # Plan de Calidad
 
-# Versión 1.0
+# Versión 2.0
 
 ---
 
 ## Historia de Revisiones
 
-| Fecha | Versión | Descripción | Autor |
-|---|---|---|---|
-| 20/05/2026 | 1.0 | Creación del documento | Alvaro Javier Andrade Ortiz |
+| Fecha      | Versión | Descripción                                                                                                                                                                                                              | Autor                       |
+| ---------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------- |
+| 20/05/2026 | 1.0     | Creación del documento                                                                                                                                                                                                   | Alvaro Javier Andrade Ortiz |
+| 03/12/2026 | 2.0     | Actualización al estado del repositorio: alcance (Wallet, Caja, cajeros, campañas, analytics), rutas reales, documentos de referencia [2]–[5] creados, primera medición de métricas (5.5), agenda y riesgos actualizados | Alvaro Javier Andrade Ortiz |
 
 ---
 
@@ -20,12 +21,7 @@
 - [2. Referencias](#2-referencias)
 - [3. Gestión](#3-gestión)
   - [3.1 Organización](#31-organización)
-    - [3.1.1 Líneas de Trabajo](#311-líneas-de-trabajo)
-    - [3.1.2 Responsables de las líneas de trabajo](#312-responsables-de-las-líneas-de-trabajo)
   - [3.2 Actividades](#32-actividades)
-    - [3.2.1 Ciclo de vida del software cubierto por el Plan](#321-ciclo-de-vida-del-software-cubierto-por-el-plan)
-    - [3.2.2 Actividades de Calidad a Realizarse](#322-actividades-de-calidad-a-realizarse)
-    - [3.2.3 Relaciones entre las actividades de SQA y la planificación](#323-relaciones-entre-las-actividades-de-sqa-y-la-planificación)
   - [3.3 Responsables](#33-responsables)
 - [4. Atributos de Calidad](#4-atributos-de-calidad)
   - [4.1 Requerimientos de Calidad del Producto a Construir](#41-requerimientos-de-calidad-del-producto-a-construir)
@@ -35,6 +31,7 @@
   - [5.2 Estándar de Implementación](#52-estándar-de-implementación)
   - [5.3 Estándar de verificación y prácticas](#53-estándar-de-verificación-y-prácticas)
   - [5.4 Métricas a Utilizar](#54-métricas-a-utilizar)
+  - [5.5 Estado de las métricas](#55-estado-de-las-métricas)
 - [6. Revisiones y auditorías](#6-revisiones-y-auditorías)
 - [7. Verificación](#7-verificación)
 - [8. Reporte de problemas y acciones correctivas](#8-reporte-de-problemas-y-acciones-correctivas)
@@ -46,13 +43,13 @@
 
 ## 1. Propósito
 
-El objetivo de este plan es definir la calidad del software deseado para **Sellio** y describir cómo valorar esta calidad, estableciendo pautas y actividades que deben desarrollarse para garantizarla. Se identificarán para cada actividad los atributos de calidad relevantes, los métodos de evaluación y sus responsables.
+El objetivo de este plan es definir la calidad del software deseado para **Sellio** y describir cómo valorarla, estableciendo pautas y actividades que deben desarrollarse para garantizarla. Para cada actividad se identifican los atributos de calidad relevantes, los métodos de evaluación y sus responsables.
 
-Además, este plan brinda elementos de apoyo a la gestión del proyecto para realizar verificaciones sobre la adecuación al proceso y así detectar desvíos que puedan resultar en acciones correctivas en etapas tempranas.
+Además, este plan brinda elementos de apoyo a la gestión del proyecto para verificar la adecuación al proceso y así detectar desvíos que puedan resultar en acciones correctivas en etapas tempranas.
 
-**Sellio** es una plataforma de fidelización de clientes para comercios, construida sobre el stack Turborepo + Next.js 14 (App Router) + Supabase + Tailwind CSS + shadcn/ui. El producto permite a los comercios crear tarjetas de membresía digitales (sellos o puntos), gestionar clientes, administrar check-ins y cobrar suscripciones.
+**Sellio** es una plataforma de fidelización para comercios pequeños en Colombia. El comercio diseña su tarjeta de puntos, sus clientes la reciben por QR o link y la guardan en Apple Wallet o Google Wallet sin instalar nada, y el comercio suma y canjea puntos desde el celular en la caja. Está construida con Turborepo + pnpm, Next.js 16 (App Router) + React 19, Supabase (Postgres, Auth, RLS), Tailwind CSS + shadcn/ui, Wompi, Resend y Sentry, desplegada en Vercel.
 
-Este plan abarca las etapas del ciclo de vida relacionadas con: **M2 — Primer Cobro Real**, que comprende las fases de Construcción de Productos de Software (card builder, sistema de puntos, check-in, integración de pagos) y la fase de Presentación al primer cliente comercial. Las etapas de mantenimiento post-lanzamiento no están contempladas en la versión actual, sin embargo, se toman consideraciones acerca del futuro del producto en los atributos de mantenibilidad.
+Este plan cubre el desarrollo de **M2 — First Dollar** y lo construido después sobre esa base: autenticación y roles (dueño y cajero), card builder, clientes y Caja, check-in público, facturación con Wompi, pases de Wallet con campañas, analytics, NPS e importación de clientes. La app iOS nativa del comercio (en planificación) y las etapas de mantenimiento post-lanzamiento no están contempladas en esta versión; sin embargo, sí se toman consideraciones sobre el futuro del producto en los atributos de mantenibilidad.
 
 ---
 
@@ -60,120 +57,123 @@ Este plan abarca las etapas del ciclo de vida relacionadas con: **M2 — Primer 
 
 ```
 [1] ANSI/IEEE Std 730.1-1989, IEEE Standard for Software Quality Assurance Plans.
-[2] Documento "Estándar de Documentación Técnica" — convenciones de naming y estructura de archivos en Sellio.
-[3] Documento "Estándar de Implementación" — convenciones TypeScript/React/Next.js del proyecto.
-[4] Documento "Plan de Verificación y Validación" — estrategia de pruebas unitarias, de integración y E2E.
-[5] Documento "Pautas de Interfaz de Usuario" — identidad visual Sellio: fondo #0D0B09, acento #E8341A, modo oscuro obligatorio.
-[6] PLAN.md — Plan de Proyecto Sellio con roadmap M1–M4.
+[2] Estándar de Documentación Técnica — docs/estandar-documentacion-tecnica.md
+[3] Estándar de Implementación — docs/estandar-implementacion.md
+[4] Plan de Verificación y Validación — docs/plan-verificacion-validacion.md
+[5] Pautas de Interfaz de Usuario — docs/pautas-interfaz-usuario.md
+[6] Plan de Proyecto — PLAN.md (roadmap M1–M4 y criterios de salida)
+[7] Sistema de diseño — DESIGN.md
+[8] Definición de producto — PRODUCT.md
+[9] Guía de contribución — CONTRIBUTING.md
+[10] Retrospectiva de M2 — docs/retros/M2.md
+[11] Checklist de endurecimiento de staging — docs/staging-hardening-checklist.md
 ```
+
+Enlaces: [[2]](estandar-documentacion-tecnica.md) · [[3]](estandar-implementacion.md) · [[4]](plan-verificacion-validacion.md) · [[5]](pautas-interfaz-usuario.md) · [[6]](../PLAN.md) · [[7]](../DESIGN.md) · [[8]](../PRODUCT.md) · [[9]](../CONTRIBUTING.md) · [[10]](retros/M2.md) · [[11]](staging-hardening-checklist.md)
 
 ---
 
 ## 3. Gestión
 
-La gestión del proyecto está a cargo de **Alvaro Javier Andrade Ortiz**, quien actúa simultáneamente como Administrador del Proyecto y Responsable de SQA. Se controla que las actividades se ajusten al plan propuesto y se minimizan posibles desviaciones a través de revisiones periódicas por milestone.
+La gestión del proyecto está a cargo de **Alvaro Javier Andrade Ortiz**, quien actúa simultáneamente como Administrador del Proyecto y Responsable de SQA. Se controla que las actividades se ajusten al plan y se minimizan las desviaciones mediante revisiones al cierre de cada entrega.
+
+Al ser una sola persona quien desarrolla y revisa, la independencia de la revisión se compensa con controles automáticos (CI, lint, pruebas) y con listas de comprobación objetivas en cada revisión ([2] punto 8, [3] punto 12, [5] punto 11).
 
 ### 3.1 Organización
 
 #### 3.1.1 Líneas de Trabajo
 
-A continuación se identifican las distintas líneas de trabajo del proyecto y se analizan los distintos objetivos e interrelaciones. De esta forma, se comprenden las razones que motivan a asegurar la calidad de las mismas e identifican sus principales cometidos.
-
-Las siguientes líneas de trabajo acompañan a todo el ciclo de vida del proyecto:
+Las siguientes líneas de trabajo acompañan todo el ciclo de vida del proyecto:
 
 - **Gestión de Proyecto**
 
-  Su principal objetivo es proveer la planificación del Proyecto, que incluye los objetivos y mecanismos de interacción entre las fases: M1 (Fundación), M2 (Primer Cobro), M3 (Escala), M4 (Monetización). Además, realiza estimaciones, mediciones y analiza la factibilidad del producto. El éxito del proyecto depende en gran medida de una buena Gestión, por lo que se debe prestar especial énfasis en la calidad de esta.
+  Provee la planificación del proyecto, incluidos los objetivos y la interacción entre los milestones: M1 (Validate), M2 (First Dollar), M3 (First Ten) y M4 (First Hundred). Realiza estimaciones, mediciones y analiza la factibilidad. Su regla central (`PLAN.md`): no se avanza de milestone sin cumplir el criterio de salida.
 
 - **Gestión de la Configuración y Control de Cambios**
 
-  Su principal objetivo es identificar, definir y gestionar los elementos del proyecto que deben estar bajo configuración (repositorio Git con Turborepo, ramas, versiones de paquetes, variables de entorno). Es de gran importancia para el desarrollo del proyecto, dado que debe asegurar que no existan inconsistencias en el sistema desarrollado, como por ejemplo conflicto de versiones entre `apps/web` y `packages/*`, o cambios no notificados que rompan la interfaz.
+  Identifica y gestiona los elementos bajo configuración: repositorio Git con Turborepo, ramas y PRs, versiones de paquetes (`pnpm-lock.yaml`), migraciones de base de datos y variables de entorno por ambiente. Debe asegurar que no existan inconsistencias, por ejemplo entre `apps/*` y `packages/*`, entre el esquema y los tipos generados, o entre las variables de CI y las de Vercel.
 
 Además, la línea de trabajo sobre la que está este plan es la **Gestión de Calidad**, que realiza y controla la calidad del proceso y del sistema en desarrollo, asegurando el cumplimiento de las propiedades de calidad identificadas en este plan.
 
-A continuación se identifican las principales líneas de trabajo que transcurren durante el ciclo de vida natural del proyecto:
+Las líneas de trabajo del ciclo de vida natural del proyecto son:
 
 - **Análisis de Requerimientos**
 
-  Su principal objetivo es establecer y mantener un contrato con el cliente comercial que especifique qué debe hacer el sistema a construir; además define el alcance del producto. Proporciona mediante distintos productos (Especificación de Requerimientos, Modelo de Casos de Uso, Alcance del Sistema de Software) la base para las demás disciplinas.
+  Establece qué debe hacer el sistema y su alcance, a partir de la validación con comercios (M1) y del feedback del primer cliente. Sus productos son `PLAN.md` (tickets `MX.Y-ZZ`), `PRODUCT.md` y los planes de implementación.
 
 - **Diseño**
 
-  Su principal objetivo es, a partir de los requerimientos, diseñar lo que debe ser el sistema, definiendo de esta manera una arquitectura para el mismo. En Sellio esto abarca la arquitectura Turborepo multi-app, el modelo de datos en Supabase (PostgreSQL), y los patrones de componentes React/Next.js.
+  Define la arquitectura a partir de los requerimientos: monorepo con dos apps y paquetes compartidos, modelo de datos en Supabase con RLS, abstracción de pagos, web service de Wallet y sistema de diseño (`DESIGN.md`). Las decisiones costosas de revertir se registran como ADR.
 
 - **Implementación**
 
-  Su principal objetivo es implementar los distintos módulos que luego se integran para formar el sistema. Los módulos principales son: `apps/web` (dashboard del comercio), `apps/cards` (tarjeta pública del cliente), `packages/database` (repositorios Supabase), `packages/payments` (integración Wompi). Además, efectúa la verificación unitaria de los componentes desarrollados.
+  Implementa los módulos que forman el sistema: `apps/web` (dashboard del comercio, landing, onboarding, admin), `apps/cards` (tarjeta pública, check-in, web service de Wallet), `packages/db` (clientes Supabase, repositorios, Wallet), `packages/domain` (lógica pura), `packages/payments` (Wompi), `packages/emails` y `packages/ui`. Efectúa además la verificación unitaria de lo que construye.
 
 - **Verificación**
 
-  Su principal objetivo es verificar la correcta interacción e integración de los componentes del sistema y verificar que todos los requerimientos definidos en el Alcance hayan sido correctamente implementados. Debe identificar, comunicar y asegurar que los defectos sean corregidos antes de la liberación de cada milestone.
+  Verifica la integración de los componentes y que los requerimientos del alcance estén implementados. Identifica, comunica y asegura que los defectos se corrijan antes de liberar cada entrega.
 
 #### 3.1.2 Responsables de las líneas de trabajo
 
-El equipo de trabajo puede observarse en el documento `PLAN.md`. A continuación se identifican los responsables según las distintas líneas de trabajo:
-
-| Línea de Trabajo | Responsable |
-|---|---|
-| Gestión de Proyecto | Alvaro Javier Andrade Ortiz |
+| Línea de Trabajo                                 | Responsable                 |
+| ------------------------------------------------ | --------------------------- |
+| Gestión de Proyecto                              | Alvaro Javier Andrade Ortiz |
 | Gestión de la Configuración y Control de Cambios | Alvaro Javier Andrade Ortiz |
-| Análisis de Requerimientos | Alvaro Javier Andrade Ortiz |
-| Diseño | Alvaro Javier Andrade Ortiz |
-| Implementación | Alvaro Javier Andrade Ortiz |
-| Verificación (SQA) | Alvaro Javier Andrade Ortiz |
+| Análisis de Requerimientos                       | Alvaro Javier Andrade Ortiz |
+| Diseño                                           | Alvaro Javier Andrade Ortiz |
+| Implementación                                   | Alvaro Javier Andrade Ortiz |
+| Verificación (SQA)                               | Alvaro Javier Andrade Ortiz |
 
 ### 3.2 Actividades
 
 #### 3.2.1 Ciclo de vida del software cubierto por el Plan
 
-A continuación se identifican los distintos productos de las etapas mencionadas en el punto anterior, los cuales estarán bajo revisiones de calidad.
+Productos que estarán bajo revisiones de calidad:
 
 **Gestión del Proyecto**
 
-- PLAN.md — Plan de Proyecto
-- Informe de Situación por Milestone
-- Documento de Riesgos
-- Calendario de Entregas por Milestone
+- `PLAN.md` — Plan de Proyecto
+- `docs/retros/MX.md` — Retrospectivas por milestone
+- `docs/adr/*` — Registro de decisiones
+- Informe de situación al cierre de cada entrega (sección 5.5 de este plan)
 
 **Configuración y Control de Cambios**
 
-- Configuración de Turborepo (`turbo.json`, `pnpm-workspace.yaml`)
-- Gestión de ramas Git y convenciones de commits (`commitlint.config.js`)
-- Variables de entorno por ambiente (`.env.local`, Vercel Env)
-- Informe de dependencias y versiones (`pnpm-lock.yaml`)
+- `turbo.json`, `pnpm-workspace.yaml`, `pnpm-lock.yaml`
+- `.github/workflows/ci.yml`, `commitlint.config.js`, configuración de husky y lint-staged
+- `.env.example` y `scripts/check-env.mjs`
+- Migraciones en `packages/db/supabase/migrations/`
 
 **Requerimientos y Análisis**
 
-- Especificación de Requerimientos por Milestone
-- Modelos de Casos de Uso (comercio y cliente final)
-- Alcance del Sistema por Fase
-- Glosario del dominio (membresía, sello, puntos, check-in, slug)
+- `PLAN.md` (tickets y criterios de salida)
+- `PRODUCT.md` (usuarios, capacidades, límites y terminología)
+- Planes de implementación en `docs/superpowers/plans/`
 
 **Diseño**
 
-- Descripción de la Arquitectura (Turborepo multi-app)
-- Modelo de Datos Supabase (esquemas, migraciones, RLS policies)
-- Arquitectura de Componentes React (card-renderer, card-form, BuilderState)
+- `DESIGN.md` — Sistema de diseño
+- ADR 0001 y 0002 — Decisiones fundacionales y post-MVP
+- Modelo de datos (migraciones + `packages/db/src/types.ts`)
+- Arquitectura del card builder (`card-renderer.tsx`, `card-form.tsx`, `BuilderState`)
 
 **Implementación**
 
-- Estándar de Implementación (TypeScript strict, naming conventions)
-- Plan de Desarrollo por Milestone
-- Código fuente revisado: `card-renderer.tsx`, `card-form.tsx`, `customer.actions.ts`, `packages/database`
-- Notas de Versión por Milestone
+- [3] Estándar de Implementación
+- Código fuente: con prioridad `card-form.tsx`, `card-renderer.tsx`, Server Actions (`apps/web/src/actions/**`), `apps/web/src/proxy.ts`, webhook de Wompi, web service de Wallet y repositorios de `packages/db`
+- Runbooks de `docs/runbooks/`
 
 **Verificación**
 
-- Plan de Verificación y Validación
-- Registro de Pruebas Unitarias
-- Registro de Verificación / Reporte de Pruebas
-- Modelo de Casos de Prueba (flujos críticos: registro comercio, creación de tarjeta, check-in cliente, cobro Wompi)
+- [4] Plan de Verificación y Validación (con el Modelo de Casos de Prueba y el Registro de Verificación)
+- Pruebas unitarias e integración (`*.test.ts`) y E2E (`tests/e2e/*.spec.ts`)
+- `docs/staging-hardening-checklist.md` y `docs/runbooks/security-checklist.md`
 
 #### 3.2.2 Actividades de Calidad a Realizarse
 
-Las tareas a ser llevadas a cabo deberán reflejar las evaluaciones a realizar, los estándares, los productos a revisar, los procedimientos a seguir en la elaboración de los distintos productos y los procedimientos para informar de los defectos detectados a sus responsables y realizar el seguimiento de los mismos hasta su corrección.
+Las tareas reflejan las evaluaciones a realizar, los estándares, los productos a revisar, los procedimientos de elaboración y los procedimientos para informar los defectos a sus responsables y darles seguimiento hasta su corrección.
 
-Las actividades que se realizarán son:
+Las actividades son:
 
 1. Revisar cada producto
 2. Revisar el ajuste al proceso
@@ -182,60 +182,54 @@ Las actividades que se realizarán son:
 
 **3.2.2.1 Revisar cada producto**
 
-En esta actividad se revisan los productos que se definieron como claves para verificar en el Plan de Calidad.
+Se revisan los productos definidos como clave en 3.2.1 contra los estándares [2], [3] y [5], usando sus listas de comprobación.
 
-Se debe verificar que no queden correcciones sin resolver en los informes de revisión previos; si se encuentra alguna no resuelta, debe ser incluida en la siguiente revisión. Se revisan los productos contra los estándares.
+Antes de cada revisión se verifica que no queden correcciones sin resolver de revisiones anteriores; si las hay, se incluyen en la revisión. Las desviaciones se identifican, documentan y siguen hasta verificar su corrección.
 
-Se debe identificar, documentar y seguir la pista a las desviaciones encontradas y verificar que se hayan realizado las correcciones.
-
-Como salida se obtiene el Informe de Revisión de SQA, que debe ser distribuido al responsable del producto (Alvaro Javier Andrade Ortiz) y se debe asegurar que es consciente de las desviaciones o discrepancias encontradas.
+Como salida se obtiene el Informe de Revisión de SQA, registrado como GitHub Issue con etiqueta `quality` (sección 8).
 
 **3.2.2.2 Revisar el ajuste al proceso**
 
-En esta actividad se revisan los productos que se definieron como claves para verificar el cumplimiento de las actividades definidas en el proceso. Con el fin de asegurar la calidad en el producto final del desarrollo, se deben llevar a cabo revisiones sobre los productos durante todo el ciclo de vida del software.
+Se verifica que las actividades definidas en el proceso se hayan cumplido: tickets de `PLAN.md` cerrados con su evidencia, PRs con CI en verde, migraciones con RLS, ADR para decisiones que lo requieren y retrospectiva al cierre del milestone.
 
-Se debe recoger la información necesaria de cada producto, buscando hacia atrás los productos previos que deberían haberse generado, para poder establecer los criterios de revisión y evaluar si el producto cumple con las especificaciones.
-
-Esta información se obtiene de los siguientes documentos: `PLAN.md`, Plan de la Iteración del Milestone correspondiente, Plan de Verificación.
-
-Antes de comenzar, se debe verificar en los informes de revisión previos que todas las desviaciones fueron corregidas; si no es así, las faltantes se incluyen para ser evaluadas.
-
-Como salida se obtiene el Informe de Revisión de SQA correspondiente a la evaluación de ajuste al proceso.
+La información se toma de `PLAN.md`, del historial de Git y PRs, y de [4]. Antes de comenzar se verifica en los informes previos que las desviaciones fueron corregidas.
 
 **3.2.2.3 Realizar Revisión Técnica Formal (RTF)**
 
-El objetivo de la RTF es descubrir errores en la función, la lógica o la implementación de cualquier producto del software, verificar que satisface sus especificaciones, que se ajusta a los estándares establecidos, señalando las posibles desviaciones detectadas. Es un proceso de revisión riguroso cuyo objetivo es detectar lo antes posible los posibles defectos o desviaciones en los productos que se van generando a lo largo del desarrollo.
+La RTF busca errores en la función, la lógica o la implementación de un producto, verifica que satisface sus especificaciones y que se ajusta a los estándares. Se reserva para productos de especial importancia por su riesgo:
 
-La RTF se aplica en Sellio principalmente a: `card-renderer.tsx` (lógica de plantillas), `card-form.tsx` (estado del builder), `customer.actions.ts` (server actions con acceso a BD), y las migraciones de Supabase.
+- `card-form.tsx` (2.662 líneas) y `card-renderer.tsx` (1.422 líneas): núcleo del builder.
+- `apps/web/src/proxy.ts`: autenticación, roles y bloqueo por trial.
+- Server Actions de puntos, Caja y campañas.
+- Webhook de Wompi y `packages/payments`.
+- Web service de Wallet (`apps/cards/src/app/api/wallet/**`) y push APNs (`packages/db/src/apple-wallet.ts`).
+- Toda migración que cree tablas o funciones `SECURITY DEFINER`.
 
-El resultado de esta revisión se plasmará en un informe de RTF registrado en el sistema de issues de GitHub.
+La RTF dura como máximo dos horas, se prepara con la lista IMP de [3] (y PIU de [5] si hay UI) y su resultado se registra en un informe de RTF (GitHub Issue `quality`).
 
 **3.2.2.4 Asegurar que las desviaciones son documentadas**
 
-Las desviaciones encontradas en las actividades y en los productos deben ser documentadas y ser manejadas de acuerdo a un procedimiento establecido.
-
-Se debe chequear que el responsable modifique los planes cada vez que sea necesario, basado en las desviaciones encontradas. Toda desviación de importancia se registra como un GitHub Issue etiquetado con `quality`.
+Las desviaciones encontradas en actividades y productos se documentan como GitHub Issues con etiqueta `quality` y su prioridad (`critical`, `high`, `medium`, `low`). Se verifica que el responsable actualice los planes y documentos afectados cuando la desviación lo requiera (un documento desactualizado es en sí una desviación, [2] punto 7).
 
 #### 3.2.3 Relaciones entre las actividades de SQA y la planificación
 
-La relación entre las actividades de Calidad y el Plan de Gestión se describe a continuación. La agenda de revisiones está definida en el punto 6.4.
-
-| Actividad | Milestone / Semana |
-|---|---|
-| Elaboración del Plan de Calidad | M2 — Semana 1 |
-| Evaluar y ajustar el Plan de SQA | M2 — al cierre de cada sub-milestone |
-| Evaluar la calidad de los entregables | M2.3, M2.4, M2.5 |
-| Revisar el ajuste al proceso | Cada cierre de sub-milestone M2 |
-| Revisión Técnica Formal (RTF) | Al completar módulos críticos |
-| Realizar el informe final de calidad | Al cerrar M2 completo |
+| Actividad                                        | Momento                       | Estado al 03/12/2026                |
+| ------------------------------------------------ | ----------------------------- | ----------------------------------- |
+| Elaboración del Plan de Calidad                  | M2, semana 1                  | Hecho (v1.0, 20/05/2026)            |
+| Creación de los documentos de referencia [2]–[5] | Antes de la primera RTF       | Hecho (03/12/2026)                  |
+| Evaluar y ajustar el Plan de SQA                 | Al cierre de cada entrega     | Hecho (v2.0)                        |
+| Primera medición de métricas                     | Con [4] creado                | Hecho (sección 5.5)                 |
+| Evaluar la calidad de los entregables            | Por entrega                   | Pendiente: sin informes registrados |
+| Revisar el ajuste al proceso                     | Al cierre de cada entrega     | Pendiente                           |
+| Revisión Técnica Formal (RTF)                    | Módulos de 3.2.2.3            | Pendiente: ninguna registrada       |
+| Auditoría funcional de M2                        | Antes de declarar M2 cumplido | Pendiente                           |
+| Informe final de calidad de M2                   | Al cerrar M2                  | Pendiente                           |
 
 ### 3.3 Responsables
 
-El responsable de llevar a cabo los controles de calidad es **Alvaro Javier Andrade Ortiz**, en su rol de Responsable de SQA.
+El responsable de los controles de calidad es **Alvaro Javier Andrade Ortiz**, como Responsable de SQA.
 
-Luego de las revisiones de cada producto, se solicitará la atención del responsable del mismo para su corrección y comunicación de las acciones tomadas.
-
-En el caso de las RTF, el responsable de SQA elabora un informe que incluya las acciones correctivas que deben ser tomadas para solucionar los problemas o desviaciones detectados. Toda acción correctiva queda registrada como GitHub Issue con etiqueta `quality`.
+Tras cada revisión se registra el informe con las acciones correctivas y se planifica la verificación de su cumplimiento. Los responsables de cada producto por línea de trabajo están definidos en 3.1.2 y 3.2.1.
 
 ---
 
@@ -243,113 +237,91 @@ En el caso de las RTF, el responsable de SQA elabora un informe que incluya las 
 
 ### 4.1 Requerimientos de Calidad del Producto a Construir
 
-Los requerimientos de calidad del producto a construir son considerados dentro de atributos específicos del software que tienen incidencia sobre la calidad en el uso y se detallan a continuación. Cada uno de estos atributos debe cumplir con las normas y regulaciones aplicables.
+Los requerimientos de calidad se expresan como atributos del software con incidencia en la calidad en uso. Cada atributo debe cumplir las normas y regulaciones que le apliquen (en particular, tratamiento de datos personales de los clientes finales).
 
 ---
 
 **Funcionalidad**
 
 **Adecuación a las necesidades.**
-El producto a construir debe satisfacer las necesidades del comercio cliente y de los usuarios finales (clientes del comercio). Este aspecto debe darse en todo el producto: creación de tarjetas, gestión de clientes, acumulación de puntos/sellos, check-in y cobro de suscripción.
+El producto debe satisfacer las necesidades del comercio (crear su tarjeta, sumar y canjear puntos en la caja, ver quién vuelve, enviar campañas) y del cliente final (registrarse con el QR, ver sus puntos, guardar la tarjeta en su Wallet), con los límites de cada plan (Basic, Elite, Enterprise).
 
 **Interoperabilidad.**
-El sistema interoperará con los siguientes sistemas externos: **Supabase** (base de datos y autenticación), **Wompi** (pasarela de pagos Colombia), **Vercel** (hosting y edge functions). Se deben utilizar e implementar las interfaces definidas por cada proveedor, en especial en la comunicación con los webhooks de Wompi y las RLS policies de Supabase.
+El sistema interopera con **Supabase** (datos y autenticación, incluido Google OAuth), **Wompi** (checkout firmado y webhooks), **Apple Wallet** (pases `.pkpass`, web service de registro y push APNs), **Google Wallet** (pases y mensajes), **Resend** (correo), **Sentry** (errores) y **Vercel** (hosting). Debe respetar los protocolos que cada proveedor define, en especial la verificación de firmas de Wompi y el web service de Apple.
+
+**Seguridad.**
+Cada comercio solo accede a sus datos (RLS en todas las tablas con datos de usuario), el cajero solo a Caja y Clientes, los secretos nunca llegan al cliente, las redirecciones se validan y los endpoints públicos tienen límite de intentos ([3] punto 7).
 
 ---
 
 **Confiabilidad**
 
 **Tolerancia a faltas.**
-El sistema debe responder de manera aceptable ante faltas en la programación. Especialmente críticos son: el flujo de check-in público (`/check-in/[orgSlug]`) con rate limiting de 30 minutos, y el webhook de Wompi que no debe procesar pagos duplicados. Este aspecto debe ser considerado en todo el producto a construir.
+El sistema debe responder de forma aceptable ante fallas: el webhook de Wompi no procesa dos veces un pago y no pierde reintentos; las rutas de Wallet responden 503 claro (no 500) si falta configuración; el push APNs nunca rompe la acción que lo dispara; el check-in limita reintentos.
 
 **Disponibilidad.**
-El sistema debe estar disponible para los clientes finales en todo momento, dado que la tarjeta pública (`apps/cards`) es el punto de interacción principal. Se deben contemplar estrategias de manejo de errores y fallbacks para el caso de indisponibilidad de Supabase.
+La tarjeta pública y el check-in (`apps/cards`) son el punto de contacto con el cliente final y deben estar disponibles siempre que el local esté abierto. Meta de M2: uptime mayor a 99%.
 
 ---
 
 **Usabilidad**
 
-Desde el punto de vista de la Usabilidad, el producto tiene dos perfiles de usuario claramente diferenciados: el **comercio** (que usa el dashboard `apps/web`) y el **cliente final** (que usa la tarjeta pública `apps/cards`).
+El producto tiene usuarios con contextos muy distintos ([5] punto 3): el comercio y el cajero en el mostrador desde el celular, y el cliente final sin cuenta ni app.
 
-- **Comprensible**
-  La interfaz del dashboard debe ser intuitiva para dueños de comercios sin formación técnica. La identidad visual oscura (#0D0B09, #E8341A) debe mantenerse consistente en todas las pantallas. La interfaz pública del cliente debe ser mínima y enfocada en la tarjeta de membresía.
-
-- **Aprendible**
-  El comercio debe poder crear su primera tarjeta de fidelización sin asistencia, siguiendo el flujo: Setup → Builder → Publicar. La experiencia de onboarding guiado es un atributo de calidad prioritario para el M2.5.
-
-- **Operable**
-  La tarjeta pública debe ser plenamente funcional en dispositivos móviles (responsive). El card builder debe funcionar correctamente en pantallas de escritorio.
+- **Comprensible** — interfaz sin jerga técnica, en español de Colombia, con la identidad visual de Sellio como prioridad número 1 ([5]).
+- **Aprendible** — el comercio crea y publica su tarjeta sin ayuda; meta de onboarding de menos de 1 hora sin intervención del fundador.
+- **Operable** — lo de la caja (buscar cliente, sumar, canjear) sale rápido, a una mano, con áreas táctiles de 44px y contraste AA.
 
 ---
 
 **Mantenibilidad**
 
-Este aspecto de calidad es fundamental dado que el producto de software debe ser capaz de recibir modificaciones luego de su entrega para agregar características que no estaban dentro del alcance del M2, y se espera que el desarrollo continúe hacia M3 y M4.
+Fundamental, porque el producto debe evolucionar hacia M3 y M4 (más comercios, app iOS del comercio) sin reescribirse.
 
-Es por ello que se identifican los siguientes atributos dentro de este:
+- **Analizable** — código comprensible al retomarlo después de una pausa.
+- **Modificable** — agregar apps o paquetes sin afectar los existentes.
+- **Estable** — sin efectos inesperados después de un cambio; en especial, cambios en `card-renderer.tsx` no deben romper `CardFromDesign`, el builder ni los pases.
+- **Verificable** — cada módulo puede probarse de forma aislada.
+- **Evolucionabilidad** — nuevos tipos de tarjeta y canales sin reescribir el builder.
 
-- **Analizable** — el código debe ser comprensible para el responsable del proyecto al retomarlo tras interrupciones.
-- **Modificable** — la arquitectura Turborepo debe permitir agregar nuevas apps y packages sin afectar los existentes.
-- **Estable** — no se producen efectos inesperados luego de modificaciones; en especial, los cambios en `card-renderer.tsx` no deben romper `CardFromDesign` ni el builder.
-- **Verificable** — cada módulo debe poder ser probado de forma aislada.
-- **Evolucionabilidad** — el sistema de tarjetas debe poder extenderse con nuevos tipos (más allá de sellos y puntos) sin reescribir el card builder.
-
-Estos aspectos deben ser cuidados en todo el producto, prestando especial atención al código generado en `card-form.tsx` (actualmente ~2100 líneas) y en los repositorios de `packages/database`.
+Se presta especial atención a `card-form.tsx`, que pasó de ~2.100 líneas (mayo) a 2.662, y a la duplicación de acceso a datos fuera de los repositorios (5.5).
 
 ### 4.2 Documentación
 
-A continuación se establece la documentación necesaria para asegurar una buena calidad en las distintas áreas del ciclo del proyecto, además de explicitar los criterios de las revisiones.
-
 #### 4.2.1 Documentación mínima requerida
-
-La documentación mínima es la requerida para asegurar que la implementación logrará satisfacer los requerimientos.
 
 **4.2.1.1 Especificación de requerimientos del software**
 
-El documento de especificación de requerimientos deberá describir, de forma clara y precisa, cada uno de los requerimientos esenciales del software además de las interfaces externas (Supabase, Wompi, Vercel).
+Está repartida entre `PLAN.md` (tickets y criterios de salida por milestone) y `PRODUCT.md` (usuarios, capacidades, límites y terminología). Debe ser:
 
-La especificación debe:
-- Ser completa: externamente respecto al alcance acordado por milestone, e internamente sin elementos sin especificar.
-- Ser consistente: no pueden haber elementos contradictorios entre milestones.
-- Ser no ambigua: todo término referido al área de aplicación debe estar definido en el glosario del dominio (membresía, sello, puntos, slug, check-in, organización).
-- Ser verificable: debe ser posible verificar, siguiendo un método definido, si el producto final cumple o no con cada requerimiento.
-- Incluir requerimientos de calidad del producto a construir.
+- Completa: externamente respecto al alcance de cada milestone, e internamente sin elementos sin especificar.
+- Consistente: sin contradicciones entre `PLAN.md`, `PRODUCT.md` y lo implementado.
+- No ambigua: términos del dominio definidos en la terminología de `PRODUCT.md`.
+- Verificable: cada requerimiento crítico tiene al menos un caso en el Modelo de Casos de Prueba de [4].
 
 **4.2.1.2 Descripción del diseño del software**
 
-El documento de diseño especifica cómo el software será construido para satisfacer los requerimientos. Deberá describir los componentes y subcomponentes del diseño del software, incluyendo interfaces internas entre `apps/web`, `apps/cards` y `packages/*`.
-
-El diseño debe:
-- Corresponder a los requerimientos a incorporar: todo elemento del diseño debe contribuir a algún requerimiento, y la implementación de todo requerimiento debe estar contemplada en por lo menos un elemento del diseño.
-- Ser consistente con la calidad del producto.
+ADR 0001 y 0002, `PLAN.md` parte II (arquitectura), `DESIGN.md` y las migraciones. El diseño debe corresponder a los requerimientos (todo elemento contribuye a uno y todo requerimiento está contemplado en al menos un elemento) y ser consistente con la calidad del producto.
 
 **4.2.1.3 Plan de Verificación & Validación**
 
-El Plan de V&V deberá identificar y describir los métodos a ser utilizados en:
-- La verificación de que los requerimientos descritos en el documento de requerimientos son implementados en el diseño y que el diseño está implementado en código.
-- La validación de que el código, cuando es ejecutado, se adecua a los requerimientos (flujos críticos: creación de tarjeta, check-in, acumulación de puntos, cobro Wompi).
+[4] identifica los métodos para verificar que los requerimientos están en el diseño y el diseño en el código, y para validar que el código ejecutado responde a los requerimientos (flujos críticos y criterios de salida de M2).
 
 **4.2.1.4 Reportes de Verificación & Validación**
 
-Estos documentos deben especificar los resultados de la ejecución de los procesos descritos en el Plan de V&V. Se registran como GitHub Issues cerrados con etiqueta `verified` o como comentarios en los Pull Requests correspondientes.
+Se registran en el punto 10 de [4] (Registro de Verificación), uno por ejecución, con fecha y commit.
 
 **4.2.1.5 Plan de Gestión de Configuración**
 
-El Plan de Gestión de Configuración debe contener métodos para identificar componentes de software, controlar e implementar cambios, y registrar y reportar el estado de los cambios implementados. En Sellio esto incluye la política de ramas Git, convenciones de commits (definidas en `commitlint.config.js`) y manejo de variables de entorno por ambiente.
+Definido por `CONTRIBUTING.md`, los puntos 8 y 11 de [3] y `docs/runbooks/deployment.md`: ramas, Conventional Commits, PR con CI, migraciones en la carpeta canónica y variables de entorno por ambiente.
 
 #### 4.2.2 Otros documentos
 
-**4.2.2.1 Plan de Proyecto**
+**4.2.2.1 Plan de Proyecto** — `PLAN.md`: visión, mercado, milestones con criterios de salida, arquitectura, plan de ejecución, operación y riesgos.
 
-El `PLAN.md` debe describir la planificación de forma completa del proyecto, de manera que pueda desarrollarse de forma controlada. Debe analizar su factibilidad, definir el alcance, describir las actividades de gestión que deben ser llevadas a cabo durante el proceso de desarrollo, definir mecanismos de control y ajuste para las distintas áreas del proyecto, establecer las líneas de trabajo, distribución de recursos humanos junto con sus responsabilidades y cronograma de trabajo. Además debe analizar los riesgos del proyecto con estrategias de mitigación, controles y planes de contingencia.
+**4.2.2.2 Plan de Desarrollo** — los sprints y tickets de `PLAN.md` y los planes de implementación en `docs/superpowers/plans/`.
 
-**4.2.2.2 Plan de Desarrollo por Milestone**
-
-El plan de desarrollo debe describir la planificación de forma completa de cada fase de desarrollo del sistema de software, describiendo las actividades que se realizarán, su duración y quiénes son los responsables.
-
-**4.2.2.3 Pautas de Interfaz de Usuario**
-
-Este documento debe contener el relevamiento de las necesidades del cliente comercial en cuanto a la interfaz de usuario. Debe cumplir los atributos de usabilidad y amigabilidad de acuerdo a la identidad visual Sellio: fondo oscuro obligatorio (#0D0B09), color de acento (#E8341A), tipografías definidas en el card builder, y compatibilidad con dispositivos móviles para la tarjeta pública.
+**4.2.2.3 Pautas de Interfaz de Usuario** — [5], derivado de `DESIGN.md` y `PRODUCT.md`.
 
 ---
 
@@ -357,100 +329,100 @@ Este documento debe contener el relevamiento de las necesidades del cliente come
 
 ### 5.1 Estándar de documentación
 
-**Estándar de Documentos en General**
-
-Para la elaboración de los documentos se utilizarán archivos Markdown (`.md`) ubicados en el directorio `/docs` del repositorio. En ellos se definen:
-
-- Fuente de render: cualquier visor Markdown compatible con CommonMark / GitHub Flavored Markdown.
-- Cada documento debe contar con un encabezado al principio que debe contener:
-  - Título explicativo del contenido del documento
-  - Versión del documento
-  - Historial de versiones: número de versión, fecha, descripción de la modificación, responsable
-- Índice del contenido con anclas a secciones.
-- Es deseable que incluya al comienzo cuál es el objetivo del documento.
-
-**Estándar de Documentación Técnica**
-
-Por documentación técnica se entiende: diagramas de arquitectura, modelo de datos Supabase, diagramas de componentes React, flujos de API. Se utilizará Mermaid para diagramas embebidos en Markdown, y el esquema de base de datos se documenta mediante las migraciones de Supabase en `/packages/database/migrations`.
+Definido en [2]: Markdown en el repositorio, ubicación por tipo de documento, encabezado con versión e historial para los documentos del sistema de calidad, diagramas en Mermaid y modelo de datos tomado de las migraciones.
 
 ### 5.2 Estándar de Implementación
 
-Como ya se ha mencionado, el producto de software a construir debe ser mantenible, comprensible y evolucionable. Es por ello que se deben seguir las siguientes convenciones de implementación:
+Definido en [3]. Sus puntos principales son:
 
-- **TypeScript strict mode** habilitado en todos los packages y apps.
-- **Naming conventions**: componentes en PascalCase, funciones y variables en camelCase, constantes en UPPER_SNAKE_CASE, archivos de componentes en kebab-case.
-- **Server Actions**: toda operación de escritura a base de datos debe realizarse a través de Server Actions en `*.actions.ts`, nunca directamente desde componentes cliente.
-- **Repository pattern**: toda operación a Supabase debe pasar por los repositorios definidos en `packages/database`, nunca llamar al cliente Supabase directamente desde `apps/`.
-- **Identidad visual**: todo componente de UI que muestre la tarjeta o el dashboard del comercio debe respetar el fondo oscuro (#0D0B09) y el acento (#E8341A). No se admiten fondos blancos o claros en el card builder ni en el dashboard principal.
-- **Gradientes**: toda construcción de gradientes debe pasar por la función `buildGradientBg` en `card-renderer.tsx`, nunca construir strings CSS de gradiente ad-hoc en otros componentes.
-
-Las convenciones de implementación completas se definen en el documento "Estándar de Implementación" y se solicita especial atención del mismo por parte del equipo de desarrollo.
+- Nomenclatura (punto 3): archivos en kebab-case, funciones con verbo, booleanos con prefijo, `snake_case` en SQL.
+- Estructura (punto 4): `packages/domain` sin I/O; los packages no importan de las apps.
+- Acceso a datos (punto 5): entidades del núcleo por repositorios de `packages/db`; escrituras solo en Server Actions o Route Handlers; excepciones documentadas (proxy, webhooks, Wallet, analítica agregada).
+- TypeScript (punto 6): `strict`, sin `any` ni `console.log`.
+- Seguridad (punto 7) y migraciones (punto 8).
+- Interfaz (punto 9): tokens del tema y `buildGradientBg` para todo gradiente de tarjeta.
 
 ### 5.3 Estándar de verificación y prácticas
 
-Se utilizarán las prácticas definidas en el documento "Plan de Verificación y Validación". Para Sellio se identifican los siguientes niveles de prueba:
-
-- **Pruebas Unitarias**: funciones puras de cálculo de puntos (`calculate.ts`, `sign.ts`) y utilidades de `packages/`.
-- **Pruebas de Integración**: flujos críticos contra Supabase (añadir puntos, crear membresía, check-in con rate limiting).
-- **Pruebas E2E**: flujo completo de creación de tarjeta en el builder y flujo de check-in del cliente final.
+Definido en [4]. Niveles: estático (ESLint, TypeScript, Prettier, commitlint), unitario e integración de rutas (Vitest), extremo a extremo (Playwright), verificación manual guiada en staging y RTF. CI ejecuta lint, typecheck, test y build en cada PR a `main`.
 
 ### 5.4 Métricas a Utilizar
 
-A continuación se definen las métricas a utilizar para medir el cumplimiento de los atributos de calidad definidos en el punto 4.
+Las métricas miden el cumplimiento de los atributos de calidad del punto 4.
 
 #### 5.4.1 Métricas de Adecuación al Estándar de Implementación
 
-En las revisiones del código mediante las Revisiones Técnicas Formales se prestará especial énfasis en el cumplimiento de los estándares de implementación definidos en la sección 5.2. Se realizará un análisis exhaustivo de los ítems definidos en el documento.
-
-Se espera que los siguientes indicadores se cumplan en un cien por ciento; de lo contrario, se solicitarán acciones correctivas para alcanzar el nivel de satisfacción deseado.
+Se evalúan en las RTF y, cuando es posible, de forma automática. Se espera un cumplimiento del cien por ciento; de lo contrario se solicitan acciones correctivas.
 
 **Métrica de Adecuación a la Nomenclatura**
 
-Sea **N** la cantidad total de identificadores definidos en el desarrollo del Sistema (variables, funciones, componentes, archivos) y llamemos **C** a la cantidad de identificadores que cumplen con los estándares de naming definidos en la sección 5.2.
+Sea **N** la cantidad total de identificadores definidos en el sistema (archivos, funciones, componentes, tipos) y **C** la cantidad que cumple el punto 3 de [3].
 
 > **Porcentaje de Adecuación a la Nomenclatura = (C / N) × 100**
 
 **Métrica de Adecuación a las Convenciones de Acceso a Datos**
 
-Sea **N** la cantidad total de operaciones de lectura/escritura a Supabase en el código fuente y llamemos **C** a la cantidad de operaciones que pasan correctamente por el Repository Pattern (`packages/database`) y/o Server Actions (`*.actions.ts`).
+Sea **N** la cantidad de archivos de `apps/` que acceden a Supabase y **C** la cantidad que lo hace solo a través de los repositorios de `packages/db` o que está en la lista de excepciones del punto 5.2 de [3].
 
 > **Porcentaje de Adecuación a las Convenciones de Acceso a Datos = (C / N) × 100**
 
 **Métrica de Adecuación a la Identidad Visual**
 
-Sea **N** la cantidad total de componentes de UI que renderizan tarjetas o pantallas del dashboard y llamemos **C** a la cantidad de componentes que respetan la paleta de colores definida (fondo oscuro, acento #E8341A, sin fondos claros no autorizados).
+Sea **N** la cantidad de componentes que renderizan tarjetas o pantallas del panel y **C** la cantidad que usa tokens del tema (o valores fijos donde corresponde) y construye gradientes de tarjeta solo con `buildGradientBg`.
 
 > **Porcentaje de Adecuación a la Identidad Visual = (C / N) × 100**
 
 #### 5.4.2 Métrica de Adecuación a Pautas de Interfaz de Usuario
 
-El documento de "Pautas de Interfaz de Usuario" define las políticas de interfaz a ser utilizadas teniendo en cuenta los tipos de usuarios (comercio y cliente final), la identidad de marca Sellio y el conjunto de patrones shadcn/ui con tema oscuro.
+Sea **N** la cantidad de pantallas revisadas y **C** la cantidad que cumple todos los criterios aplicables de la lista PIU ([5] punto 11).
 
-Se espera un cumplimiento del cien por ciento de estas pautas; de lo contrario, se solicitarán acciones correctivas para llegar al nivel de satisfacción deseado.
+> **Porcentaje de Adecuación a Pautas de Interfaz = (C / N) × 100**
+
+Se espera el cien por ciento; de lo contrario se solicitan acciones correctivas.
 
 #### 5.4.3 Métrica del Cubrimiento de las Pruebas
 
-Se realizarán pruebas Unitarias, de Integración y E2E, por lo que este punto tiene el objetivo de cuantificar la cantidad de pruebas realizadas sobre el total, lo cual nos sugiere una noción de verificación del sistema.
+Sea **N** la cantidad de casos del Modelo de Casos de Prueba de [4] (punto 5) y **C** la cantidad de casos con prueba automatizada.
 
-Sea **N** la cantidad total de pruebas a desarrollar según el Plan de V&V y llamemos **C** a la cantidad de pruebas efectivamente realizadas.
-
-> **Porcentaje de Cubrimiento de las Pruebas de Milestone = (C / N) × 100**
+> **Porcentaje de Cubrimiento de las Pruebas = (C / N) × 100**
 
 #### 5.4.4 Métrica del Desempeño de las Pruebas contra Versión Anterior
 
-Este punto nos permitirá tener la noción de cuántos se han corregido los errores detectados en las pruebas de un milestone anterior.
+Sea **N** la cantidad de defectos registrados (issues `quality`) en la entrega X y **C** la cantidad de esos defectos corregidos en la entrega X+1.
 
-Sea **N** la cantidad total de errores detectados en el Milestone X del Sistema y llamemos **C** a la cantidad de errores arreglados en el Milestone X+1 del Sistema.
-
-> **Porcentaje del Desempeño de las Pruebas contra Versión Anterior = (C / N) × 100**
+> **Porcentaje del Desempeño contra Versión Anterior = (C / N) × 100**
 
 #### 5.4.5 Métrica del Desempeño de las Pruebas en Versión Actual
 
-Este punto nos permitirá tener la noción de cuán correcto es el sistema que se está construyendo.
+Sea **N** la cantidad total de pruebas ejecutadas y **C** la cantidad con resultado exitoso.
 
-Sea **N** la cantidad total de pruebas efectuadas y **C** la cantidad total de pruebas realizadas con resultado de éxito.
+> **Porcentaje del Desempeño de las Pruebas en Versión Actual = (C / N) × 100**
 
-> **Porcentaje del Desempeño de las Pruebas de Versión Actual = (C / N) × 100**
+### 5.5 Estado de las métricas
+
+**Medición del 03/12/2026**, commit `b0195be`, rama `features/javier`. Las mediciones de código se hicieron con búsquedas sobre los 202 archivos `.ts`/`.tsx` de `apps/*/src` y `packages/*/src`; son aproximadas y deben confirmarse en la primera RTF.
+
+| Métrica                                           | Valor                                                 | Meta                  | Estado    |
+| ------------------------------------------------- | ----------------------------------------------------- | --------------------- | --------- |
+| 5.4.1 Nomenclatura — nombres de archivo           | 202 / 202 = **100%**                                  | 100%                  | Cumple    |
+| 5.4.1 Nomenclatura — funciones, tipos y booleanos | Sin medir: ESLint no tiene regla de naming            | 100%                  | Sin medir |
+| 5.4.1 Acceso a datos                              | 25 / 37 = **68%**                                     | 100%                  | No cumple |
+| 5.4.1 Identidad visual                            | Sin medir; hallazgos preliminares abajo               | 100%                  | Sin medir |
+| 5.4.2 Pautas de interfaz                          | Sin medir: ninguna pantalla revisada con la lista PIU | 100%                  | Sin medir |
+| 5.4.3 Cubrimiento de pruebas                      | 20 / 27 = **74%**                                     | 80% (flujos críticos) | No cumple |
+| 5.4.4 Desempeño contra versión anterior           | Sin línea base: no hay defectos registrados           | 100%                  | Sin medir |
+| 5.4.5 Desempeño en versión actual                 | 89 / 89 = **100%** (unitario e integración)           | 90%                   | Cumple    |
+| Estático (lint y typecheck, 8 paquetes)           | Sin errores                                           | Sin errores           | Cumple    |
+
+**Detalle de hallazgos:**
+
+- **Acceso a datos.** De 37 archivos que acceden a Supabase, 16 lo hacen solo por repositorios y 9 son excepciones permitidas. Los 12 restantes combinan repositorios con consultas directas o consultan directo sin excepción: `settings/team/page.tsx`, `campaigns/page.tsx`, `register.action.ts`, `nps.actions.ts`, `card.actions.ts`, `customer.actions.ts`, `campaign.actions.ts`, `team.actions.ts`, `onboarding.actions.ts` (en `apps/web`) y `check-in/[orgSlug]/actions.ts`, `check-in/[orgSlug]/page.tsx`, `[slug]/page.tsx` (en `apps/cards`). Ningún componente cliente escribe en la base de datos.
+- **TypeScript.** 14 usos de `any` y 4 `console.log` (todos en el webhook de Wompi), fuera de pruebas.
+- **Identidad visual.** `card-preview-mini.tsx` y `flippable-card.tsx` construyen gradientes propios en vez de `buildGradientBg`; deben revisarse en RTF.
+- **Accesibilidad.** `card-form.tsx` tiene tres reglas `jsx-a11y` rebajadas a advertencia.
+- **Pruebas.** Sin automatizar: bloqueo por trial (CP-04), RLS (CP-05), límite de tarjetas por plan (CP-08), builder E2E (CP-09), límite de check-in (CP-11), persistencia de puntos (CP-13) y canje (CP-14). Playwright no corre en CI.
+- **Configuración.** Existen dos carpetas de migraciones: `packages/db/supabase/migrations/` (19 archivos, la que se aplica) y `packages/db/migrations/` (10 archivos, histórica); `CONTRIBUTING.md` todavía apunta a la segunda y menciona archivos `_down.sql` que no existen.
+- **Desviaciones del plan de proyecto.** OTP por SMS (M2.3-05) y Realtime (M2.3-06) no se implementaron y no hay ADR que lo decida. Los pases de Wallet y las campañas, planeados para M3/M4 en `PLAN.md`, se adelantaron sin ADR.
 
 ---
 
@@ -458,148 +430,157 @@ Sea **N** la cantidad total de pruebas efectuadas y **C** la cantidad total de p
 
 ### 6.1 Objetivo
 
-A continuación se definen las revisiones y auditorías técnicas y de gestión que se realizarán, especificando cómo se llevarán a cabo.
+Definir las revisiones y auditorías técnicas y de gestión que se realizan y cómo se llevan a cabo.
 
 ### 6.2 Revisiones
 
-La salida de cada revisión será el "Informe de Revisión" sobre cada producto. Estas revisiones serán llevadas a cabo por el Responsable de SQA según las técnicas explicitadas en el punto 3.2.2.
+La salida de cada revisión es un Informe de Revisión (GitHub Issue `quality`).
 
-**Revisión de requerimientos**
+**Revisión de requerimientos** — que lo construido cumple los tickets y criterios de `PLAN.md` y las capacidades de `PRODUCT.md`.
 
-Esta revisión se realiza para asegurar que se cumplió con los requerimientos especificados para el Milestone y acordados con el cliente comercial objetivo.
+**Revisión de diseño crítico** — consistencia del diseño (arquitectura, modelo de datos, ADR) con los requerimientos.
 
-**Revisión de diseño crítico**
+**Revisión del Plan de V&V** — consistencia y completitud de [4]; que todo flujo crítico nuevo agregue su caso a la matriz.
 
-Esta revisión se realiza para asegurar la consistencia del diseño detallado (arquitectura de componentes, modelo de datos Supabase) con la especificación de requerimientos.
+**Revisiones de gestión** — al cierre de cada entrega, que las actividades de este plan se ejecutaron (tabla 3.2.3).
 
-**Revisión del Plan de Verificación & Validación**
+**Revisión de la gestión de configuración** — ramas, commits, carpeta de migraciones, variables de entorno en CI y Vercel.
 
-Esta revisión se realiza para asegurar la consistencia y completitud de los métodos especificados en el Plan de V&V.
+**Revisión del código mediante RTF** — cumplimiento de [3] en los módulos de 3.2.2.3, con la lista IMP.
 
-**Revisiones de gestión**
+**Revisión de interfaz mediante RTF** — cumplimiento de [5] con la lista PIU, empezando por Caja, Clientes, inicio del dashboard y check-in.
 
-Estas revisiones se realizan periódicamente para asegurar la ejecución de todas las actividades identificadas en este Plan. La revisión se hará al cierre de cada sub-milestone (M2.3, M2.4, M2.5) por el Responsable de SQA.
+**Revisión del cubrimiento de pruebas** — métrica 5.4.3 sobre la matriz de [4].
 
-**Revisión del Plan de Gestión de Configuración**
+**Revisión del desempeño de las pruebas** — métricas 5.4.4 y 5.4.5 sobre el registro de [4].
 
-Esta revisión se realiza para asegurar la consistencia y completitud de los métodos especificados en el Plan de Gestión de Configuración (política de ramas, commits, variables de entorno).
-
-**Revisión del Código Generado mediante RTF**
-
-Esta revisión tendrá por objetivo revisar el código generado para verificar el cumplimiento de los Estándares de Implementación definidos en la sección 5.2. Se aplica prioritariamente a: `card-renderer.tsx`, `card-form.tsx`, `customer.actions.ts`, y repositorios de `packages/database`.
-
-**Revisión del Cubrimiento de Pruebas mediante RTF**
-
-Esta revisión tendrá por objetivo estudiar el cubrimiento de las pruebas realizadas para así obtener una noción de prueba del sistema. La métrica se explica en 5.4.3.
-
-**Revisión del Desempeño de las Pruebas mediante RTF**
-
-Esta revisión tendrá por objetivo estudiar el desempeño de las pruebas realizadas para así obtener una noción de la correctitud del sistema en base a los errores detectados en las pruebas de un milestone anterior. La métrica se explica en 5.4.4.
-
-**Revisión Post Mortem**
-
-Esta revisión se realiza al concluir el M2 para especificar las actividades de desarrollo implementadas durante el milestone y para proveer recomendaciones hacia M3.
+**Revisión Post Mortem** — al cerrar M2, con recomendaciones para M3 (se integra en `docs/retros/M2.md`).
 
 ### 6.3 Auditorías
 
 **Auditoría funcional**
 
-Esta auditoría se realiza previa a la liberación de cada milestone del software, para verificar que todos los requerimientos especificados para ese milestone fueron cumplidos. Esta auditoría la realizará el Responsable de SQA (Alvaro Javier Andrade Ortiz) contra los criterios de aceptación definidos en el `PLAN.md`.
+Previa a declarar M2 cumplido: verifica que los requerimientos están implementados y que hay evidencia de los criterios de salida (VAL-01 a VAL-05 de [4]):
 
-Criterios de aceptación del M2 (referencia):
-- Al menos 1 comercio pagando $35,000 COP/mes por 2 meses consecutivos.
-- Flujo completo funcional: registro → creación de tarjeta → captación de clientes → acumulación de puntos → cobro.
+- 1 comercio real usando Sellio activamente (más de 20 check-ins por semana).
+- 1 cobro mensual exitoso vía Wompi.
+- 0 bugs críticos en producción por 2 semanas consecutivas.
+- Onboarding documentado que un no técnico pueda seguir.
+- Uptime mayor a 99% en las últimas 2 semanas.
 
 **Auditorías internas al proceso**
 
-Estas auditorías son para verificar la consistencia del código versus el documento de diseño, especificaciones de interfaz, implementaciones de diseño versus requerimientos funcionales, y requerimientos funcionales versus descripciones de casos de prueba.
+Consistencia entre código y diseño, entre implementación y requerimientos, y entre requerimientos y casos de prueba.
 
 ### 6.4 Agenda
 
-El calendario de revisiones se hace a partir de la finalización de M2.2 (completado), comenzando desde los sub-milestones M2.3 en adelante.
-
-| Fase | Sub-Milestone | Actividad | Producto |
-|---|---|---|---|
-| M2 | M2.3 | RTF | `customer.actions.ts`, sistema de puntos |
-| M2 | M2.3 | Revisión Producto | Plan de Verificación |
-| M2 | M2.3 | Revisión Producto | Especificación de Requerimientos OTP/Realtime |
-| M2 | M2.3 | Evaluar y Ajustar Plan de Calidad | Plan de Calidad |
-| M2 | M2.4 | RTF | `packages/payments`, webhook Wompi |
-| M2 | M2.4 | Revisión Producto | Plan de Configuración (env vars Wompi) |
-| M2 | M2.4 | Auditoría Funcional | Flujo de cobro completo |
-| M2 | M2.4 | Revisión de Gestión | PLAN.md, Informe de Situación |
-| M2 | M2.5 | RTF | Código de onboarding, deploy producción |
-| M2 | M2.5 | Revisión de Cubrimiento de Pruebas | Suite de pruebas completa |
-| M2 | M2.5 | Auditoría Funcional | Sistema completo Sellio M2 |
-| M2 | M2.5 | Revisión Post Mortem | — |
+| Entrega   | Actividad                  | Producto                                                              | Estado al 03/12/2026                                 |
+| --------- | -------------------------- | --------------------------------------------------------------------- | ---------------------------------------------------- |
+| M2.1–M2.2 | Revisión de producto       | Auth, onboarding, cards, clientes                                     | Desarrollado; sin informe de revisión                |
+| M2.3      | RTF                        | Check-in, puntos, Caja (`customer.actions.ts`, `check-in/actions.ts`) | Pendiente                                            |
+| M2.3      | Revisión de requerimientos | OTP y Realtime (M2.3-05/06)                                           | Pendiente: no implementados, falta ADR               |
+| M2.4      | RTF                        | `packages/payments`, webhook de Wompi                                 | Pendiente (pruebas CP-17 a CP-19 existentes)         |
+| M2.4      | Revisión de configuración  | Variables Wompi y Wallet en CI y Vercel                               | Hecho en CI (`ci.yml`); Vercel sin revisar           |
+| M2.5      | Revisión de producto       | Runbook de onboarding, `/admin/metrics`, ADR 0002, retro M2           | Productos existen; sin informe de revisión           |
+| Post-M2   | RTF                        | Web service de Wallet, push APNs, campañas                            | Pendiente                                            |
+| Post-M2   | RTF de interfaz            | Caja, Clientes, inicio del dashboard (lista PIU)                      | Pendiente                                            |
+| Post-M2   | RTF                        | `card-form.tsx` y `card-renderer.tsx`                                 | Pendiente                                            |
+| Cierre M2 | Auditoría funcional        | Sistema completo + VAL-01 a VAL-05                                    | Pendiente: sin evidencia de cliente pagando          |
+| Cierre M2 | Revisión Post Mortem       | `docs/retros/M2.md`                                                   | Retro técnica hecha (24/05/2026); falta actualizarla |
 
 ---
 
 ## 7. Verificación
 
-La verificación se hará conforme a lo expresado en el documento "Plan de Verificación y Validación". Sin embargo, este punto puede sufrir modificaciones luego de las revisiones agendadas para cada sub-milestone.
+La verificación se hace según [4]. Los flujos críticos que deben estar verificados antes de cerrar M2 son:
 
-Los flujos críticos que deben ser verificados antes del cierre de M2 son:
+1. **Acceso** — login (email y Google), callback seguro, roles dueño/cajero, bloqueo por trial (CP-01 a CP-05).
+2. **Creación de tarjeta** — setup, builder, publicación, límite del plan (CP-06 a CP-09).
+3. **Check-in del cliente** — validación, consentimiento y límite de 30 minutos (CP-10, CP-11).
+4. **Puntos y Caja** — sumar, canjear, buscar cliente, QR firmado (CP-12 a CP-16).
+5. **Cobro Wompi** — checkout firmado, webhook idempotente (CP-17 a CP-19).
+6. **Wallet y campañas** — pase de Apple y Google, push, alcance (CP-20 a CP-24).
 
-1. **Registro y onboarding de comercio** — creación de organización, plan activo, primer login.
-2. **Creación de tarjeta** — setup pre-builder → builder completo → publicación con slug.
-3. **Check-in de cliente** — acceso a `/check-in/[orgSlug]`, rate limit 30 min, registro en base de datos.
-4. **Acumulación de puntos** — suma manual desde dashboard, actualización de `point_transactions` y `memberships.points`.
-5. **Cobro Wompi** — creación de suscripción, webhook de confirmación, bloqueo por suscripción vencida.
+Más las verificaciones manuales VM-01 a VM-07 en staging.
 
 ---
 
 ## 8. Reporte de problemas y acciones correctivas
 
-Luego de tener el Informe de la Revisión se solicitará, mediante la creación de un **GitHub Issue** etiquetado con `quality`, la atención del responsable sobre el documento o módulo. Además, se solicitará que comunique las discrepancias encontradas en el informe tanto como las correcciones hechas en el producto.
+Cada informe de revisión, RTF o hallazgo se registra como **GitHub Issue** con etiqueta `quality` y prioridad (`critical`, `high`, `medium`, `low`). El issue describe la desviación, el criterio incumplido (por ejemplo, `IMP-03`) y la acción correctiva.
 
-Luego, se planifica una nueva revisión para corroborar las acciones correctivas hechas por el responsable del producto. El Issue de GitHub permanece abierto hasta que la corrección sea verificada; una vez verificada, se cierra con referencia al commit o Pull Request correctivo.
+El issue permanece abierto hasta verificar la corrección; se cierra con referencia al commit o PR correctivo. Si el defecto llegó a producción, el cierre exige la prueba que lo habría detectado ([3] punto 10). Los issues `quality` son la fuente de la métrica 5.4.4.
+
+**Acciones correctivas derivadas de la medición del 03/12/2026:**
+
+| ID    | Acción                                                                                              | Métrica o atributo    | Prioridad |
+| ----- | --------------------------------------------------------------------------------------------------- | --------------------- | --------- |
+| AC-01 | Crear las etiquetas `quality` y de prioridad en GitHub y registrar como issues los hallazgos de 5.5 | 5.4.4                 | Alta      |
+| AC-02 | Automatizar CP-04, CP-08, CP-11, CP-13 y CP-14 (pruebas de integración)                             | 5.4.3                 | Alta      |
+| AC-03 | Ejecutar `verify-rls` contra staging (VM-01) y registrar el resultado                               | Seguridad             | Alta      |
+| AC-04 | Llevar los 12 archivos fuera del estándar a repositorios o documentar su excepción                  | 5.4.1                 | Media     |
+| AC-05 | Agregar Playwright a CI y un E2E del builder (CP-09)                                                | 5.4.3                 | Media     |
+| AC-06 | Reemplazar los 4 `console.log` del webhook y revisar los 14 `any`                                   | 5.4.1                 | Media     |
+| AC-07 | Agregar la regla `@typescript-eslint/naming-convention` para medir nomenclatura                     | 5.4.1                 | Baja      |
+| AC-08 | Retirar `packages/db/migrations/` y actualizar `CONTRIBUTING.md`                                    | Configuración         | Baja      |
+| AC-09 | Escribir ADR sobre OTP/Realtime y sobre el adelanto de Wallet y campañas                            | Proceso               | Media     |
+| AC-10 | RTF de `card-form.tsx`: plan de partición y migración de controles a primitivas accesibles          | Mantenibilidad, 5.4.2 | Media     |
+| AC-11 | Primera revisión PIU de Caja, Clientes, inicio del dashboard y check-in                             | 5.4.2                 | Media     |
 
 ---
 
 ## 9. Herramientas, técnicas y metodologías
 
-Las técnicas a utilizar se definieron en el punto 3; además, se utilizarán las siguientes herramientas de soporte:
-
-| Herramienta | Propósito |
-|---|---|
-| **GitHub Issues** | Registro y seguimiento de desviaciones y acciones correctivas |
-| **GitHub Pull Requests** | Revisión de código antes de merge a `main` |
-| **Vercel Preview Deployments** | Verificación de cambios en ambiente controlado antes de producción |
-| **Supabase Dashboard** | Auditoría de datos, RLS policies y logs de autenticación |
-| **TypeScript compiler (`tsc`)** | Verificación estática de tipos en todos los packages |
-| **ESLint / commitlint** | Verificación de convenciones de código y commits |
-| **Listas de comprobación (checklists)** | Apoyo a las revisiones RTF; se realizarán para cada revisión tomando como base los estándares definidos en la sección 5 |
+| Herramienta                                  | Propósito                                                             |
+| -------------------------------------------- | --------------------------------------------------------------------- |
+| **GitHub Issues** (etiqueta `quality`)       | Registro y seguimiento de desviaciones y acciones correctivas         |
+| **GitHub Pull Requests**                     | Revisión de cambios antes de merge a `main`                           |
+| **GitHub Actions** (`ci.yml`)                | Lint, typecheck, test y build en cada PR, con Node 24                 |
+| **ESLint** (con `jsx-a11y`, `import/order`)  | Estándar de implementación y accesibilidad                            |
+| **TypeScript** (`strict`)                    | Verificación estática de tipos                                        |
+| **Prettier, husky, lint-staged, commitlint** | Formato y mensajes de commit al hacer commit                          |
+| **Vitest**                                   | Pruebas unitarias y de integración de rutas                           |
+| **Playwright**                               | Pruebas E2E en Chromium                                               |
+| **`pnpm env:check`**                         | Validación de variables de entorno                                    |
+| **`verify-rls`** (`packages/db/scripts`)     | Verificación de políticas RLS                                         |
+| **Supabase Dashboard**                       | Auditoría de datos, RLS y logs                                        |
+| **Sentry**                                   | Errores en producción (`web` y `cards`)                               |
+| **Vercel** (previews y Analytics)            | Verificación en ambiente controlado y disponibilidad                  |
+| **Listas de comprobación**                   | DOC ([2]), IMP ([3]), PIU ([5]) y VM ([4]) como apoyo a cada revisión |
 
 ---
 
 ## 10. Gestión de riesgos
 
-Los riesgos identificados, la estrategia de mitigación, monitoreo y plan de contingencia a ser llevados a cabo están definidos en el documento de "Gestión de Riesgos" (sección correspondiente de `PLAN.md`).
+Los riesgos del proyecto y su mitigación general están en `PLAN.md`. Los riesgos de calidad vigentes son:
 
-Los principales riesgos de calidad identificados para el M2 son:
-
-| Riesgo | Impacto | Estrategia de Mitigación |
-|---|---|---|
-| Regresión visual al modificar `card-form.tsx` o `card-renderer.tsx` | Alto | RTF antes de merge; revisar identidad visual con lista de comprobación |
-| Inconsistencia entre `buildGradientBg` y estilos ad-hoc | Alto | Métrica 5.4.1; prohibición en estándar de implementación |
-| Webhook Wompi sin idempotencia | Crítico | RTF del módulo `packages/payments`; prueba de integración con payload duplicado |
-| RLS policies de Supabase incorrectas | Crítico | Auditoría de políticas antes de deploy a producción |
-| Deuda técnica acumulada en `card-form.tsx` (~2100 líneas) | Medio | Revisión de mantenibilidad en RTF; considerar refactor post-M2 |
+| Riesgo                                                                                     | Impacto | Estrategia de mitigación                                                           |
+| ------------------------------------------------------------------------------------------ | ------- | ---------------------------------------------------------------------------------- |
+| Fuga de datos entre comercios por una policy RLS incorrecta                                | Crítico | VM-01 antes de cada liberación (AC-03); RLS en la misma migración ([3] punto 8)    |
+| Webhook de Wompi procesa dos veces o pierde un pago                                        | Crítico | Idempotencia en dos fases ya implementada y probada (CP-18, CP-19); RTF del módulo |
+| Cobros o límites del plan sin prueba automatizada (trial, límite de tarjetas)              | Alto    | AC-02                                                                              |
+| Regresión visual o funcional al tocar `card-form.tsx` (2.662 líneas) o `card-renderer.tsx` | Alto    | RTF con lista IMP y PIU; sin E2E del builder hasta AC-05                           |
+| Pérdida de la identidad visual en cambios de frontend                                      | Alto    | Lista PIU en cada PR de UI; `DESIGN.md` como fuente de verdad                      |
+| Wallet sin credenciales reales ni logo definitivo (PNG provisional de 1×1)                 | Medio   | VM-03 y VM-04 cuando existan credenciales; no prometer push real antes             |
+| Acceso a datos disperso fuera de repositorios                                              | Medio   | AC-04                                                                              |
+| Sin registro de defectos: no se puede medir la mejora entre versiones                      | Medio   | AC-01                                                                              |
+| Alcance adelantado (Wallet, campañas) antes de cumplir la salida de M2                     | Medio   | AC-09; regla de oro de `PLAN.md`                                                   |
+| Revisión sin independencia (una sola persona)                                              | Medio   | Controles automáticos y listas de comprobación objetivas                           |
 
 ---
 
 ## 11. Política de Calidad
 
-Consideraremos que el producto está en un nivel aceptable de calidad si se cumplen el cien por ciento de los atributos de calidad identificados en el punto "4: Atributos de Calidad".
+Consideraremos que el producto está en un nivel aceptable de calidad si se cumple el cien por ciento de los atributos de calidad del punto 4.
 
-Utilizaremos las métricas definidas en el punto "5: Estándares, prácticas, convenciones y métricas" de forma tal de medir dichos atributos, para así tener una noción general de calidad del producto y consecuentemente solicitar las acciones correctivas que sean necesarias.
+Usaremos las métricas del punto 5 para medir esos atributos, tener una noción general de la calidad del producto y solicitar las acciones correctivas necesarias. El proceso se lleva a cabo con las revisiones y auditorías del punto 6, según la agenda de 6.4.
 
-Este proceso se llevará a cabo con las revisiones y auditorías definidas en el punto "6: Revisiones y auditorías" según el cronograma definido en "6.4: Agenda".
+**Criterio de aceptación de calidad para cerrar M2.** El sistema puede declararse listo cuando:
 
-**Criterio de aceptación de calidad para M2:** el sistema puede pasar a producción cuando:
-- Las métricas 5.4.1 (adecuación a estándares) alcanzan el 100%.
-- La métrica 5.4.3 (cubrimiento de pruebas) alcanza el 80% mínimo para los flujos críticos listados en la sección 7.
-- La métrica 5.4.5 (desempeño de pruebas actuales) alcanza el 90% mínimo.
-- No existen GitHub Issues abiertos con etiqueta `quality` y prioridad `critical` o `high`.
-- La auditoría funcional de M2.5 fue superada satisfactoriamente.
+- Las métricas de 5.4.1 alcanzan el 100%.
+- La métrica 5.4.3 alcanza al menos el 80% de los casos críticos de [4].
+- La métrica 5.4.5 alcanza al menos el 90%.
+- No hay issues abiertos con etiqueta `quality` y prioridad `critical` o `high`.
+- La auditoría funcional de M2 (6.3) se supera con evidencia de VAL-01 a VAL-05.
+
+**Dictamen al 03/12/2026:** el producto **aún no alcanza** el nivel aceptable. Cumplen el análisis estático, la nomenclatura de archivos y el desempeño de las pruebas (100%). No cumplen el acceso a datos (68%) ni el cubrimiento de pruebas (74%), y quedan sin medir la identidad visual, las pautas de interfaz y el desempeño contra la versión anterior. Las acciones AC-01 a AC-11 (sección 8) son el camino para alcanzarlo, empezando por AC-01, AC-02 y AC-03.
