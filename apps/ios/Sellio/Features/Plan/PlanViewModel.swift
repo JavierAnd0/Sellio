@@ -28,6 +28,8 @@ final class PlanViewModel {
     enum Phase: Equatable { case loading, loaded, failed(String) }
 
     static let syncFailedMessage = "Tu compra quedó registrada en Apple, pero no pudimos activarla todavía. Lo intentaremos de nuevo automáticamente."
+    static let activatingMessage = "Estamos activando tu compra…"
+    static let appStorePastDueMessage = "Apple está intentando cobrar tu suscripción. Revisa tu método de pago en Administrar suscripción."
     static let ownerOnlyMessage = "Solo el dueño del negocio puede cambiar el plan."
     static let renewalLegalText = "La suscripción se renueva automáticamente cada mes hasta que la canceles. Se cobra a tu cuenta de Apple al confirmar la compra. Puedes cancelarla en cualquier momento desde Administrar suscripción, al menos 24 horas antes de la renovación."
 
@@ -75,6 +77,23 @@ final class PlanViewModel {
         return days == 1 ? "Te queda 1 día de prueba" : "Te quedan \(days) días de prueba"
     }
 
+    /// Línea bajo el plan: renovación, fin del periodo o cobro pendiente en Apple.
+    static func periodText(for me: Me) -> String? {
+        let end: Date?
+        switch mode(for: me) {
+        case .managedInAppStore(_, let periodEnd):
+            if me.billing.status == .pastDue { return appStorePastDueMessage }
+            end = periodEnd
+        case .managedOnWeb(_, let periodEnd):
+            end = periodEnd
+        default:
+            return nil
+        }
+        guard let end else { return nil }
+        let date = end.formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: "es_CO")))
+        return me.billing.status == .canceled ? "Activo hasta el \(date)" : "Se renueva el \(date)"
+    }
+
     static func planName(_ plan: Plan) -> String {
         switch plan {
         case .free: "Prueba gratuita"
@@ -97,6 +116,13 @@ final class PlanViewModel {
         }
     }
 
+    /// Pull-to-refresh: vuelve a pedir los productos y `/me` (el plan pudo activarse en segundo plano).
+    func reload() async {
+        async let products: Void = load()
+        await refresh()
+        await products
+    }
+
     func purchase(_ offer: PlanOffer, me: Me) async {
         guard Self.canPurchase(me), !isBusy else { return }
         guard let orgId = UUID(uuidString: me.org.id) else {
@@ -117,7 +143,7 @@ final class PlanViewModel {
                 break
             }
         } catch {
-            notice = .error(Self.message(for: error, fallback: Self.purchaseFailed))
+            notice = Self.notice(for: error, fallback: Self.purchaseFailed)
         }
     }
 
@@ -135,25 +161,28 @@ final class PlanViewModel {
                 notice = .success("Recuperamos tu plan.")
             }
         } catch {
-            notice = .error(Self.message(for: error, fallback: "No pudimos restaurar tus compras. Intenta de nuevo."))
+            notice = Self.notice(for: error, fallback: "No pudimos restaurar tus compras. Intenta de nuevo.")
         }
     }
 
     // MARK: Mensajes
 
-    private static let storeUnavailable = "No pudimos cargar los planes de App Store. Revisa tu internet e intenta de nuevo."
+    static let storeUnavailable = "No pudimos cargar los planes de App Store. Revisa tu internet e intenta de nuevo."
     private static let purchaseFailed = "No pudimos completar la compra. Intenta de nuevo."
 
-    private static func message(for error: Error, fallback: String) -> String {
+    private static func notice(for error: Error, fallback: String) -> Notice {
         switch error as? StoreError {
         case .syncFailed(let api) where api.code == "managed_elsewhere" || api.code == "forbidden":
-            api.message
-        case .syncFailed, .alreadySyncing:
-            syncFailedMessage
+            .error(api.message)
+        case .syncFailed:
+            .error(syncFailedMessage)
+        // La escucha de `Transaction.updates` ya la está mandando; al activarse refresca `/me`.
+        case .alreadySyncing:
+            .info(activatingMessage)
         case .unverified:
-            "No pudimos confirmar la compra con Apple. Intenta de nuevo."
+            .error("No pudimos confirmar la compra con Apple. Intenta de nuevo.")
         case nil:
-            fallback
+            .error(fallback)
         }
     }
 }

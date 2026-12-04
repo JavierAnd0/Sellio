@@ -73,6 +73,15 @@ final class FakeStore: StoreServiceProtocol, @unchecked Sendable {
         #expect(PlanViewModel.trialText(for: .planStub(plan: .basic, billing: .wompiActive)) == nil)
     }
 
+    @Test func appStorePastDueAsksToCheckPaymentMethod() {
+        let pastDue = BillingSummary(provider: .apple, status: .pastDue, currentPeriodEnd: planTestDate, managedIn: .appStore)
+        #expect(PlanViewModel.periodText(for: .planStub(plan: .basic, billing: pastDue)) == PlanViewModel.appStorePastDueMessage)
+        #expect(PlanViewModel.periodText(for: .planStub(plan: .basic, billing: .appleActive))?.hasPrefix("Se renueva el ") == true)
+        let canceled = BillingSummary(provider: .apple, status: .canceled, currentPeriodEnd: planTestDate, managedIn: .appStore)
+        #expect(PlanViewModel.periodText(for: .planStub(plan: .basic, billing: canceled))?.hasPrefix("Activo hasta el ") == true)
+        #expect(PlanViewModel.periodText(for: .planStub(plan: .free, billing: .none)) == nil)
+    }
+
     @Test func onlyOwnersCanPurchase() {
         #expect(PlanViewModel.canPurchase(.planStub(role: .owner, plan: .free, billing: .none)))
         #expect(!PlanViewModel.canPurchase(.planStub(role: .admin, plan: .free, billing: .none)))
@@ -169,6 +178,30 @@ extension StoreKitSuites {
             await model.restore()
             #expect(refreshed == 1)
             #expect(model.notice == .info("No encontramos compras para recuperar en esta cuenta de Apple."))
+        }
+
+        @Test func alreadySyncingSaysItIsBeingActivated() async throws {
+            let (session, offers) = try await offers()
+            defer { withExtendedLifetime(session) {} }
+            let store = FakeStore()
+            store.purchaseResult = .failure(StoreError.alreadySyncing)
+            let model = PlanViewModel(store: store, refresh: {})
+            await model.purchase(offers[0], me: .planStub(plan: .free, billing: .none))
+            #expect(model.notice == .info(PlanViewModel.activatingMessage))
+
+            store.restoreResult = .failure(StoreError.alreadySyncing)
+            await model.restore()
+            #expect(model.notice == .info(PlanViewModel.activatingMessage))
+        }
+
+        /// Pull-to-refresh: productos y `/me`.
+        @Test func reloadRefreshesMeAndProducts() async throws {
+            let store = FakeStore()
+            var refreshed = 0
+            let model = PlanViewModel(store: store, refresh: { refreshed += 1 })
+            await model.reload()
+            #expect(refreshed == 1)
+            #expect(model.phase == .failed(PlanViewModel.storeUnavailable))
         }
     }
 }
