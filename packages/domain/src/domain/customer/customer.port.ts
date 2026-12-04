@@ -7,8 +7,21 @@ export interface CreateCustomerInput {
   email?: string | null;
 }
 
+/** Límites del alta que decide el servidor (números de @sellio/domain/plans). */
+export interface EnrollCustomerLimits {
+  /** Clientes que puede llegar a tener el negocio tras el alta; null = sin tope. */
+  maxCustomers: number | null;
+  orgThrottle?: { max: number; windowSeconds: number } | null;
+  ipThrottle?: { key: string; max: number; windowSeconds: number } | null;
+}
+
+export type EnrollCustomerResult =
+  | { status: 'existing'; customerId: string; customerName: string | null }
+  | { status: 'created'; customerId: string; customerName: string | null }
+  | { status: 'cap' }
+  | { status: 'throttled' };
+
 export interface ICustomerRepository {
-  create(input: CreateCustomerInput): Promise<Customer>;
   findById(id: string): Promise<Customer | null>;
   findByPhone(orgId: string, phone: string): Promise<Customer | null>;
   findByCard(
@@ -26,6 +39,5 @@ export interface ICustomerRepository {
       }
     >
   >;
-  upsert(input: CreateCustomerInput): Promise<Customer>;
   countByOrg(orgId: string): Promise<number>;
 }

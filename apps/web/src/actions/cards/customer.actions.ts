@@ -17,7 +17,7 @@ import {
 } from '@sellio/db/repositories';
 import type { Membership } from '@sellio/domain';
 
-import { PLAN_CUSTOMER_LIMIT, PLAN_LABEL, canEnrollNewCustomer, type PlanId } from '@/lib/plans';
+import { PLAN_CUSTOMER_LIMIT, PLAN_LABEL, maxCustomersForEnrollment, type PlanId } from '@/lib/plans';
 
 const PHONE_RE = /^\+?[0-9\s\-().]{7,20}$/;
 
@@ -311,28 +311,23 @@ export async function addCustomerAction(
     const customerRepo = new SupabaseCustomerRepository();
     const membershipRepo = new SupabaseMembershipRepository();
 
-    // Tope de clientes: solo para clientes nuevos (los inscritos nunca se bloquean).
-    // Se cuenta en esta misma petición, justo antes de insertar.
-    const existingCustomer = await customerRepo.findByPhone(org.id, phone);
-    if (!existingCustomer && PLAN_CUSTOMER_LIMIT[org.plan] !== null) {
-      const count = await customerRepo.countByOrg(org.id);
-      if (!canEnrollNewCustomer(org.plan, count)) {
-        return { ok: false, error: customerCapError(org.plan) };
-      }
+    // Alta con la RPC (service role, ya autorizado arriba): busca por teléfono
+    // normalizado y aplica el tope solo a clientes nuevos, con lock por negocio.
+    const enrolled = await customerRepo.enroll(
+      { orgId: org.id, phone, name: name ?? null },
+      { maxCustomers: maxCustomersForEnrollment(org.plan) },
+      createAdminClient(),
+    );
+    if (enrolled.status === 'cap' || enrolled.status === 'throttled') {
+      return { ok: false, error: customerCapError(org.plan) };
     }
 
-    const customer = await customerRepo.upsert({
-      orgId: org.id,
-      phone,
-      name: name ?? null,
-    });
-
-    const existingMembership = await membershipRepo.findByCardAndCustomer(cardId, customer.id);
+    const existingMembership = await membershipRepo.findByCardAndCustomer(cardId, enrolled.customerId);
     if (existingMembership) {
       return { ok: true, membership: existingMembership };
     }
 
-    const membership = await membershipRepo.create(cardId, customer.id);
+    const membership = await membershipRepo.create(cardId, enrolled.customerId);
     return { ok: true, membership };
   } catch (err) {
     console.error('[addCustomerAction]', err);
@@ -378,8 +373,9 @@ export async function importCustomersAction(
 
     // La importación llena hasta el tope del plan (no usa el margen, que es
     // para quien se inscribe en el local) y reporta cuántos quedaron fuera.
+    // Cada alta pasa por la RPC, que cuenta e inserta de forma atómica.
     const limit = PLAN_CUSTOMER_LIMIT[org.plan];
-    let currentCount = limit === null ? 0 : await customerRepo.countByOrg(org.id);
+    const admin = createAdminClient();
 
     let imported = 0;
     let skipped = 0;
@@ -394,26 +390,16 @@ export async function importCustomersAction(
         continue;
       }
 
-      const existingCustomer = await customerRepo.findByPhone(org.id, phone);
-
-      if (!existingCustomer && limit !== null) {
-        if (currentCount >= limit) {
+      try {
+        const enrolled = await customerRepo.enroll({ orgId: org.id, phone, name: name || null }, { maxCustomers: limit }, admin);
+        if (enrolled.status === 'cap' || enrolled.status === 'throttled') {
           overCap++;
           continue;
         }
-        currentCount++;
-      }
 
-      try {
-        const customer = await customerRepo.upsert({
-          orgId: org.id,
-          phone,
-          name: name || null,
-        });
-
-        const existingMembership = await membershipRepo.findByCardAndCustomer(cardId, customer.id);
+        const existingMembership = await membershipRepo.findByCardAndCustomer(cardId, enrolled.customerId);
         if (!existingMembership) {
-          await membershipRepo.create(cardId, customer.id);
+          await membershipRepo.create(cardId, enrolled.customerId);
         }
 
         imported++;
