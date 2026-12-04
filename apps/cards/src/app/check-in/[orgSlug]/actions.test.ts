@@ -80,6 +80,7 @@ describe('checkInAction', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     headerValues.clear();
+    vi.unstubAllEnvs();
   });
 
   it('validates the customer name before using the database', async () => {
@@ -107,6 +108,7 @@ describe('checkInAction', () => {
 
   it('enrolls through the RPC with the normalized phone, the hard cut and the throttles', async () => {
     headerValues.set('x-forwarded-for', '203.0.113.7, 10.0.0.1');
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'test-service-key');
     const db = fakeDb({ plan: 'free', enroll: { status: 'created' } });
     createAdminClient.mockReturnValue(db);
     const { checkInAction } = await import('./actions');
@@ -177,13 +179,36 @@ describe('checkInAction', () => {
     expect(await checkInAction('cafe', form())).toEqual({ ok: false, error: 'Error al registrar tu información.' });
   });
 
-  it('passes no cap for elite', async () => {
+  it('passes no cap and no per-org throttle for elite, but keeps the per-IP throttle', async () => {
+    headerValues.set('x-forwarded-for', '203.0.113.7');
+    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'test-service-key');
     const db = fakeDb({ plan: 'elite', enroll: { status: 'created' } });
     createAdminClient.mockReturnValue(db);
     const { checkInAction } = await import('./actions');
 
     await checkInAction('cafe', form());
 
-    expect(db.rpc.mock.calls[0]![1]).toMatchObject({ p_max_customers: null });
+    expect(db.rpc.mock.calls[0]![1]).toMatchObject({
+      p_max_customers: null,
+      p_org_throttle_max: null,
+      p_org_throttle_seconds: null,
+      p_ip_throttle_max: 30,
+      p_ip_throttle_seconds: 3600,
+    });
+  });
+
+  it('the IP key is an HMAC keyed by a server secret, so it changes with the secret', async () => {
+    headerValues.set('x-forwarded-for', '203.0.113.7');
+    const { checkInAction } = await import('./actions');
+    const keys: string[] = [];
+    for (const secret of ['secret-a', 'secret-b']) {
+      vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', secret);
+      const db = fakeDb({ plan: 'free', enroll: { status: 'created' } });
+      createAdminClient.mockReturnValue(db);
+      await checkInAction('cafe', form());
+      keys.push(db.rpc.mock.calls[0]![1].p_ip_key as string);
+    }
+    expect(keys[0]).toMatch(/^[0-9a-f]{32}$/);
+    expect(keys[0]).not.toBe(keys[1]);
   });
 });

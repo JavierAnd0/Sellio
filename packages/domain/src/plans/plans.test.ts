@@ -10,6 +10,8 @@ import {
   effectiveTier,
   isTrialActive,
   maxCustomersForEnrollment,
+  checkInOrgThrottle,
+  CHECKIN_NEW_CUSTOMER_THROTTLE,
   showsSellioBrand,
 } from './plans';
 
@@ -113,5 +115,14 @@ describe('trial and effective tier', () => {
     expect(showsSellioBrand('basic')).toBe(false);
     expect(showsSellioBrand('elite')).toBe(false);
     expect(showsSellioBrand('enterprise')).toBe(false);
+  });
+});
+
+describe('checkInOrgThrottle', () => {
+  it('applies the per-org throttle only to plans with a customer cap', () => {
+    expect(checkInOrgThrottle('free')).toEqual(CHECKIN_NEW_CUSTOMER_THROTTLE.perOrg);
+    expect(checkInOrgThrottle('basic')).toEqual(CHECKIN_NEW_CUSTOMER_THROTTLE.perOrg);
+    expect(checkInOrgThrottle('elite')).toBeNull();
+    expect(checkInOrgThrottle('enterprise')).toBeNull();
   });
 });

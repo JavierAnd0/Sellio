@@ -87,14 +87,22 @@ export function maxCustomersForEnrollment(plan: PlanId): number | null {
 /**
  * Freno a las inscripciones NUEVAS por el QR público (los clientes ya
  * inscritos nunca se frenan). Evita que un script llene el cupo de un negocio.
- * - por negocio: como mucho `max` clientes nuevos en `windowSeconds` (ventana móvil);
- * - por IP: como mucho `max` clientes nuevos en una ventana fija de `windowSeconds`
+ * Ambas son ventanas fijas de `windowSeconds`.
+ * - por negocio: como mucho `max` clientes nuevos. Solo en planes con tope de
+ *   clientes (ver checkInOrgThrottle): en un plan ilimitado no protege ningún
+ *   cupo y le daría a un atacante una forma de frenar altas reales;
+ * - por IP: como mucho `max` clientes nuevos, en todos los planes
  *   (alto a propósito: en un local muchos clientes comparten el wifi).
  */
 export const CHECKIN_NEW_CUSTOMER_THROTTLE = {
   perOrg: { max: 20, windowSeconds: 10 * 60 },
   perIp: { max: 30, windowSeconds: 60 * 60 },
 } as const;
+
+/** Freno por negocio del check-in: solo si el plan tiene tope de clientes. */
+export function checkInOrgThrottle(plan: PlanId): { max: number; windowSeconds: number } | null {
+  return PLAN_CUSTOMER_LIMIT[plan] === null ? null : CHECKIN_NEW_CUSTOMER_THROTTLE.perOrg;
+}
 
 export interface TrialInfo {
   plan: PlanId;
