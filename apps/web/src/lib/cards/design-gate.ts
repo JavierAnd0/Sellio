@@ -23,7 +23,7 @@ const GATES: Array<{ key: string; options: Map<string, GatedOption> }> = [
 ];
 
 const PLAN_NAMES: Record<Tier, string> = {
-  free: 'Gratuito',
+  free: 'Gratis',
   basic: 'Basic',
   elite: 'Elite',
   enterprise: 'Enterprise',
