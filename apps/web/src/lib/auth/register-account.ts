@@ -6,6 +6,8 @@ import type { Database } from '@sellio/db/types';
 import { deriveSlug } from '@sellio/domain';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+import { trialEndDate } from '@/lib/trial';
+
 export const registerSchema = z.object({
   email: z.string().email('Ingresa un email válido'),
   password: z
@@ -121,10 +123,27 @@ export async function registerAccount(
     // bloquearía al usuario; el dueño sale del signUp, así que se usa service role.
     const orgRepo = new SupabaseOrganizationRepository();
     const orgDb = createAdminClient();
+
+    // Registrarse otra vez con un email sin confirmar devuelve el mismo usuario
+    // (GoTrue reenvía el código). Si ya es dueño de un negocio no se crea otro:
+    // se responde igual que antes para que la app siga a la verificación.
+    const { data: owned, error: ownedError } = await orgDb
+      .from('organization_members')
+      .select('org_id')
+      .eq('user_id', newUser.id)
+      .eq('role', 'owner')
+      .limit(1);
+    if (ownedError) {
+      console.error('[registerAccount] Error checking existing organization:', ownedError);
+      return orgCreateFailure(ownedError);
+    }
+    if (owned && owned.length > 0) return { ok: true };
+
     const baseSlug = deriveSlug(businessName!);
+    const trialEndsAt = trialEndDate();
 
     const tryCreateOrg = async (slug: string) =>
-      orgRepo.create({ ownerId: newUser.id, name: businessName!, slug }, orgDb);
+      orgRepo.create({ ownerId: newUser.id, name: businessName!, slug, trialEndsAt }, orgDb);
 
     try {
       await tryCreateOrg(baseSlug);

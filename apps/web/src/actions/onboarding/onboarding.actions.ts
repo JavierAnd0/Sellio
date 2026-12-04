@@ -6,6 +6,8 @@ import { createClient } from '@sellio/db/server';
 import { SupabaseCardRepository, SupabaseOrganizationRepository } from '@sellio/db/repositories';
 import { deriveSlug } from '@sellio/domain';
 
+import { trialEndDate } from '@/lib/trial';
+
 export type OnboardingActionResult =
   | { ok: true }
   | { ok: false; error: string };
@@ -72,9 +74,10 @@ export async function createFirstCardAction(input: {
   const orgRepo = new SupabaseOrganizationRepository();
   let org = await orgRepo.findByOwner(user.id);
 
-  // Set trial if this org was created by Supabase trigger (no trialEndsAt yet).
+  // Orgs creadas sin prueba (registros anteriores o por trigger) la reciben aquí.
+  // Si el registro ya la fijó (web o app), no se toca: nunca se extiende.
   if (org && !org.trialEndsAt && org.plan === 'free') {
-    const trialEndsAt = new Date(Date.now() + 20 * 24 * 60 * 60 * 1000);
+    const trialEndsAt = trialEndDate();
     await db.from('organizations').update({ trial_ends_at: trialEndsAt.toISOString() }).eq('id', org.id);
     org = { ...org, trialEndsAt };
   }
@@ -87,7 +90,7 @@ export async function createFirstCardAction(input: {
       'Mi Negocio';
     const baseSlug = deriveSlug(name);
     try {
-      const trialEndsAt = new Date(Date.now() + 20 * 24 * 60 * 60 * 1000);
+      const trialEndsAt = trialEndDate();
       org = await orgRepo.create({ ownerId: user.id, name, slug: baseSlug, trialEndsAt });
     } catch (firstError) {
       // Only retry when the collision is truly caused by a duplicate slug.
@@ -99,7 +102,7 @@ export async function createFirstCardAction(input: {
         return { ok: false, error: 'No se pudo crear el negocio. Intenta de nuevo.' };
       }
 
-      const trialEndsAt = new Date(Date.now() + 20 * 24 * 60 * 60 * 1000);
+      const trialEndsAt = trialEndDate();
       const suffix = Math.random().toString(36).slice(2, 5);
       try {
         org = await orgRepo.create({ ownerId: user.id, name, slug: `${baseSlug.slice(0, 37)}-${suffix}`, trialEndsAt });

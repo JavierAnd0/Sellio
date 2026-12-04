@@ -100,7 +100,8 @@ export class SupabaseOrganizationRepository implements IOrganizationRepository {
 
   /**
    * Organización a la que pertenece el usuario con cualquier rol (owner,
-   * admin o cashier) y su rol. Si pertenece a varias, prioriza la que es suya.
+   * admin o cashier) y su rol. Si pertenece a varias, prioriza la que es suya y,
+   * a igual rol, la creada primero.
    */
   async findForMember(
     userId: string,
@@ -124,7 +125,14 @@ export class SupabaseOrganizationRepository implements IOrganizationRepository {
 
     const rank: Record<OrgRole, number> = { owner: 0, admin: 1, cashier: 2 };
     const roleOf = (r: (typeof rows)[number]) => r.organization_members[0]?.role ?? 'cashier';
-    const best = [...rows].sort((a, b) => rank[roleOf(a)] - rank[roleOf(b)])[0]!;
+    // Orden determinista para que todas las rutas (/me, billing, borrado) resuelvan
+    // la misma org: rol, luego la más antigua, luego id.
+    const best = [...rows].sort(
+      (a, b) =>
+        rank[roleOf(a)] - rank[roleOf(b)] ||
+        Date.parse(a.created_at) - Date.parse(b.created_at) ||
+        a.id.localeCompare(b.id),
+    )[0]!;
     return { org: orgRowToEntity(best), role: roleOf(best) };
   }
 

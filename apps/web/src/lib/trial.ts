@@ -3,6 +3,11 @@ import type { Tier } from '@/components/cards/card-renderer';
 
 export const TRIAL_DAYS = 20;
 
+/** Fin de la prueba gratis para una organización nueva creada en `now`. */
+export function trialEndDate(now: Date = new Date()): Date {
+  return new Date(now.getTime() + TRIAL_DAYS * 24 * 60 * 60 * 1000);
+}
+
 export function getEffectiveTier(org: Organization): Tier {
   if (org.plan === 'enterprise' || org.plan === 'elite') return org.plan;
   if (org.plan === 'basic') return 'basic';

@@ -8,8 +8,17 @@ vi.mock('@sellio/db/repositories', () => ({
     create = create;
   },
 }));
-const adminClient = { admin: true };
+// organization_members del dueño: from().select().eq().eq().limit() → ownedResult.
+let ownedResult: { data: { org_id: string }[] | null; error: unknown } = { data: [], error: null };
+const memberQuery = {
+  select: vi.fn(() => memberQuery),
+  eq: vi.fn(() => memberQuery),
+  limit: vi.fn(() => Promise.resolve(ownedResult)),
+};
+const adminClient = { admin: true, from: vi.fn(() => memberQuery) };
 vi.mock('@sellio/db/admin', () => ({ createAdminClient: vi.fn(() => adminClient) }));
+
+import { TRIAL_DAYS } from '@/lib/trial';
 
 import { registerAccount } from './register-account';
 
@@ -26,6 +35,7 @@ describe('registerAccount', () => {
     vi.clearAllMocks();
     signUp.mockResolvedValue({ data: { user: { id: 'u1' } }, error: null });
     create.mockResolvedValue({});
+    ownedResult = { data: [], error: null };
   });
 
   it('rejects a password without uppercase with the web message', async () => {
@@ -89,5 +99,36 @@ describe('registerAccount', () => {
       ok: false,
       error: 'No se pudo crear tu organización. Intenta de nuevo.',
     });
+  });
+
+  it('gives a new organization the 20-day trial', async () => {
+    const before = Date.now();
+    await registerAccount(db, valid);
+    const trialEndsAt = create.mock.calls[0]![0].trialEndsAt as Date;
+    expect(trialEndsAt).toBeInstanceOf(Date);
+    const days = (trialEndsAt.getTime() - before) / (24 * 60 * 60 * 1000);
+    expect(days).toBeGreaterThanOrEqual(TRIAL_DAYS - 0.001);
+    expect(days).toBeLessThan(TRIAL_DAYS + 0.001);
+  });
+
+  it('does not create a second organization when the user already owns one (unconfirmed re-register)', async () => {
+    signUp.mockResolvedValue({ data: { user: { id: 'u1', identities: [{ id: 'i1' }] } }, error: null });
+    ownedResult = { data: [{ org_id: 'org-1' }], error: null };
+    expect(await registerAccount(db, valid)).toEqual({ ok: true });
+    expect(signUp).toHaveBeenCalledTimes(1);
+    expect(create).not.toHaveBeenCalled();
+    expect(adminClient.from).toHaveBeenCalledWith('organization_members');
+    expect(memberQuery.eq).toHaveBeenCalledWith('user_id', 'u1');
+    expect(memberQuery.eq).toHaveBeenCalledWith('role', 'owner');
+  });
+
+  it('fails without creating an organization when the ownership check errors', async () => {
+    ownedResult = { data: null, error: { code: 'XX000', message: 'boom' } };
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(await registerAccount(db, valid)).toEqual({
+      ok: false,
+      error: 'No se pudo crear tu organización. Intenta de nuevo.',
+    });
+    expect(create).not.toHaveBeenCalled();
   });
 });

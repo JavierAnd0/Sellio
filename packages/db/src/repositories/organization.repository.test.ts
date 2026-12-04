@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { orgRowToEntity } from './organization.repository';
+import { orgRowToEntity, SupabaseOrganizationRepository } from './organization.repository';
 
 const baseRow = {
   id: 'org-123',
@@ -55,5 +55,49 @@ describe('orgRowToEntity', () => {
     expect(keys).toEqual(
       ['country', 'createdAt', 'id', 'logoUrl', 'name', 'plan', 'primaryColor', 'slug', 'timezone', 'trialEndsAt', 'updatedAt'].sort(),
     );
+  });
+});
+
+describe('findForMember', () => {
+  type Row = typeof baseRow & { organization_members: { role: 'owner' | 'admin' | 'cashier' }[] };
+  const row = (id: string, created_at: string, role: 'owner' | 'admin' | 'cashier'): Row => ({
+    ...baseRow,
+    id,
+    slug: id,
+    created_at,
+    organization_members: [{ role }],
+  });
+  const clientWith = (rows: Row[]) => {
+    const query = { select: vi.fn(() => query), eq: vi.fn(async () => ({ data: rows, error: null })) };
+    return { from: vi.fn(() => query) } as never;
+  };
+  const repo = new SupabaseOrganizationRepository();
+
+  it('prefers owner over admin and cashier', async () => {
+    const rows = [
+      row('cashier-org', '2024-01-01T00:00:00Z', 'cashier'),
+      row('owner-org', '2025-01-01T00:00:00Z', 'owner'),
+      row('admin-org', '2023-01-01T00:00:00Z', 'admin'),
+    ];
+    const result = await repo.findForMember('u1', clientWith(rows));
+    expect(result?.org.id).toBe('owner-org');
+    expect(result?.role).toBe('owner');
+  });
+
+  it('with two owner orgs picks the oldest regardless of row order', async () => {
+    const older = row('older', '2026-12-04T14:59:11Z', 'owner');
+    const newer = row('newer', '2026-12-04T14:59:19Z', 'owner');
+    expect((await repo.findForMember('u1', clientWith([newer, older])))?.org.id).toBe('older');
+    expect((await repo.findForMember('u1', clientWith([older, newer])))?.org.id).toBe('older');
+  });
+
+  it('breaks a created_at tie by id', async () => {
+    const a = row('a-org', '2026-01-01T00:00:00Z', 'admin');
+    const b = row('b-org', '2026-01-01T00:00:00Z', 'admin');
+    expect((await repo.findForMember('u1', clientWith([b, a])))?.org.id).toBe('a-org');
+  });
+
+  it('returns null when the user has no membership', async () => {
+    expect(await repo.findForMember('u1', clientWith([]))).toBeNull();
   });
 });
