@@ -80,10 +80,9 @@ export async function loadBillingSummary(orgId: string, now: Date = new Date()):
 
 /** Conteo exacto sin traer filas (sirve para orgs grandes). */
 async function countByOrg(ctx: MobileContext, table: 'cards' | 'customers'): Promise<number> {
-  const { count, error } = await ctx.db
-    .from(table)
-    .select('id', { count: 'exact', head: true })
-    .eq('org_id', ctx.org.id);
+  const query = ctx.db.from(table).select('id', { count: 'exact', head: true }).eq('org_id', ctx.org.id);
+  // Los clientes borrados (anonimizados) no cuentan, igual que en el tope del plan.
+  const { count, error } = table === 'customers' ? await query.is('deleted_at', null) : await query;
   if (error) throw new Error(error.message);
   return count ?? 0;
 }

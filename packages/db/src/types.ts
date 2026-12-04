@@ -258,6 +258,8 @@ export interface Database {
           email: string | null;
           created_at: string;
           updated_at: string;
+          /** Cliente borrado con historial: anónimo y fuera de todo conteo. */
+          deleted_at: string | null;
         };
         Insert: {
           id?: string;
@@ -267,6 +269,7 @@ export interface Database {
           email?: string | null;
           created_at?: string;
           updated_at?: string;
+          deleted_at?: string | null;
         };
         Update: {
           id?: string;
@@ -276,6 +279,7 @@ export interface Database {
           email?: string | null;
           created_at?: string;
           updated_at?: string;
+          deleted_at?: string | null;
         };
         Relationships: [
           {
@@ -725,12 +729,21 @@ export interface Database {
           p_ip_key?: string | null;
           p_ip_throttle_max?: number | null;
           p_ip_throttle_seconds?: number | null;
+          p_card_id?: string | null;
+          p_allow_create?: boolean | null;
         };
         Returns: {
           customer_id: string | null;
           customer_name: string | null;
-          status: 'existing' | 'created' | 'cap' | 'throttled';
+          status: 'existing' | 'created' | 'cap' | 'throttled' | 'verify';
+          membership_id: string | null;
+          membership_slug: string | null;
+          membership_points: number | null;
         }[];
+      };
+      delete_customer: {
+        Args: { p_customer_id: string };
+        Returns: 'deleted' | 'anonymized';
       };
       normalize_phone: {
         Args: { p: string };
