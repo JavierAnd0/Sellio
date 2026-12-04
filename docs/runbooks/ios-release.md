@@ -12,11 +12,11 @@ La app está lista en el repo: ícono, `PrivacyInfo.xcprivacy`, versión `1.0.0`
 - [ ] Regenera o verifica los tipos de la base (`packages/db`) y que `pnpm typecheck` siga pasando.
 - [ ] Variables de entorno en Vercel (todos los entornos donde corra la web):
   - `SUPABASE_SERVICE_ROLE_KEY`: ahora es obligatoria para el registro web y para la API móvil.
-  - `APPLE_IAP_BUNDLE_ID` = `co.sellio.app`
-  - `APPLE_IAP_APP_APPLE_ID` = Apple ID numérico de la app (obligatorio en Production)
-  - `APPLE_IAP_ENVIRONMENT` = `Production` en producción, `Sandbox` en staging
-  - `APPLE_IAP_ISSUER_ID`, `APPLE_IAP_KEY_ID`, `APPLE_IAP_PRIVATE_KEY` (contenido del `.p8` con `\n` literales): hoy el código todavía no las lee (reservadas para la App Store Server API), pero déjalas cargadas.
-  - Sin estas variables, `/api/mobile/v1/billing/apple` y `/api/webhooks/apple` responden 500.
+  - Obligatorias hoy (sin ellas `/api/mobile/v1/billing/apple` y `/api/webhooks/apple` responden 500):
+    - `APPLE_IAP_BUNDLE_ID` = `co.sellio.app`
+    - `APPLE_IAP_APP_APPLE_ID` = Apple ID numérico de la app (obligatorio en Production)
+    - `APPLE_IAP_ENVIRONMENT` = `Production` en producción, `Sandbox` en staging
+  - Reservadas, el código todavía no las lee (App Store Server API): `APPLE_IAP_ISSUER_ID`, `APPLE_IAP_KEY_ID`, `APPLE_IAP_PRIVATE_KEY` (contenido del `.p8` con `\n` literales). Puedes cargarlas desde ya.
 
 ## 2. Apple Developer y App Store Connect
 
@@ -44,10 +44,11 @@ La app está lista en el repo: ícono, `PrivacyInfo.xcprivacy`, versión `1.0.0`
 
 ## 5. Build y subida
 
+- [ ] **Bloqueante:** crea `apps/ios/Config/Release.local.xcconfig` (no se versiona) con `SUPABASE_URL` (`https:/$()/<project-ref>.supabase.co`) y `SUPABASE_ANON_KEY` de **producción**. Sin eso el archivo compila pero la app muestra un error al abrir; por eso una fase del build en Release falla mientras haya `REPLACE_WITH_*` (se omite solo con `CODE_SIGNING_ALLOWED=NO`).
 - [ ] `cd apps/ios && xcodegen generate`, abre `Sellio.xcodeproj`, elige tu equipo en Signing & Capabilities (firma automática).
 - [ ] Product → Archive con la configuración Release → Distribute App → App Store Connect.
 - [ ] Cada subida nueva necesita un `CURRENT_PROJECT_VERSION` mayor (hoy 1) en `apps/ios/project.yml`.
-- [ ] Verificación sin firma (la misma que corre en CI): `xcodebuild -scheme Sellio -configuration Release -destination 'generic/platform=iOS' archive -archivePath build/Sellio.xcarchive CODE_SIGNING_ALLOWED=NO`.
+- [ ] Verificación sin firma (solo local: CI corre los tests, no archiva): `xcodebuild -scheme Sellio -configuration Release -destination 'generic/platform=iOS' archive -archivePath build/Sellio.xcarchive CODE_SIGNING_ALLOWED=NO`.
 
 ## 6. Prueba en TestFlight (iPhone real, cuenta Sandbox)
 
@@ -59,7 +60,7 @@ Crea testers de Sandbox en App Store Connect → Usuarios y acceso → Sandbox. 
 - [ ] Restaurar compras.
 - [ ] Ask to Buy / pendiente, si puedes simularlo: la app muestra el estado pendiente sin activar el plan.
 - [ ] La hoja de gestionar suscripción abre y cancelar/cambiar funciona.
-- [ ] El precio sale en formato colombiano (`$ 49.900`, o el precio de Apple que elijas).
+- [ ] El precio sale en formato colombiano según el precio de producción que elijas (por ejemplo `$ 35.000`).
 - [ ] En un iPhone con Apple Account, **al abrir la app no aparece ninguna petición de Sign in with Apple**.
 - [ ] Tras una compra exitosa no quedan transacciones sin finalizar (reabrir la app no vuelve a pedir ni a procesar nada).
 - [ ] Borrar una cuenta de prueba (Ajustes → Borrar mi cuenta): funciona y recuerda cancelar la suscripción de Apple.
@@ -75,3 +76,7 @@ Crea testers de Sandbox en App Store Connect → Usuarios y acceso → Sandbox. 
   - Términos y privacidad enlazados en el registro y en la pestaña Plan.
 - [ ] Texto de la ficha (subtítulo, descripción, palabras clave) y **capturas de 6.9"** (iPhone 17 Pro Max o similar): Inicio, tarjetas, builder, analíticas, plan.
 - [ ] Clasificación por edades, categoría (Negocios) y precio de la app (gratis, con compras dentro de la app).
+
+## 8. CI de iOS
+
+- `.github/workflows/ios.yml` usa el Xcode más nuevo instalado en el runner `macos-latest` y un simulador "iPhone N" estándar (el de número más alto). Si el proyecto llega a necesitar un Xcode más nuevo que el del runner, hay que fijarlo (por ejemplo con `maxim-lobanov/setup-xcode`) o esperar a que GitHub actualice la imagen.

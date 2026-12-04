@@ -28,6 +28,17 @@ targets:
       - path: Sellio
         excludes:
           - Resources/Sellio.storekit
+    preBuildScripts:
+      - name: Verificar configuración de Release
+        basedOnDependencyAnalysis: false
+        script: |
+          if [ "$CONFIGURATION" = "Release" ] && [ "$CODE_SIGNING_ALLOWED" != "NO" ]; then
+            case "$SUPABASE_URL$SUPABASE_ANON_KEY" in
+              *REPLACE_WITH*)
+                echo "error: SUPABASE_URL / SUPABASE_ANON_KEY de Release todavía tienen REPLACE_WITH_*. Créalos en apps/ios/Config/Release.local.xcconfig (ver docs/runbooks/ios-release.md)." >&2
+                exit 1 ;;
+            esac
+          fi
     dependencies:
       - package: Supabase
         product: Supabase
