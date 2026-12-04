@@ -38,6 +38,7 @@ interface AppleConfig {
   bundleId: string;
   environment: 'Sandbox' | 'Production';
   appAppleId: number | undefined;
+  allowSandboxInProduction: boolean;
 }
 
 const verifiers = new Map<string, SignedDataVerifier>();
@@ -64,7 +65,18 @@ function readConfig(): AppleConfig {
   } else if (environment === 'Production') {
     throw new Error('Missing APPLE_IAP_APP_APPLE_ID (required in Production)');
   }
-  return { bundleId, environment, appAppleId };
+  return { bundleId, environment, appAppleId, allowSandboxInProduction: readAllowSandboxInProduction() };
+}
+
+/**
+ * Interruptor del respaldo Production → Sandbox. Sin definir vale `true`: App Review
+ * y TestFlight compran en Sandbox contra producción y sin él no podrían comprar.
+ * Solo `false` (o `0`) lo apaga; entonces una compra firmada para Sandbox en
+ * producción se rechaza como inválida.
+ */
+function readAllowSandboxInProduction(): boolean {
+  const raw = process.env.APPLE_IAP_ALLOW_SANDBOX_IN_PROD?.trim().toLowerCase();
+  return !(raw === 'false' || raw === '0');
 }
 
 /** Verificador oficial con la raíz G3, uno por (bundle, entorno, app id). */
@@ -104,7 +116,8 @@ function claimedNotificationEnvironment(signedPayload: string): string | null {
  * Con APPLE_IAP_ENVIRONMENT=Production verifica primero en Production y, solo si
  * Apple la firmó para Sandbox (App Review y TestFlight compran en Sandbox contra el
  * servidor de producción), la verifica completa otra vez con un verificador de
- * Sandbox. En Sandbox nunca hay segundo intento.
+ * Sandbox. En Sandbox nunca hay segundo intento, y con
+ * APPLE_IAP_ALLOW_SANDBOX_IN_PROD=false tampoco en Production.
  */
 async function withSandboxFallback<T>(
   what: string,
@@ -115,7 +128,9 @@ async function withSandboxFallback<T>(
   try {
     return await run(verifierFor(config, config.environment));
   } catch (err) {
-    if (config.environment !== 'Production' || !isSandboxMismatch(err)) return wrap(err);
+    if (config.environment !== 'Production' || !config.allowSandboxInProduction || !isSandboxMismatch(err)) {
+      return wrap(err);
+    }
   }
   const result = await run(verifierFor(config, 'Sandbox')).catch(wrap);
   console.warn(`[apple-verify] Accepted a Sandbox ${what} on the Production server`, {
