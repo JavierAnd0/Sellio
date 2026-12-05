@@ -1,5 +1,5 @@
 import type { WalletDesign } from './design';
-import { DEFAULT_HOLDER, READY_LABEL, READY_VALUE, barcodeAltText, formatMemberNumber } from './fields';
+import { DEFAULT_HOLDER, READY_LABEL, READY_VALUE, barcodeAltText, formatMemberNumber, rewardsListText } from './fields';
 import { buildStripSvg, clampProgress } from './strip';
 
 /**
@@ -32,6 +32,8 @@ export interface GoogleFrontInput {
   memberNumber?: number | null;
   /** Distintivo del diseño: encabeza el nombre del titular. */
   badge?: string | null;
+  /** Premios además del base (tarjetas de puntos con varios premios). */
+  extraRewards?: ReadonlyArray<{ points: number; description: string }> | null;
 }
 
 export interface GoogleProgressFields {
@@ -58,7 +60,7 @@ function unit(cardType: WalletDesign['cardType'], n: number): string {
  * único que se manda en el PATCH, así el premio y el titular no se pisan.
  * La URL de la franja lleva el conteo para que Google no sirva la vieja.
  */
-export function buildGoogleProgress(input: Omit<GoogleFrontInput, 'rewardDescription' | 'customerName' | 'businessName' | 'hasLogo' | 'memberNumber' | 'badge'>): GoogleProgressFields {
+export function buildGoogleProgress(input: Omit<GoogleFrontInput, 'rewardDescription' | 'customerName' | 'businessName' | 'hasLogo' | 'memberNumber' | 'badge' | 'extraRewards'>): GoogleProgressFields {
   const { design } = input;
   const { earned, total } = clampProgress(input.points, input.pointsForReward);
   const points = Math.max(0, Math.floor(input.points));
@@ -84,6 +86,7 @@ export function buildGoogleProgress(input: Omit<GoogleFrontInput, 'rewardDescrip
 export function buildGoogleFront(input: GoogleFrontInput): GoogleFrontFields {
   const reward = input.rewardDescription?.trim() || 'Tu recompensa';
   const holder = input.customerName?.trim() || DEFAULT_HOLDER;
+  const rewards = rewardsListText({ points: input.pointsForReward, description: input.rewardDescription }, input.extraRewards);
 
   return {
     ...buildGoogleProgress(input),
@@ -95,6 +98,7 @@ export function buildGoogleFront(input: GoogleFrontInput): GoogleFrontFields {
       ...(input.memberNumber != null
         ? [{ id: 'member', header: 'Miembro', body: formatMemberNumber(input.memberNumber) }]
         : []),
+      ...(rewards ? [{ id: 'rewards', header: 'Premios', body: rewards }] : []),
     ],
     ...(input.hasLogo
       ? {

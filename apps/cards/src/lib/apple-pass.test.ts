@@ -20,6 +20,7 @@ const base: PassData = {
   cardName: 'Café',
   pointsForReward: 10,
   rewardDescription: 'Café gratis',
+  rewardTiers: [],
   primaryColorHex: '#E8341A',
   design: { cardType: 'stamps', stampIcon: 'coffee', palette: 'coral' },
   orgName: 'Café Sellio',
@@ -60,6 +61,24 @@ describe('buildPassJson', () => {
       label: 'Promo sábado',
       value: '2x1 en cafés',
       changeMessage: '%@',
+    });
+  });
+
+  it('lists every reward on the back when the card has more than one', () => {
+    const json = buildPassJson(
+      {
+        ...base,
+        design: { cardType: 'points' },
+        pointsForReward: 100,
+        rewardDescription: 'Un café',
+        rewardTiers: [{ points: 150, description: 'Desayuno' }],
+      },
+      env,
+    );
+    expect(json.storeCard.backFields[0]).toEqual({
+      key: 'rewards',
+      label: 'Premios',
+      value: '100 puntos: Un café\n150 puntos: Desayuno',
     });
   });
 

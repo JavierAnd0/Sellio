@@ -7,6 +7,7 @@ import { Alert, Button } from '@sellio/ui';
 import { createFirstCardAction } from '@/actions/onboarding/onboarding.actions';
 import type { Palette } from './palettes';
 import { WALLET_FONT, type Tier } from '@/components/cards/builder-catalog';
+import { CardFromDesign } from '@/components/cards/card-renderer';
 import { askToUpgrade } from '@/lib/plans';
 
 interface Step2CardProps {
@@ -175,8 +176,10 @@ export function Step2Card({
   const [isPending, startTransition] = useTransition();
 
   const [description, setDescription] = useState('');
+  // Igual que en "Nueva tarjeta": se elige aquí y no se puede cambiar después.
+  const [cardType, setCardType] = useState<'stamps' | 'points'>('stamps');
   const [pointsPerCheckin, setPointsPerCheckin] = useState(1);
-  const [rewardDescription, setRewardDescription] = useState('Premio especial para clientes frecuentes');
+  const [rewardDescription, setRewardDescription] = useState('Un café gratis');
   const [pointsForReward, setPointsForReward] = useState(10);
   const [maxMembers, setMaxMembers] = useState('');
   const [s, setS] = useState<BuilderState>({
@@ -189,7 +192,6 @@ export function Step2Card({
 
   const palettes = useMemo(() => BASE_PALETTES, []);
   const selectedPalette = (palettes.find((p) => p.id === s.palette) ?? palettes[0])!;
-  const selectedPattern = (PATTERNS.find((p) => p.id === s.pattern) ?? PATTERNS[0])!;
 
   const setBuilderState = <K extends keyof BuilderState>(key: K, value: BuilderState[K]) =>
     setS((prev) => ({ ...prev, [key]: value }));
@@ -198,9 +200,43 @@ export function Step2Card({
     askToUpgrade(required === 'basic' ? 'basic' : 'elite');
   };
 
+  // Mismo formato que guarda el builder: lo que se ve aquí es lo que queda guardado.
+  const design = useMemo(
+    () => ({
+      cardType,
+      businessName: s.businessName,
+      cardName: s.cardName,
+      template: s.template,
+      palette: s.palette,
+      font: s.font,
+      pattern: s.pattern,
+      pointsStyle: cardType === 'stamps' ? 'stamps' : s.pointsStyle,
+      showBadge: s.showBadge,
+      badgeText: s.badgeText,
+      showMemberNum: s.showMemberNum,
+      qrStyle: s.qrStyle,
+      stampIcon: 'check',
+      primaryColor: selectedPalette.primary,
+      gradientBg: selectedPalette.bg,
+    }),
+    [cardType, s, selectedPalette],
+  );
+
   const handleSubmit = () => {
     if (!s.cardName.trim()) {
       setError('El nombre de la tarjeta es obligatorio.');
+      return;
+    }
+    if (!rewardDescription.trim()) {
+      setError('Escribe el premio que gana el cliente.');
+      return;
+    }
+    if (cardType === 'stamps' && (pointsForReward < 2 || pointsForReward > 20)) {
+      setError('La tarjeta puede tener de 2 a 20 sellos.');
+      return;
+    }
+    if (cardType === 'points' && (pointsPerCheckin < 1 || pointsForReward < 1)) {
+      setError('Los puntos por visita y los puntos para el premio deben ser al menos 1.');
       return;
     }
     setError(null);
@@ -208,9 +244,13 @@ export function Step2Card({
     startTransition(async () => {
       const result = await createFirstCardAction({
         cardName: s.cardName.trim(),
-        primaryColor: selectedPalette.primary,
-        gradientBg: selectedPalette.bg,
         businessName,
+        description: description.trim() || null,
+        rewardDescription: rewardDescription.trim(),
+        pointsPerCheckin: cardType === 'stamps' ? 1 : pointsPerCheckin,
+        pointsForReward,
+        maxMembers: maxMembers.trim() === '' ? null : maxMembers.trim(),
+        design,
       });
 
       if (!result.ok) {
@@ -258,12 +298,6 @@ export function Step2Card({
           {planLabel(tier, trialDaysLeft)}
         </span>
         <div className="ml-auto flex items-center gap-2">
-          <button className="rounded-md px-2 py-1 text-[11px] text-white/55 hover:bg-white/10 hover:text-white" type="button">
-            Dashboard
-          </button>
-          <button className="rounded-md px-2 py-1 text-[11px] text-white/55 hover:bg-white/10 hover:text-white" type="button">
-            Descargar
-          </button>
           <Button type="button" loading={isPending} size="sm" onClick={handleSubmit}>
             {saved ? 'Guardado' : 'Guardar cambios'}
           </Button>
@@ -377,7 +411,9 @@ export function Step2Card({
 
             {activeTab === 'elements' && (
               <>
-                <p className="mb-3 text-[10px] uppercase tracking-[0.12em] text-white/45">Display de puntos</p>
+                {cardType === 'points' ? (
+                <>
+                <p className="mb-3 text-[10px] uppercase tracking-[0.12em] text-white/45">Cómo se ven los puntos</p>
                 <div className="space-y-1">
                   {POINTS_STYLES.map((style) => {
                     const locked = !canUse(tier, style.tier);
@@ -396,8 +432,10 @@ export function Step2Card({
                     );
                   })}
                 </div>
+                </>
+                ) : null}
 
-                <div className="mt-5 space-y-2 rounded-lg border border-white/10 bg-white/5 p-3">
+                <div className={`${cardType === 'points' ? 'mt-5 ' : ''}space-y-2 rounded-lg border border-white/10 bg-white/5 p-3`}>
                   <label className="flex items-center justify-between text-xs">
                     <span>Distintivo (igual para todos)</span>
                     <input
@@ -443,20 +481,41 @@ export function Step2Card({
             }}
           />
           <div className="relative z-10">
-            <CardRenderer
-              s={s}
-              palette={selectedPalette}
-             
-              pattern={selectedPattern}
-              pointsForReward={pointsForReward}
-              rewardDescription={rewardDescription}
-            />
-            <p className="mt-4 text-center text-[10px] uppercase tracking-[0.08em] text-white/45">85.6 x 54mm - Estandar ISO</p>
+            <CardFromDesign design={design} primaryColor={selectedPalette.primary} W={420} H={254} />
           </div>
         </div>
 
         <div className="min-w-[240px] overflow-y-auto border-l border-white/10 bg-[#111009]">
           <div className="border-b border-white/10 p-4">
+            <p className="mb-2 text-[10px] uppercase tracking-[0.12em] text-white/45">Tipo de tarjeta</p>
+            <div className="mb-1 grid grid-cols-2 gap-1 rounded-lg bg-black/30 p-1" role="radiogroup" aria-label="Tipo de tarjeta">
+              {([
+                { id: 'stamps', label: 'Sellos' },
+                { id: 'points', label: 'Puntos' },
+              ] as const).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={cardType === opt.id}
+                  onClick={() => {
+                    setCardType(opt.id);
+                    setPointsPerCheckin(opt.id === 'stamps' ? 1 : 10);
+                    setPointsForReward(opt.id === 'stamps' ? 10 : 100);
+                  }}
+                  className={`rounded-md py-1.5 text-xs font-semibold ${
+                    cardType === opt.id ? 'bg-[#E8341A] text-white' : 'text-white/60 hover:text-white'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <p className="mb-4 text-[10px] leading-snug text-white/45">
+              {cardType === 'stamps'
+                ? 'Un sello por visita hasta completar la tarjeta. No se puede cambiar después.'
+                : 'Suma puntos en cada visita y se canjean al llegar a la meta. No se puede cambiar después.'}
+            </p>
             <p className="mb-3 text-[10px] uppercase tracking-[0.12em] text-white/45">Contenido</p>
             <ControlInput
               label="Nombre del negocio"
@@ -474,26 +533,37 @@ export function Step2Card({
               }}
               maxLength={60}
             />
-            <ControlInput label="Descripcion" value={description} onChange={setDescription} />
-            <ControlInput label="Descripcion recompensa" value={rewardDescription} onChange={setRewardDescription} />
+            <ControlInput label="Descripción" value={description} onChange={setDescription} maxLength={200} />
+            <ControlInput label="Premio" value={rewardDescription} onChange={setRewardDescription} maxLength={60} />
+            {cardType === 'stamps' ? (
+              <ControlInput
+                label="Sellos para el premio (2 a 20)"
+                value={String(pointsForReward)}
+                onChange={(v) => setPointsForReward(Math.floor(Number(v)) || 0)}
+                type="number"
+              />
+            ) : (
+              <>
+                <ControlInput
+                  label="Puntos por visita"
+                  value={String(pointsPerCheckin)}
+                  onChange={(v) => setPointsPerCheckin(Math.floor(Number(v)) || 0)}
+                  type="number"
+                />
+                <ControlInput
+                  label="Puntos para el premio"
+                  value={String(pointsForReward)}
+                  onChange={(v) => setPointsForReward(Math.floor(Number(v)) || 0)}
+                  type="number"
+                />
+              </>
+            )}
             <ControlInput
-              label="Puntos por visita"
-              value={String(pointsPerCheckin)}
-              onChange={(v) => setPointsPerCheckin(Math.max(1, Number(v) || 1))}
-              type="number"
-            />
-            <ControlInput
-              label="Puntos para recompensa"
-              value={String(pointsForReward)}
-              onChange={(v) => setPointsForReward(Math.max(1, Number(v) || 1))}
-              type="number"
-            />
-            <ControlInput
-              label="Maximo de miembros"
+              label="Máximo de miembros"
               value={maxMembers}
               onChange={setMaxMembers}
               type="number"
-              placeholder="Sin limite"
+              placeholder="Sin límite"
             />
           </div>
 
@@ -572,206 +642,4 @@ function MiniTemplatePreview({ template, palette }: { template: TemplateId; pale
     return <div style={{ ...common, background: 'linear-gradient(135deg,#0A0806,#1A1208)' }} />;
   if (template === 'stamp') return <div style={{ ...common, background: palette.bg }} />;
   return <div style={{ ...common, background: palette.bg }} />;
-}
-
-function CardRenderer({
-  s,
-  palette,
-  pattern,
-  pointsForReward,
-  rewardDescription,
-}: {
-  s: BuilderState;
-  palette: BuilderPalette;
-  pattern: { id: string; css: string; size?: string };
-  pointsForReward: number;
-  rewardDescription: string;
-}) {
-  if (s.template === 'split') {
-    return (
-      <div className="flex h-[230px] w-[380px] overflow-hidden rounded-[20px] shadow-[0_32px_80px_rgba(0,0,0,0.6)]">
-        <div className="flex w-[44%] flex-col justify-between p-5" style={{ background: palette.primary }}>
-          <div className="flex size-8 items-center justify-center rounded-md bg-white/20 font-bold">S</div>
-          <div>
-            <p
-              className="text-4xl font-extrabold leading-none"
-              style={{ fontFamily: WALLET_FONT }}
-            >
-              847
-            </p>
-            <p className="mt-1 text-[9px] uppercase tracking-[0.16em] text-white/70">puntos</p>
-          </div>
-        </div>
-        <div className="flex flex-1 flex-col justify-between bg-[#0D0B09] p-5">
-          <div>
-            <p className="text-sm font-extrabold" style={{ fontFamily: WALLET_FONT }}>
-              {s.businessName}
-            </p>
-            <p className="text-[8px] uppercase tracking-[0.16em] text-white/40">{s.cardName}</p>
-          </div>
-          <div>
-            <p className="text-xs">{rewardDescription || 'Recompensa disponible'}</p>
-            {s.showMemberNum ? <p className="mt-1 text-[10px] text-white/35">#00847291</p> : null}
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (s.template === 'minimal') {
-    return (
-      <div className="h-[230px] w-[380px] rounded-[20px] bg-[#F5F0EB] p-6 text-[#0A0A0A] shadow-[0_32px_80px_rgba(0,0,0,0.42)]">
-        <div className="flex items-start justify-between">
-          <div>
-            <p
-              className="text-[15px] font-extrabold"
-              style={{ fontFamily: WALLET_FONT }}
-            >
-              {s.businessName}
-            </p>
-            <p className="text-[9px] uppercase tracking-[0.15em] text-black/45">{s.cardName}</p>
-          </div>
-          <div
-            className="flex size-8 items-center justify-center rounded-md text-white"
-            style={{ background: palette.primary }}
-          >
-            S
-          </div>
-        </div>
-        <p className="mt-7 text-5xl font-extrabold leading-none" style={{ fontFamily: WALLET_FONT }}>
-          847
-        </p>
-        <p className="mt-1 text-[9px] uppercase tracking-[0.15em] text-black/45">
-          meta: {pointsForReward || 10}
-        </p>
-        <p className="mt-8 text-xs text-black/65">{rewardDescription || 'Descripcion de recompensa'}</p>
-      </div>
-    );
-  }
-
-  return (
-    <div
-      className="relative h-[230px] w-[380px] overflow-hidden rounded-[20px] p-[22px_24px] shadow-[0_32px_80px_rgba(0,0,0,0.6)]"
-      style={{ background: palette.bg }}
-    >
-      {pattern.id !== 'none' ? (
-        <div
-          className="pointer-events-none absolute inset-0 rounded-[20px]"
-          style={{ backgroundImage: pattern.css, backgroundSize: pattern.size || undefined }}
-        />
-      ) : null}
-
-      <div
-        className="pointer-events-none absolute -right-10 -top-10 size-[180px] rounded-full border"
-        style={{ borderColor: `${palette.primary}20` }}
-      />
-      <div
-        className="pointer-events-none absolute -right-20 -top-20 size-[260px] rounded-full border"
-        style={{ borderColor: `${palette.primary}10` }}
-      />
-
-      <div className="relative z-10 flex h-full flex-col justify-between">
-        <div className="flex items-start justify-between">
-          <div>
-            <p
-              className="text-[15px] font-extrabold"
-              style={{ color: palette.primary, fontFamily: WALLET_FONT }}
-            >
-              {s.businessName}
-            </p>
-            <p className="text-[9px] uppercase tracking-[0.18em] text-white/35">{s.cardName}</p>
-          </div>
-          <div className="text-right">
-            <div
-              className="flex size-[34px] items-center justify-center rounded-[9px] text-sm font-black text-white"
-              style={{ background: palette.primary }}
-            >
-              S
-            </div>
-            {s.showBadge ? (
-              <p
-                className="mt-1 rounded-full border px-2 py-0.5 text-[8px] font-bold uppercase tracking-[0.08em]"
-                style={{
-                  background: `${palette.primary}25`,
-                  borderColor: `${palette.primary}40`,
-                  color: palette.primary,
-                }}
-              >
-                {s.badgeText}
-              </p>
-            ) : null}
-          </div>
-        </div>
-
-        <div>
-          {s.pointsStyle === 'number' ? (
-            <>
-              <p
-                className="text-[44px] font-extrabold leading-none"
-                style={{ fontFamily: WALLET_FONT }}
-              >
-                847
-              </p>
-              <p className="mt-1 text-[9px] uppercase tracking-[0.15em] text-white/35">puntos acumulados</p>
-            </>
-          ) : null}
-          {s.pointsStyle === 'bar' ? (
-            <>
-              <p
-                className="text-[32px] font-extrabold leading-none"
-                style={{ fontFamily: WALLET_FONT }}
-              >
-                847 pts
-              </p>
-              <div className="mt-2 h-1 rounded-full bg-white/10">
-                <div className="h-full w-[68%] rounded-full" style={{ background: palette.primary }} />
-              </div>
-            </>
-          ) : null}
-          {s.pointsStyle === 'stamps' ? (
-            <div className="flex flex-wrap gap-1.5">
-              {Array.from({ length: 10 }).map((_, i) => (
-                <span
-                  key={i}
-                  className="grid size-6 place-items-center rounded-full border text-xs"
-                  style={{
-                    background: i < 7 ? palette.primary : 'rgba(255,255,255,0.08)',
-                    borderColor: i < 7 ? palette.primary : 'rgba(255,255,255,0.15)',
-                  }}
-                >
-                  {i < 7 ? '✓' : ''}
-                </span>
-              ))}
-            </div>
-          ) : null}
-          {s.pointsStyle === 'stars' ? (
-            <div className="flex gap-1">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <span
-                  key={i}
-                  className="text-2xl"
-                  style={{ color: i < 4 ? palette.primary : 'rgba(255,255,255,0.15)' }}
-                >
-                  ★
-                </span>
-              ))}
-            </div>
-          ) : null}
-        </div>
-
-        <div className="flex items-end justify-between">
-          <div>
-            {s.showMemberNum ? <p className="text-[8px] tracking-[0.1em] text-white/30"># 00847291</p> : null}
-            <p className="text-[8px] uppercase tracking-[0.1em] text-white/30">Miembro</p>
-            <p className="mt-0.5 text-xs">Ana Garcia</p>
-          </div>
-          <div className="grid size-10 grid-cols-5 gap-[2px] opacity-70">
-            {Array.from({ length: 25 }).map((_, idx) => (
-              <span key={idx} className="rounded-[1px] bg-white/70" />
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
 }

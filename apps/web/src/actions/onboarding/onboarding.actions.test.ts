@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const findByOwner = vi.fn();
 const orgCreate = vi.fn();
 const cardCreate = vi.fn();
+const findByOrg = vi.fn();
 const update = vi.fn();
 const eq = vi.fn();
 
@@ -14,6 +15,7 @@ vi.mock('@sellio/db/repositories', () => ({
   },
   SupabaseCardRepository: class {
     create = cardCreate;
+    findByOrg = findByOrg;
   },
 }));
 vi.mock('@sellio/db/server', () => ({
@@ -27,7 +29,16 @@ import { TRIAL_DAYS } from '@/lib/trial';
 
 import { createFirstCardAction } from './onboarding.actions';
 
-const input = { cardName: 'Café', primaryColor: '#000', gradientBg: 'x', businessName: 'Café Aurora' };
+const input = {
+  cardName: 'Café',
+  businessName: 'Café Aurora',
+  description: 'Para los de siempre',
+  rewardDescription: 'Un tinto gratis',
+  pointsPerCheckin: 1,
+  pointsForReward: 8,
+  maxMembers: '',
+  design: { cardType: 'stamps', template: 'bold', palette: 'indigo', showBadge: true, badgeText: 'Cliente VIP' },
+};
 const org = (trialEndsAt: Date | null) => ({ id: 'org-1', plan: 'free', trialEndsAt });
 
 describe('createFirstCardAction trial', () => {
@@ -36,6 +47,7 @@ describe('createFirstCardAction trial', () => {
     update.mockReturnValue({ eq });
     eq.mockResolvedValue({ error: null });
     cardCreate.mockResolvedValue({ id: 'card-1' });
+    findByOrg.mockResolvedValue([]);
   });
 
   it('keeps the trial set at registration (does not extend or overwrite it)', async () => {
@@ -61,5 +73,51 @@ describe('createFirstCardAction trial', () => {
     orgCreate.mockResolvedValue(org(new Date()));
     await createFirstCardAction(input);
     expect(orgCreate).toHaveBeenCalledWith(expect.objectContaining({ ownerId: 'u1', trialEndsAt: expect.any(Date) }));
+  });
+});
+
+describe('createFirstCardAction saves what the merchant chose', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    cardCreate.mockResolvedValue({ id: 'card-1' });
+    findByOrg.mockResolvedValue([]);
+    findByOwner.mockResolvedValue(org(new Date('2026-12-20T00:00:00Z')));
+  });
+
+  it('stores the reward, the stamp count and the whole design', async () => {
+    await createFirstCardAction(input);
+    expect(cardCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Café',
+        description: 'Para los de siempre',
+        rewardDescription: 'Un tinto gratis',
+        pointsPerCheckin: 1,
+        pointsForReward: 8,
+        maxMembers: null,
+        design: input.design,
+      }),
+    );
+  });
+
+  it('forces one stamp per visit on stamp cards', async () => {
+    await createFirstCardAction({ ...input, pointsPerCheckin: 5 });
+    expect(cardCreate).toHaveBeenCalledWith(expect.objectContaining({ pointsPerCheckin: 1 }));
+  });
+
+  it('keeps points per visit on point cards', async () => {
+    await createFirstCardAction({ ...input, pointsPerCheckin: 10, pointsForReward: 100, design: { cardType: 'points' } });
+    expect(cardCreate).toHaveBeenCalledWith(expect.objectContaining({ pointsPerCheckin: 10, pointsForReward: 100 }));
+  });
+
+  it('rejects a card without a type or with more than 20 stamps', async () => {
+    expect(await createFirstCardAction({ ...input, design: {} })).toMatchObject({ ok: false });
+    expect(await createFirstCardAction({ ...input, pointsForReward: 21 })).toMatchObject({ ok: false });
+    expect(cardCreate).not.toHaveBeenCalled();
+  });
+
+  it('does not create a second card when saving again', async () => {
+    findByOrg.mockResolvedValue([{ id: 'card-0' }]);
+    expect(await createFirstCardAction(input)).toEqual({ ok: true, cardId: 'card-0' });
+    expect(cardCreate).not.toHaveBeenCalled();
   });
 });

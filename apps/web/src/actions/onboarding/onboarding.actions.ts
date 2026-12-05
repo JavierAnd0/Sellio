@@ -6,6 +6,7 @@ import { createClient } from '@sellio/db/server';
 import { SupabaseCardRepository, SupabaseOrganizationRepository } from '@sellio/db/repositories';
 import { deriveSlug } from '@sellio/domain';
 
+import { parseFirstCard, type FirstCardInput } from '@/lib/onboarding/first-card';
 import { trialEndDate } from '@/lib/trial';
 
 export type OnboardingActionResult =
@@ -58,12 +59,10 @@ export async function updateBusinessAction(
 /**
  * Creates the first loyalty card during onboarding.
  */
-export async function createFirstCardAction(input: {
-  cardName: string;
-  primaryColor: string;
-  gradientBg: string;
-  businessName?: string;
-}): Promise<CreateFirstCardResult> {
+export async function createFirstCardAction(input: FirstCardInput): Promise<CreateFirstCardResult> {
+  const first = parseFirstCard(input);
+  if (!first.ok) return { ok: false, error: first.error };
+
   const db = await createClient();
   const {
     data: { user },
@@ -116,25 +115,22 @@ export async function createFirstCardAction(input: {
     }
   }
 
-  const trimmedName = input.cardName.trim();
-  if (!trimmedName || trimmedName.length < 1) {
-    return { ok: false, error: 'El nombre de la tarjeta es obligatorio.' };
-  }
-
   try {
     const cardRepo = new SupabaseCardRepository();
+    // Un doble clic o volver a guardar no crea una segunda tarjeta.
+    const existing = await cardRepo.findByOrg(org.id);
+    if (existing[0]) return { ok: true, cardId: existing[0].id };
+
+    const { name, description, pointsPerCheckin, pointsForReward, rewardDescription, maxMembers, design } = first.data;
     const card = await cardRepo.create({
       orgId: org.id,
-      name: trimmedName,
-      description: null,
-      pointsPerCheckin: 1,
-      pointsForReward: 10,
-      rewardDescription: 'Premio especial para clientes frecuentes',
-      maxMembers: null,
-      design: {
-        primaryColor: input.primaryColor,
-        gradientBg: input.gradientBg,
-      },
+      name,
+      description: description ?? null,
+      pointsPerCheckin,
+      pointsForReward,
+      rewardDescription,
+      maxMembers: maxMembers ?? null,
+      design: design ?? {},
     });
 
     return { ok: true, cardId: card.id };
