@@ -1579,8 +1579,8 @@ function Actions(p: RowProps & { layout: "stack" | "inline" }) {
         >
           <span>
             {state.lastAdd.kind === "redeem"
-              ? `Canjeaste a las ${clock(state.lastAdd.at, p.timeZone)}.`
-              : `Sumaste +${n(state.lastAdd.points)} a las ${clock(state.lastAdd.at, p.timeZone)}.`}
+              ? `Canjeaste a las ${clock(state.lastAdd.at, p.timeZone)}`
+              : `Sumaste +${n(state.lastAdd.points)} a las ${clock(state.lastAdd.at, p.timeZone)}`}
           </span>
           <button
             type="button"
