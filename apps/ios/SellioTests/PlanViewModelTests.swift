@@ -251,7 +251,29 @@ extension StoreKitSuites {
             let model = PlanViewModel(store: store, refresh: { refreshed += 1 })
             await model.reload()
             #expect(refreshed == 1)
-            #expect(model.phase == .failed(PlanViewModel.storeUnavailable))
+            #expect(model.phase == .failed(PlanViewModel.plansNotListed))
         }
+    }
+}
+
+/// Carga de planes sin `SKTestSession`: distingue "App Store no tiene los planes" de un error de red.
+@MainActor
+@Suite struct PlanLoadMessageTests {
+    private struct Offline: Error {}
+
+    @Test func emptyCatalogSaysPlansAreNotListedYet() async {
+        let store = FakeStore()
+        store.productsResult = .success([])
+        let model = PlanViewModel(store: store, refresh: {})
+        await model.load()
+        #expect(model.phase == .failed(PlanViewModel.plansNotListed))
+    }
+
+    @Test func storeErrorAsksToCheckConnection() async {
+        let store = FakeStore()
+        store.productsResult = .failure(Offline())
+        let model = PlanViewModel(store: store, refresh: {})
+        await model.load()
+        #expect(model.phase == .failed(PlanViewModel.storeUnavailable))
     }
 }
