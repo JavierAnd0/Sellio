@@ -1,9 +1,10 @@
 import Link from 'next/link';
-import { Eye, Pencil, Download } from 'lucide-react';
+import { Eye, Pencil } from 'lucide-react';
 
 import type { Card } from '@sellio/domain';
 
 import { CardFromDesign } from './card-renderer';
+import { DownloadQrButton } from './download-qr-button';
 
 interface CardListItemProps {
   card: Card;
@@ -13,9 +14,12 @@ interface CardListItemProps {
   memberCount?: number;
   totalPoints?: number;
   totalScans?: number;
+  /** Link de check-in del negocio y su slug: "Descargar QR" baja ese QR. */
+  checkInUrl: string;
+  orgSlug: string;
 }
 
-export function CardListItem({ card, orgName, merchantPrimary, memberCount = 0, totalPoints = 0, totalScans = 0 }: CardListItemProps) {
+export function CardListItem({ card, orgName, merchantPrimary, memberCount = 0, totalPoints = 0, totalScans = 0, checkInUrl, orgSlug }: CardListItemProps) {
   const design = (card.design ?? {}) as Record<string, unknown>;
   const primaryColor = typeof design.primaryColor === 'string' ? design.primaryColor : merchantPrimary || '#E8341A';
   const businessName = typeof design.businessName === 'string' ? design.businessName : orgName;
@@ -97,13 +101,11 @@ export function CardListItem({ card, orgName, merchantPrimary, memberCount = 0, 
           <Pencil size={13} />
           <span>Editar</span>
         </Link>
-        <button
-          type="button"
-          className="flex items-center justify-center gap-1.5 rounded-[12px] border border-border/40 bg-surface-2 py-2 text-xs xl:text-xs font-bold text-fg transition-all hover:bg-[#E1DED5]/80 dark:bg-surface"
-        >
-          <Download size={13} />
-          <span>Descargar QR</span>
-        </button>
+        <DownloadQrButton
+          checkInUrl={checkInUrl}
+          orgSlug={orgSlug}
+          className="flex items-center justify-center gap-1.5 rounded-[12px] border border-border/40 bg-surface-2 py-2 text-xs xl:text-xs font-bold text-fg transition-all hover:bg-[#E1DED5]/80 disabled:opacity-60 dark:bg-surface"
+        />
       </div>
     </div>
   );
