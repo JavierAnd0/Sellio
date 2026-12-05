@@ -83,7 +83,7 @@ export function BillingContent({ currentPlan, managedByAppStore = false, trialEn
         <button
           onClick={() => setActiveTab('plan')}
           className={cn(
-            "whitespace-nowrap px-3 py-2.5 text-sm font-semibold rounded-lg transition-colors sm:px-6 sm:text-base",
+            "whitespace-nowrap px-3 py-2.5 text-sm font-semibold rounded-lg transition-colors sm:px-4 sm:text-base xl:px-6",
             activeTab === 'plan' 
               ? "bg-surface text-fg"
               : "text-muted hover:text-fg"
@@ -94,7 +94,7 @@ export function BillingContent({ currentPlan, managedByAppStore = false, trialEn
         <button
           onClick={() => setActiveTab('payment')}
           className={cn(
-            "whitespace-nowrap px-3 py-2.5 text-sm font-semibold rounded-lg transition-colors sm:px-6 sm:text-base",
+            "whitespace-nowrap px-3 py-2.5 text-sm font-semibold rounded-lg transition-colors sm:px-4 sm:text-base xl:px-6",
             activeTab === 'payment' 
               ? "bg-surface text-fg"
               : "text-muted hover:text-fg"
@@ -105,7 +105,7 @@ export function BillingContent({ currentPlan, managedByAppStore = false, trialEn
         <button
           onClick={() => setActiveTab('invoices')}
           className={cn(
-            "whitespace-nowrap px-3 py-2.5 text-sm font-semibold rounded-lg transition-colors sm:px-6 sm:text-base",
+            "whitespace-nowrap px-3 py-2.5 text-sm font-semibold rounded-lg transition-colors sm:px-4 sm:text-base xl:px-6",
             activeTab === 'invoices' 
               ? "bg-surface text-fg"
               : "text-muted hover:text-fg"
@@ -122,7 +122,7 @@ export function BillingContent({ currentPlan, managedByAppStore = false, trialEn
               Tu plan se paga con App Store. Para cambiarlo o cancelarlo, ve a Ajustes → Apple ID → Suscripciones en tu iPhone.
             </Alert>
           )}
-          {/* Planes en filas: el panel deja ~640 px y tres columnas no caben. */}
+          {/* Planes en filas: el panel deja ~640 px y tres columnas no caben. Precio y ventajas van lado a lado solo desde xl; antes las ventajas quedaban de una palabra por línea. */}
           <div className="flex flex-col gap-4">
             {PLANS.map((plan) => {
               const isCurrent = currentPlan === plan.id;
@@ -132,7 +132,7 @@ export function BillingContent({ currentPlan, managedByAppStore = false, trialEn
                   key={plan.id}
                   aria-label={`Plan ${plan.name}`}
                   className={cn(
-                    'grid gap-6 rounded-2xl border p-6 sm:grid-cols-[minmax(0,15rem)_1fr]',
+                    'grid gap-6 rounded-2xl border p-6 xl:grid-cols-[minmax(0,15rem)_1fr]',
                     isCurrent ? 'border-2 border-fg bg-surface' : 'border-border/20',
                   )}
                 >
@@ -171,7 +171,7 @@ export function BillingContent({ currentPlan, managedByAppStore = false, trialEn
                     )}
                   </div>
 
-                  <ul className="space-y-3 sm:pt-1">
+                  <ul className="space-y-3 xl:pt-1">
                     {PLAN_FEATURES[plan.id].map((f) => (
                       <FeatureItem key={f} text={f} />
                     ))}
