@@ -95,7 +95,7 @@ export default function PrivacyPage() {
       <LegalSection id="autorizacion" title="5. Autorización">
         <p>
           El comercio autoriza el tratamiento de sus datos al crear la cuenta. El cliente de un comercio lo autoriza al
-          inscribirse a la tarjeta: debe marcar la casilla de autorización antes de sumar su primer sello.
+          inscribirse a la tarjeta: debe marcar la casilla de autorización antes de sumar su primer sello. Guardamos la prueba de esa autorización.
         </p>
       </LegalSection>
 

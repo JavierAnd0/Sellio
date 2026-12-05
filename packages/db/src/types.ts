@@ -260,6 +260,10 @@ export interface Database {
           updated_at: string;
           /** Cliente borrado con historial: anónimo y fuera de todo conteo. */
           deleted_at: string | null;
+          /** Cuándo autorizó el tratamiento de sus datos en este negocio (Ley 1581). */
+          data_consent_at: string | null;
+          /** Versión del texto de autorización que aceptó. */
+          data_consent_version: string | null;
         };
         Insert: {
           id?: string;
@@ -270,6 +274,8 @@ export interface Database {
           created_at?: string;
           updated_at?: string;
           deleted_at?: string | null;
+          data_consent_at?: string | null;
+          data_consent_version?: string | null;
         };
         Update: {
           id?: string;
@@ -280,6 +286,8 @@ export interface Database {
           created_at?: string;
           updated_at?: string;
           deleted_at?: string | null;
+          data_consent_at?: string | null;
+          data_consent_version?: string | null;
         };
         Relationships: [
           {
@@ -731,6 +739,8 @@ export interface Database {
           p_ip_throttle_seconds?: number | null;
           p_card_id?: string | null;
           p_allow_create?: boolean | null;
+          /** Versión del texto de autorización de datos aceptado; null = sin autorización. */
+          p_consent_version?: string | null;
         };
         Returns: {
           customer_id: string | null;

@@ -10,6 +10,7 @@ import { notifyAppleWalletPassUpdated } from '@sellio/db/apple-wallet';
 import {
   CHECKIN_NEW_CUSTOMER_THROTTLE,
   checkInOrgThrottle,
+  DATA_CONSENT_VERSION,
   maxCustomersForEnrollment,
   normalizePhone,
   type PlanId,
@@ -48,6 +49,9 @@ const CHALLENGE_FAILED_MESSAGE = 'No pudimos confirmar que eres una persona. Int
 /** Freno de inscripciones nuevas (por negocio o por red). */
 const THROTTLED_MESSAGE = 'Hay muchas inscripciones nuevas en este momento. Intenta de nuevo en unos minutos.';
 
+/** Falta la casilla de autorización de datos (Ley 1581 de 2012). */
+const CONSENT_MESSAGE = 'Para inscribirte, autoriza el tratamiento de tus datos personales.';
+
 /** IP del cliente según el proxy, o null si no se conoce. */
 async function clientIp(): Promise<string | null> {
   const h = await headers();
@@ -69,6 +73,8 @@ export async function checkInAction(orgSlug: string, formData: FormData): Promis
   const rawPhone = (formData.get('phone') as string | null)?.trim() ?? '';
   const phone = normalizePhone(rawPhone);
   const name = (formData.get('name') as string | null)?.trim() ?? '';
+  // Casilla del formulario: el navegador manda 'on' solo si está marcada.
+  const consent = formData.get('consent') === 'on';
 
   if (!name) {
     return { ok: false, error: 'Ingresa tu nombre completo.' };
@@ -76,6 +82,10 @@ export async function checkInAction(orgSlug: string, formData: FormData): Promis
 
   if (!phone || !/^\+?[0-9()\-. ]{7,20}$/.test(rawPhone)) {
     return { ok: false, error: 'Ingresa un número de teléfono válido.' };
+  }
+
+  if (!consent) {
+    return { ok: false, error: CONSENT_MESSAGE };
   }
 
   const db = createAdminClient();
@@ -116,7 +126,9 @@ export async function checkInAction(orgSlug: string, formData: FormData): Promis
   // aplica el tope del plan (la prueba Elite tiene el cupo de Gratis), el
   // freno por IP (todos los planes) y el freno por negocio (solo planes con
   // tope de clientes). La membresía de la tarjeta se crea en la misma
-  // transacción: nunca queda un cliente sin tarjeta.
+  // transacción: nunca queda un cliente sin tarjeta. La autorización de datos
+  // también: se guarda al crear al cliente o, si ya existía sin ella (p. ej.
+  // importado por el negocio), en su primer check-in. Nunca se sobrescribe.
   const plan = org.plan as PlanId;
   const ip = ipKey(rawIp);
   const perOrg = checkInOrgThrottle(plan);
@@ -133,6 +145,7 @@ export async function checkInAction(orgSlug: string, formData: FormData): Promis
     p_ip_throttle_seconds: ip ? perIp.windowSeconds : null,
     p_card_id: card.id,
     p_allow_create: allowCreate,
+    p_consent_version: DATA_CONSENT_VERSION,
   });
   const result = enrolled?.[0];
   // Un error nunca se trata como "cupo lleno": se responde el error genérico.
