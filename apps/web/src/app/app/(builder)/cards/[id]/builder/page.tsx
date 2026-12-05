@@ -52,6 +52,8 @@ export default async function CardBuilderPage({ params }: CardBuilderPageProps) 
           exitHref={`/app/cards/${id}`}
           orgTier={getEffectiveTier(org)}
           cardActiveUserCount={activeUserCount}
+          orgName={org.name}
+          logoUrl={org.logoUrl}
         />
       </div>
     </>

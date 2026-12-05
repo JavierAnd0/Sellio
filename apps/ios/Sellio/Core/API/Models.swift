@@ -68,6 +68,8 @@ struct Me: Codable, Equatable, Sendable {
         let name: String
         let slug: String
         let primaryColor: String
+        /// Logo del negocio (el mismo del pase de Wallet). Opcional: servidores anteriores no lo mandan.
+        var logoUrl: String? = nil
     }
 
     let user: User

@@ -3,11 +3,22 @@
 import { useEffect, useState } from 'react';
 
 import { CardBackFromDesign, CardFromDesign } from '@/components/cards/card-renderer';
+import { WalletPassPreview } from '@/components/cards/wallet-pass-preview';
 
-interface PreviewPayload {
+type PreviewView = 'card' | 'wallet';
+
+export interface PreviewPayload {
   design: Record<string, unknown>;
   primaryColor: string;
   side: 'front' | 'back';
+  /** 'wallet' = el pase de Apple Wallet en vez de la tarjeta. Sin él (apps viejas): la tarjeta. */
+  view?: PreviewView;
+  /** Datos de la tarjeta que pinta el pase (no son parte del diseño). */
+  pointsForReward?: number;
+  rewardDescription?: string;
+  orgName?: string | null;
+  /** organizations.logo_url; el pase solo lo usa si es del Storage del proyecto, y la vista previa igual. */
+  logoUrl?: string | null;
 }
 
 declare global {
@@ -23,13 +34,30 @@ function cardWidth() {
   return Math.max(120, Math.min(window.innerWidth - 32, 380));
 }
 
+/** El pase es más alto que ancho: se ajusta también al alto del WKWebView. */
+function passWidth() {
+  const byHeight = (window.innerHeight - 16) * 0.68;
+  return Math.max(120, Math.min(window.innerWidth - 32, byHeight, 340));
+}
+
+/** `?view=wallet` abre directo en el pase (el mensaje de la app manda después). */
+function initialView(): PreviewView {
+  return new URLSearchParams(window.location.search).get('view') === 'wallet' ? 'wallet' : 'card';
+}
+
 /** Public, data-free card preview for the native app's WKWebView. The app pushes the design via sellioSetPreview. */
 export function PreviewClient() {
   const [payload, setPayload] = useState<PreviewPayload | null>(null);
   const [width, setWidth] = useState(380);
+  const [walletWidth, setWalletWidth] = useState(320);
+  const [urlView, setUrlView] = useState<PreviewView>('card');
 
   useEffect(() => {
-    const onResize = () => setWidth(cardWidth());
+    setUrlView(initialView());
+    const onResize = () => {
+      setWidth(cardWidth());
+      setWalletWidth(passWidth());
+    };
     onResize();
     window.addEventListener('resize', onResize);
     window.sellioSetPreview = (next) => setPayload(next);
@@ -53,13 +81,47 @@ export function PreviewClient() {
     <>
       <style>{`html,body{background:transparent!important;margin:0;overflow:hidden;height:100%}`}</style>
       <main style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-        {payload &&
-          (payload.side === 'back' ? (
-            <CardBackFromDesign design={payload.design} primaryColor={payload.primaryColor} W={width} />
-          ) : (
-            <CardFromDesign design={payload.design} primaryColor={payload.primaryColor} W={width} H={Math.round(width * CARD_RATIO)} noShadow />
-          ))}
+        {payload && <PreviewContent payload={payload} urlView={urlView} width={width} walletWidth={walletWidth} />}
       </main>
     </>
+  );
+}
+
+/** Lo que se pinta para un payload: la tarjeta (frente o reverso) o el pase de Wallet. */
+export function PreviewContent({
+  payload,
+  urlView,
+  width,
+  walletWidth,
+}: {
+  payload: PreviewPayload;
+  urlView: PreviewView;
+  width: number;
+  walletWidth: number;
+}) {
+  if ((payload.view ?? urlView) === 'wallet') {
+    return (
+      <WalletPassPreview
+        design={payload.design}
+        merchantPrimary={payload.primaryColor}
+        orgName={payload.orgName ?? null}
+        logoUrl={payload.logoUrl ?? null}
+        pointsForReward={payload.pointsForReward ?? (Number(payload.design.pointsForReward) || 10)}
+        rewardDescription={payload.rewardDescription ?? ''}
+        width={walletWidth}
+      />
+    );
+  }
+  if (payload.side === 'back') {
+    return <CardBackFromDesign design={payload.design} primaryColor={payload.primaryColor} W={width} />;
+  }
+  return (
+    <CardFromDesign
+      design={payload.design}
+      primaryColor={payload.primaryColor}
+      W={width}
+      H={Math.round(width * CARD_RATIO)}
+      noShadow
+    />
   );
 }

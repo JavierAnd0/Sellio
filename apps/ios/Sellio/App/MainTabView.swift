@@ -41,7 +41,7 @@ struct MainTabView: View {
             .tabItem { Label("Inicio", systemImage: "house") }
 
             CardsListView(
-                model: cards, tier: tier, businessName: businessName,
+                model: cards, tier: tier, businessName: businessName, logoUrl: me?.org.logoUrl,
                 previewURL: Self.previewURL, seePlans: { selection = .plan }
             )
             .tag(Tab.cards)

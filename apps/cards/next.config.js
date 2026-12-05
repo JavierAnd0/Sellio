@@ -7,7 +7,7 @@ const nextConfig = {
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean),
-  transpilePackages: ['@sellio/ui', '@sellio/domain', '@sellio/db'],
+  transpilePackages: ['@sellio/ui', '@sellio/domain', '@sellio/db', '@sellio/wallet-render'],
   async headers() {
     return [
       {

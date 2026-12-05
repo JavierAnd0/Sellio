@@ -21,6 +21,7 @@ import {
   type FreeLayoutElem, defaultFreeElems, defaultFreeElemsBack, FreeLayoutOverlay, SNAP_POINTS, CardBackFace,
 } from './card-renderer';
 import { builderStateFromSaved } from './builder-initial-state';
+import { WalletPassPreview, WalletPhoneMock, sampleProgress } from './wallet-pass-preview';
 
 // ── Types ──────────────────────────────────────────────────────
 
@@ -31,6 +32,9 @@ interface CardFormProps {
   exitHref?: string;
   orgTier?: Tier;
   cardActiveUserCount?: number;
+  /** Para la vista "Así se ve en Wallet": nombre y logo del comercio. */
+  orgName?: string | null;
+  logoUrl?: string | null;
 }
 
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
@@ -199,7 +203,7 @@ function CtrlInput({ label, value, onChange, type = 'text', placeholder, maxLeng
 
 // ── CardForm ──────────────────────────────────────────────────
 
-export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exitHref, orgTier = 'elite', cardActiveUserCount = 0 }: CardFormProps) {
+export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exitHref, orgTier = 'elite', cardActiveUserCount = 0, orgName = null, logoUrl = null }: CardFormProps) {
   const isEdit = !!card;
   const router = useRouter();
 
@@ -230,8 +234,8 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
   const [pendingCardType, setPendingCardType] = useState<CardType | null>(null);
   // For new cards, the type must be explicitly confirmed before the rest of the form unlocks
   const [typeConfirmed, setTypeConfirmed] = useState(isEdit);
-  const [walletFlipped, setWalletFlipped] = useState(false);
-  const walletTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Vista previa del canvas: la plantilla web o el pase tal como queda en Apple Wallet.
+  const [previewMode, setPreviewMode] = useState<'card' | 'wallet'>('card');
   const prevDesignSig = useRef('');
   const cardRef = useRef<HTMLDivElement>(null);
   // Las dos caras de la vista previa: de aquí sale la exportación (PNG, SVG, PDF).
@@ -331,10 +335,6 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
     return { primary: palette.primary, bg: buildGradientBg(palette.primary, palette.dark, palette.bg, s.gradientStyle) };
   }, [s.customGradient, s.customGradDark, s.customPrimary, s.palette, s.gradientStyle, palettes]);
 
-  const backFaceBg = useMemo(() => {
-    return buildGradientBg(pal.primary, '#080604', pal.bg, s.gradientStyle);
-  }, [pal.primary, pal.bg, s.gradientStyle]);
-
   const font = useMemo((): FontOption => {
     if (s.customFontFamily) {
       return { id: 'custom', display: s.customFontFamily, body: s.customFontFamily, name: 'Fuente personalizada', tier: 'elite' };
@@ -422,6 +422,12 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
 
   const designPayloadJSON = useMemo(() => JSON.stringify(designPayload), [designPayload]);
 
+  // Mismos datos que usa apps/cards para el .pkpass (vía @sellio/wallet-render).
+  const walletPreview = useMemo(
+    () => ({ design: designPayload, merchantPrimary: primaryColor, orgName, logoUrl, pointsForReward, rewardDescription }),
+    [designPayload, primaryColor, orgName, logoUrl, pointsForReward, rewardDescription],
+  );
+
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
@@ -495,21 +501,6 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
     const t = setTimeout(() => setCardAnimating(false), 380);
     return () => clearTimeout(t);
   }, [s.template, s.palette, s.customPrimary, s.customGradient, s.font]);
-
-  // Wallet auto-flip loop: 3.5s front → flip to back → 2s back → flip to front → repeat
-  useEffect(() => {
-    function scheduleFlip() {
-      walletTimerRef.current = setTimeout(() => {
-        setWalletFlipped(true);
-        walletTimerRef.current = setTimeout(() => {
-          setWalletFlipped(false);
-          scheduleFlip();
-        }, 2400);
-      }, 3500);
-    }
-    scheduleFlip();
-    return () => { if (walletTimerRef.current) clearTimeout(walletTimerRef.current); };
-  }, []);
 
   // Inject custom font into the document when the user sets one
   useEffect(() => {
@@ -1716,13 +1707,38 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
             {leftCollapsed ? '›' : '‹'}
           </button>
 
+          {/* Tarjeta / Así se ve en Wallet */}
+          {typeConfirmed && activeView !== 'wallet' && (
+            <div
+              role="radiogroup"
+              aria-label="Vista previa"
+              style={{ position: 'absolute', top: 12, left: '50%', transform: 'translateX(-50%)', zIndex: 2, display: 'flex', gap: 2, padding: 3, borderRadius: 10, background: 'var(--cb-panel-2)', border: '1px solid rgba(var(--cb-fg-rgb),0.1)' }}
+            >
+              {([['card', 'Tarjeta'], ['wallet', 'Así se ve en Wallet']] as const).map(([mode, label]) => {
+                const active = previewMode === mode;
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => setPreviewMode(mode)}
+                    style={{ padding: '6px 12px', borderRadius: 7, border: 'none', cursor: 'pointer', fontSize: 11, fontWeight: 700, letterSpacing: '0.02em', background: active ? 'rgba(232,52,26,0.14)' : 'transparent', color: active ? '#E8341A' : 'var(--cb-muted)', transition: 'all 0.15s' }}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           {/* ── Main canvas row: card left, wallet right ── */}
           <div
             style={{ position: 'relative', zIndex: 1, display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 52, padding: '48px 40px 100px', width: '100%', overflowY: 'auto' }}
           >
 
             {/* Left: two-view card — hidden when showing wallet view in free layout */}
-            {activeView !== 'wallet' && (() => {
+            {activeView !== 'wallet' && previewMode === 'card' && (() => {
               const faceStyle = (active: boolean): React.CSSProperties => ({
                 position: 'absolute', inset: 0, borderRadius: 18, overflow: 'hidden',
                 transformOrigin: '50% 50%',
@@ -1992,280 +2008,18 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
               );
             })()}
 
-            {/* Right: iPhone wallet with animated flip card — hidden in free layout (moved to its own view) */}
-            {!s.freeLayout && (() => {
-              const W_CARD = 192;
-              const H_CARD = Math.round(W_CARD * 230 / 380);
-              const wScale = W_CARD / 380;
-              const WIconComp = STAMP_ICONS_EXTENDED.find(x => x.id === s.stampIcon)?.icon ?? STAMP_ICONS_EXTENDED[0]!.icon;
-              const wTotal = Math.min(s.cardType === 'stamps' ? pointsForReward : 10, 20);
-              const wFilled = Math.round(wTotal * 0.7);
-              let wCols = Math.min(wTotal, 5);
-              let wMinWaste = wCols * Math.ceil(wTotal / wCols) - wTotal;
-              for (let c = Math.min(wTotal, 7); c >= 2; c--) {
-                const w = c * Math.ceil(wTotal / c) - wTotal;
-                if (w < wMinWaste) { wMinWaste = w; wCols = c; }
-                if (w === 0) break;
-              }
-              const wRows = Math.ceil(wTotal / wCols);
-              const wIconSize = wCols <= 3 ? 11 : wCols <= 5 ? 9 : 7;
-              return (
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, flexShrink: 0 }}>
-                  <div style={{ fontSize: 9, fontWeight: 600, color: 'var(--cb-subtle)', letterSpacing: '0.12em', textTransform: 'uppercase' }}>Vista en Wallet</div>
-                  {/* iPhone shell — shadow wrapper gives room so overflow:hidden on canvas doesn't clip it */}
-                  <div style={{ padding: '4px 20px 56px', margin: '-4px -20px -56px' }}>
-                  <div style={{ width: 230, height: 460, borderRadius: 42, background: '#000', border: '7px solid #1C1C1E', boxShadow: '0 0 0 1px rgba(255,255,255,0.08), inset 0 0 0 1px rgba(255,255,255,0.04), 0 20px 40px rgba(0,0,0,0.6), 0 48px 80px rgba(0,0,0,0.45)', position: 'relative', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-                    {/* Status bar */}
-                    <div style={{ height: 28, background: '#000', display: 'flex', alignItems: 'center', padding: '0 16px', flexShrink: 0 }}>
-                      <span style={{ fontSize: 9, fontWeight: 700, color: '#fff', fontFamily: 'Syne,sans-serif' }}>9:41</span>
-                      <div style={{ marginLeft: 'auto', display: 'flex', gap: 4, alignItems: 'center' }}>
-                        <span style={{ fontSize: 7, color: '#fff' }}>▪▪▪</span>
-                        <span style={{ fontSize: 7, color: '#fff', background: '#4ADE80', borderRadius: 3, padding: '1px 3px' }}>85</span>
-                      </div>
-                    </div>
+            {/* Right: el pase tal como queda en Apple Wallet — en modo libre tiene su propia vista */}
+            {((!s.freeLayout && previewMode === 'card') || activeView === 'wallet') && <WalletPhoneMock {...walletPreview} />}
 
-                    {/* Wallet content */}
-                    <div style={{ flex: 1, background: '#111', display: 'flex', flexDirection: 'column', padding: '10px 10px 8px', gap: 8 }}>
-                      {/* Wallet header */}
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                        <span style={{ fontSize: 13, fontWeight: 700, color: '#fff', fontFamily: 'Syne,sans-serif' }}>Wallet</span>
-                        <div style={{ width: 22, height: 22, borderRadius: '50%', background: 'rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                          <span style={{ fontSize: 11, color: '#fff' }}>+</span>
-                        </div>
-                      </div>
-
-                      {/* ── Two-view card — from-above transition ── */}
-                      <div
-                        style={{ width: W_CARD, height: H_CARD, alignSelf: 'center', cursor: 'pointer', flexShrink: 0, position: 'relative', perspective: '600px', perspectiveOrigin: '50% 50%' }}
-                        role="button"
-                        tabIndex={0}
-                        aria-label="Voltear la vista previa del Wallet"
-                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); (e.currentTarget as HTMLElement).click(); } }}
-                        onClick={() => {
-                          if (walletTimerRef.current) clearTimeout(walletTimerRef.current);
-                          setWalletFlipped(f => {
-                            const next = !f;
-                            walletTimerRef.current = setTimeout(() => setWalletFlipped(false), next ? 2400 : 0);
-                            return next;
-                          });
-                        }}
-                      >
-                        {/* Front face */}
-                        <div style={{
-                          position: 'absolute', inset: 0, borderRadius: 12, overflow: 'hidden',
-                          transformOrigin: '50% 0%',
-                          transform: !walletFlipped ? 'rotateX(0deg) scale(1)' : 'rotateX(-72deg) scale(0.96)',
-                          opacity: !walletFlipped ? 1 : 0,
-                          transition: !walletFlipped
-                            ? 'transform 0.46s cubic-bezier(0.16,1,0.3,1), opacity 0.38s ease'
-                            : 'transform 0.26s ease-in, opacity 0.2s ease-in',
-                          pointerEvents: !walletFlipped ? 'auto' : 'none',
-                        }}>
-                          <div style={{ width: 380, height: 230, transformOrigin: 'top left', transform: `scale(${wScale})`, pointerEvents: 'none' }}>
-                            <CardFrontPreview s={s} pal={pal} font={font} pattern={pattern} />
-                          </div>
-                        </div>
-                        {/* Back face */}
-                        <div style={{
-                          position: 'absolute', inset: 0, borderRadius: 12, overflow: 'hidden',
-                          background: backFaceBg,
-                          transformOrigin: '50% 0%',
-                          transform: walletFlipped ? 'rotateX(0deg) scale(1)' : 'rotateX(-72deg) scale(0.96)',
-                          opacity: walletFlipped ? 1 : 0,
-                          transition: walletFlipped
-                            ? 'transform 0.46s cubic-bezier(0.16,1,0.3,1), opacity 0.38s ease'
-                            : 'transform 0.26s ease-in, opacity 0.2s ease-in',
-                          pointerEvents: walletFlipped ? 'auto' : 'none',
-                        }}>
-                          <div style={{ position: 'absolute', right: -10, top: -10, width: 60, height: 60, borderRadius: '50%', background: `${pal.primary}18` }} />
-                          <div style={{ position: 'relative', zIndex: 1, width: '100%', height: '100%', padding: '10px 12px 8px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 6 }}>
-                            <div>
-                              <div style={{ fontFamily: 'Syne,sans-serif', fontWeight: 800, fontSize: 10, color: pal.primary }}>{s.businessName || 'Tu Negocio'}</div>
-                              <div style={{ fontSize: 6, color: 'rgba(var(--cb-fg-rgb),0.3)', letterSpacing: '0.1em', textTransform: 'uppercase', marginTop: 1 }}>{s.cardType === 'stamps' ? 'Stamp Card' : 'Loyalty Points'}</div>
-                            </div>
-                            {s.cardType === 'stamps' ? (
-                              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: wRows > 3 ? 2 : 3, justifyContent: 'center', overflow: 'hidden' }}>
-                                {Array.from({ length: wRows }, (_, r) => (
-                                  <div key={r} style={{ display: 'flex', gap: wRows > 3 ? 2 : 3, justifyContent: 'center' }}>
-                                    {Array.from({ length: wCols }, (_, c) => {
-                                      const i = r * wCols + c;
-                                      if (i >= wTotal) return <div key={c} style={{ flex: 1 }} />;
-                                      const wCellSize = wCols <= 3 ? 22 : wCols <= 5 ? 17 : 13;
-                                      const filled = i < wFilled;
-                                      const cellSt = stampShapeStyle(s.stampShape, filled, pal.primary, wCellSize);
-                                      return (
-                                        <div key={c} style={cellSt}>
-                                          {s.pointsStyle === 'stars'
-                                            ? <span style={{ fontSize: wIconSize - 1, color: filled ? '#fff' : 'rgba(var(--cb-fg-rgb),0.2)', transform: s.stampShape === 'diamond' ? 'rotate(-45deg)' : undefined, display: 'inline-block' }}>★</span>
-                                            : <WIconComp size={wIconSize} color={filled ? '#fff' : 'rgba(var(--cb-fg-rgb),0.2)'} style={s.stampShape === 'diamond' ? { transform: 'rotate(-45deg)' } : undefined} />
-                                          }
-                                        </div>
-                                      );
-                                    })}
-                                  </div>
-                                ))}
-                              </div>
-                            ) : (
-                              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
-                                <div style={{ fontFamily: 'Syne,sans-serif', fontWeight: 800, fontSize: 28, color: pal.primary, letterSpacing: '-0.03em', lineHeight: 1 }}>70</div>
-                                <div style={{ fontSize: 6, color: 'rgba(var(--cb-fg-rgb),0.3)', letterSpacing: '0.08em', textTransform: 'uppercase' }}>puntos</div>
-                                <div style={{ width: '80%', height: 3, background: 'rgba(var(--cb-fg-rgb),0.08)', borderRadius: 2, overflow: 'hidden' }}>
-                                  <div style={{ height: '100%', width: '70%', background: pal.primary, borderRadius: 2 }} />
-                                </div>
-                              </div>
-                            )}
-                            <div style={{ fontSize: 6, color: 'rgba(var(--cb-fg-rgb),0.35)' }}>
-                              {s.cardType === 'stamps'
-                                ? <>Faltan <span style={{ color: pal.primary, fontWeight: 700 }}>{wTotal - wFilled}</span> sellos</>
-                                : <>Faltan <span style={{ color: pal.primary, fontWeight: 700 }}>30 pts</span> para la recompensa</>}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                      {/* Tap hint */}
-                      <div style={{ textAlign: 'center', fontSize: 8, color: 'var(--cb-dim)', letterSpacing: '0.06em' }}>
-                        {walletFlipped ? '↑ toca para ver el frente' : `↓ toca para ver ${s.cardType === 'stamps' ? 'sellos' : 'puntos'}`}
-                      </div>
-
-                      {/* Stacked other cards — peek effect, bottom of wallet */}
-                      <div style={{ marginTop: 'auto', flexShrink: 0, position: 'relative', height: 56, overflow: 'hidden' }}>
-                        {[['#A855F7', 'redBus'], ['#22C55E', 'Rewards'], ['#3B82F6', 'Coffee Club']].map(([color, label], i) => (
-                          <div key={label} style={{ position: 'absolute', top: i * 12, left: 0, right: 0, height: 44, borderRadius: 8, background: color, display: 'flex', alignItems: 'center', padding: '0 10px', zIndex: i + 1, boxShadow: '0 2px 8px rgba(0,0,0,0.5)' }}>
-                            <span style={{ fontSize: 8, fontWeight: 700, color: '#fff', fontFamily: 'Syne,sans-serif' }}>{label}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Home indicator */}
-                    <div style={{ height: 20, background: '#111', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                      <div style={{ width: 60, height: 3, background: 'rgba(255,255,255,0.15)', borderRadius: 2 }} />
-                    </div>
-                  </div>
-                  </div>{/* closes shadow wrapper */}
+            {/* "Así se ve en Wallet": el pase a tamaño real en lugar de la plantilla */}
+            {previewMode === 'wallet' && activeView !== 'wallet' && (
+              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, flexShrink: 0 }}>
+                <WalletPassPreview {...walletPreview} width={340} />
+                <div style={{ maxWidth: 340, fontSize: 10, lineHeight: 1.5, color: 'var(--cb-subtle)', textAlign: 'center' }}>
+                  Apple Wallet usa un formato fijo: llegan tu color, {s.cardType === 'stamps' ? 'tu ícono de sello, ' : ''}el nombre y el logo del negocio. Ejemplo con {sampleProgress(pointsForReward)} de {Math.max(1, pointsForReward)} {s.cardType === 'stamps' ? 'sellos' : 'puntos'}.
                 </div>
-              );
-            })()}
-
-            {/* Wallet panel — shown when activeView === 'wallet' */}
-            {activeView === 'wallet' && (() => {
-              const W_CARD = 192;
-              const H_CARD = Math.round(W_CARD * 230 / 380);
-              const wScale = W_CARD / 380;
-              const WIconComp = STAMP_ICONS_EXTENDED.find(x => x.id === s.stampIcon)?.icon ?? STAMP_ICONS_EXTENDED[0]!.icon;
-              const wTotal = Math.min(s.cardType === 'stamps' ? pointsForReward : 10, 20);
-              const wFilled = Math.round(wTotal * 0.7);
-              let wCols = Math.min(wTotal, 5);
-              let wMinWaste = wCols * Math.ceil(wTotal / wCols) - wTotal;
-              for (let c = Math.min(wTotal, 7); c >= 2; c--) {
-                const w = c * Math.ceil(wTotal / c) - wTotal;
-                if (w < wMinWaste) { wMinWaste = w; wCols = c; }
-                if (w === 0) break;
-              }
-              const wRows = Math.ceil(wTotal / wCols);
-              const wIconSize = wCols <= 3 ? 11 : wCols <= 5 ? 9 : 7;
-              return (
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10, flexShrink: 0 }}>
-                  <div style={{ fontSize: 9, fontWeight: 600, color: 'var(--cb-subtle)', letterSpacing: '0.12em', textTransform: 'uppercase' }}>Vista en Wallet</div>
-                  <div style={{ padding: '4px 20px 56px', margin: '-4px -20px -56px' }}>
-                  <div style={{ width: 230, height: 460, borderRadius: 42, background: '#000', border: '7px solid #1C1C1E', boxShadow: '0 0 0 1px rgba(255,255,255,0.08), inset 0 0 0 1px rgba(255,255,255,0.04), 0 20px 40px rgba(0,0,0,0.6), 0 48px 80px rgba(0,0,0,0.45)', position: 'relative', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-                    <div style={{ height: 28, background: '#000', display: 'flex', alignItems: 'center', padding: '0 16px', flexShrink: 0 }}>
-                      <span style={{ fontSize: 9, fontWeight: 700, color: '#fff', fontFamily: 'Syne,sans-serif' }}>9:41</span>
-                      <div style={{ marginLeft: 'auto', display: 'flex', gap: 4, alignItems: 'center' }}>
-                        <span style={{ fontSize: 7, color: '#fff' }}>▪▪▪</span>
-                        <span style={{ fontSize: 7, color: '#fff', background: '#4ADE80', borderRadius: 3, padding: '1px 3px' }}>85</span>
-                      </div>
-                    </div>
-                    <div style={{ flex: 1, background: '#111', display: 'flex', flexDirection: 'column', padding: '10px 10px 8px', gap: 8 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                        <span style={{ fontSize: 13, fontWeight: 700, color: '#fff', fontFamily: 'Syne,sans-serif' }}>Wallet</span>
-                        <div style={{ width: 22, height: 22, borderRadius: '50%', background: 'rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                          <span style={{ fontSize: 11, color: '#fff' }}>+</span>
-                        </div>
-                      </div>
-                      <div style={{ width: W_CARD, height: H_CARD, alignSelf: 'center', cursor: 'pointer', flexShrink: 0, position: 'relative', perspective: '600px', perspectiveOrigin: '50% 50%' }}
-                        role="button"
-                        tabIndex={0}
-                        aria-label="Voltear la vista previa del Wallet"
-                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); (e.currentTarget as HTMLElement).click(); } }}
-                        onClick={() => {
-                          if (walletTimerRef.current) clearTimeout(walletTimerRef.current);
-                          setWalletFlipped(f => {
-                            const next = !f;
-                            walletTimerRef.current = setTimeout(() => setWalletFlipped(false), next ? 2400 : 0);
-                            return next;
-                          });
-                        }}>
-                        <div style={{ position: 'absolute', inset: 0, borderRadius: 12, overflow: 'hidden', transformOrigin: '50% 0%', transform: !walletFlipped ? 'rotateX(0deg) scale(1)' : 'rotateX(-72deg) scale(0.96)', opacity: !walletFlipped ? 1 : 0, transition: !walletFlipped ? 'transform 0.46s cubic-bezier(0.16,1,0.3,1), opacity 0.38s ease' : 'transform 0.26s ease-in, opacity 0.2s ease-in', pointerEvents: !walletFlipped ? 'auto' : 'none' }}>
-                          <div style={{ width: 380, height: 230, transformOrigin: 'top left', transform: `scale(${wScale})`, pointerEvents: 'none' }}>
-                            <CardFrontPreview s={s} pal={pal} font={font} pattern={pattern} />
-                          </div>
-                        </div>
-                        <div style={{ position: 'absolute', inset: 0, borderRadius: 12, overflow: 'hidden', background: backFaceBg, transformOrigin: '50% 0%', transform: walletFlipped ? 'rotateX(0deg) scale(1)' : 'rotateX(-72deg) scale(0.96)', opacity: walletFlipped ? 1 : 0, transition: walletFlipped ? 'transform 0.46s cubic-bezier(0.16,1,0.3,1), opacity 0.38s ease' : 'transform 0.26s ease-in, opacity 0.2s ease-in', pointerEvents: walletFlipped ? 'auto' : 'none' }}>
-                          <div style={{ position: 'absolute', right: -10, top: -10, width: 60, height: 60, borderRadius: '50%', background: `${pal.primary}18` }} />
-                          <div style={{ position: 'relative', zIndex: 1, width: '100%', height: '100%', padding: '10px 12px 8px', boxSizing: 'border-box', display: 'flex', flexDirection: 'column', gap: 6 }}>
-                            <div>
-                              <div style={{ fontFamily: 'Syne,sans-serif', fontWeight: 800, fontSize: 10, color: pal.primary }}>{s.businessName || 'Tu Negocio'}</div>
-                              <div style={{ fontSize: 6, color: 'rgba(var(--cb-fg-rgb),0.3)', letterSpacing: '0.1em', textTransform: 'uppercase', marginTop: 1 }}>{s.cardType === 'stamps' ? 'Stamp Card' : 'Loyalty Points'}</div>
-                            </div>
-                            {s.cardType === 'stamps' ? (
-                              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: wRows > 3 ? 2 : 3, justifyContent: 'center', overflow: 'hidden' }}>
-                                {Array.from({ length: wRows }, (_, r) => (
-                                  <div key={r} style={{ display: 'flex', gap: wRows > 3 ? 2 : 3, justifyContent: 'center' }}>
-                                    {Array.from({ length: wCols }, (_, c) => {
-                                      const i = r * wCols + c;
-                                      if (i >= wTotal) return <div key={c} style={{ flex: 1 }} />;
-                                      const wCellSize = wCols <= 3 ? 22 : wCols <= 5 ? 17 : 13;
-                                      const filled = i < wFilled;
-                                      const cellSt = stampShapeStyle(s.stampShape, filled, pal.primary, wCellSize);
-                                      return (
-                                        <div key={c} style={cellSt}>
-                                          {s.pointsStyle === 'stars'
-                                            ? <span style={{ fontSize: wIconSize - 1, color: filled ? '#fff' : 'rgba(var(--cb-fg-rgb),0.2)', transform: s.stampShape === 'diamond' ? 'rotate(-45deg)' : undefined, display: 'inline-block' }}>★</span>
-                                            : <WIconComp size={wIconSize} color={filled ? '#fff' : 'rgba(var(--cb-fg-rgb),0.2)'} style={s.stampShape === 'diamond' ? { transform: 'rotate(-45deg)' } : undefined} />
-                                          }
-                                        </div>
-                                      );
-                                    })}
-                                  </div>
-                                ))}
-                              </div>
-                            ) : (
-                              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
-                                <div style={{ fontFamily: 'Syne,sans-serif', fontWeight: 800, fontSize: 28, color: pal.primary, letterSpacing: '-0.03em', lineHeight: 1 }}>70</div>
-                                <div style={{ fontSize: 6, color: 'rgba(var(--cb-fg-rgb),0.3)', letterSpacing: '0.08em', textTransform: 'uppercase' }}>puntos</div>
-                                <div style={{ width: '80%', height: 3, background: 'rgba(var(--cb-fg-rgb),0.08)', borderRadius: 2, overflow: 'hidden' }}>
-                                  <div style={{ height: '100%', width: '70%', background: pal.primary, borderRadius: 2 }} />
-                                </div>
-                              </div>
-                            )}
-                            <div style={{ fontSize: 6, color: 'rgba(var(--cb-fg-rgb),0.35)' }}>
-                              {s.cardType === 'stamps'
-                                ? <>Faltan <span style={{ color: pal.primary, fontWeight: 700 }}>{wTotal - wFilled}</span> sellos</>
-                                : <>Faltan <span style={{ color: pal.primary, fontWeight: 700 }}>30 pts</span> para la recompensa</>}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                      <div style={{ textAlign: 'center', fontSize: 8, color: 'var(--cb-dim)', letterSpacing: '0.06em' }}>
-                        {walletFlipped ? '↑ toca para ver el frente' : `↓ toca para ver ${s.cardType === 'stamps' ? 'sellos' : 'puntos'}`}
-                      </div>
-                      <div style={{ marginTop: 'auto', flexShrink: 0, position: 'relative', height: 56, overflow: 'hidden' }}>
-                        {[['#A855F7', 'redBus'], ['#22C55E', 'Rewards'], ['#3B82F6', 'Coffee Club']].map(([color, label], i) => (
-                          <div key={label} style={{ position: 'absolute', top: i * 12, left: 0, right: 0, height: 44, borderRadius: 8, background: color, display: 'flex', alignItems: 'center', padding: '0 10px', zIndex: i + 1, boxShadow: '0 2px 8px rgba(0,0,0,0.5)' }}>
-                            <span style={{ fontSize: 8, fontWeight: 700, color: '#fff', fontFamily: 'Syne,sans-serif' }}>{label}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                    <div style={{ height: 20, background: '#111', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                      <div style={{ width: 60, height: 3, background: 'rgba(255,255,255,0.15)', borderRadius: 2 }} />
-                    </div>
-                  </div>
-                  </div>
-                </div>
-              );
-            })()}
+              </div>
+            )}
           </div>{/* closes main canvas row */}
 
           {/* Floating card animation keyframe injection */}
@@ -2458,26 +2212,6 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
           onCancel={() => setPendingCardType(null)}
         />
       )}
-    </div>
-  );
-}
-
-// ── Card front preview (customer-facing view) ──────────────────
-
-function CardFrontPreview({ s, pal, font, pattern }: { s: BuilderState; pal: { primary: string; bg: string }; font: FontOption; pattern: typeof PATTERNS[0] }) {
-  const CardComp = CARD_RENDERERS[s.template] ?? ClassicCard;
-  const freeElems: FreeLayoutElem[] = s.freeElems.length > 0 ? s.freeElems : defaultFreeElems(pal);
-  if (s.freeLayout) {
-    return (
-      <div style={{ position: 'absolute', inset: 0, borderRadius: 12, overflow: 'hidden' }}>
-        <CardComp s={s} pal={pal} font={font} pattern={pattern} W={380} H={230} noShadow bgOnly />
-        <FreeLayoutOverlay s={s} pal={pal} font={font} pattern={pattern} W={380} H={230} elemsOverride={freeElems} />
-      </div>
-    );
-  }
-  return (
-    <div style={{ position: 'absolute', inset: 0, borderRadius: 12, overflow: 'hidden' }}>
-      <CardComp s={s} pal={pal} font={font} pattern={pattern} W={380} H={230} noShadow hidePoints={s.cardType === 'stamps'} />
     </div>
   );
 }

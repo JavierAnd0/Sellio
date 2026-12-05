@@ -7,6 +7,9 @@ const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  // El indicador de `next dev` tapaba la tarjeta en /embed/* (la vista previa del builder de iOS).
+  // Solo afecta a desarrollo; los errores de compilación se siguen mostrando.
+  devIndicators: false,
   // Solo en desarrollo: otros hosts que pueden pedir los recursos de `next dev` (p. ej. la IP del Mac
   // para probar desde el iPhone). Sin esto Next bloquea esos recursos y la página no se hidrata.
   allowedDevOrigins: (process.env.DEV_ALLOWED_ORIGINS ?? '')
@@ -19,6 +22,7 @@ const nextConfig = {
     '@sellio/db',
     '@sellio/emails',
     '@sellio/payments',
+    '@sellio/wallet-render',
   ],
   experimental: {
     serverActions: {

@@ -19,7 +19,8 @@ export interface BillingSummary {
 
 export interface MeResponse {
   user: { id: string; email: string; fullName: string | null };
-  org: { id: string; name: string; slug: string; primaryColor: string };
+  /** `logoUrl`: logo del negocio (null si no tiene). Opcional para la app: servidores anteriores no lo mandan. */
+  org: { id: string; name: string; slug: string; primaryColor: string; logoUrl: string | null };
   role: OrgRole;
   plan: OrgPlan;
   tier: Tier;
@@ -96,7 +97,7 @@ export async function buildMeResponse(ctx: MobileContext): Promise<MeResponse> {
   ]);
   return {
     user: { id: user.id, email: user.email, fullName: user.fullName },
-    org: { id: org.id, name: org.name, slug: org.slug, primaryColor: org.primaryColor },
+    org: { id: org.id, name: org.name, slug: org.slug, primaryColor: org.primaryColor, logoUrl: org.logoUrl ?? null },
     role,
     plan: org.plan,
     tier: getEffectiveTier(org),
