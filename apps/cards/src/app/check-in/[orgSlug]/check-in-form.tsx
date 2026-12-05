@@ -7,6 +7,9 @@ import { CheckCircle, Clock, ArrowRight } from 'lucide-react';
 import { checkInAction, type CheckInResult } from './actions';
 import { TurnstileWidget } from './turnstile-widget';
 
+/** Política de datos de Sellio (app web). Fija aquí para no cargar @sellio/domain en el cliente. */
+const PRIVACY_URL = 'https://sellio.co/privacy';
+
 interface CheckInFormProps {
   orgSlug: string;
   orgName: string;
@@ -285,20 +288,31 @@ export function CheckInForm({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-fade-in">
           <div className="w-full max-w-md rounded-[28px] border border-border/40 bg-surface p-6 shadow-xl max-h-[80vh] flex flex-col">
             <h3 className="font-display text-lg font-black uppercase tracking-wider text-fg mb-4">
-              Autorización de Datos Personales
+              Autorización de datos personales
             </h3>
             <div className="flex-1 overflow-y-auto text-xs text-muted leading-relaxed space-y-3 pr-2 mb-6">
               <p>
-                De conformidad con la Ley 1581 de 2012 de Habeas Data de Colombia (y estándares internacionales de protección de datos como el RGPD), al registrarte en este programa de lealtad, autorizas de manera previa, expresa e informada a <strong>{orgName}</strong> y a la plataforma <strong>Sellio</strong> para recolectar, almacenar, usar y procesar tus datos personales (nombre y teléfono).
+                Al inscribirte autorizas a <strong>{orgName}</strong>, responsable de tus datos, para tratar tu nombre y tu
+                celular según la Ley 1581 de 2012. <strong>Sellio</strong> los trata por cuenta de {orgName} como encargado.
               </p>
-              <p><strong>Finalidades del Tratamiento:</strong></p>
+              <p><strong>Para qué se usan:</strong></p>
               <ul className="list-disc pl-4 space-y-1.5">
-                <li>Gestionar tu participación en el programa de acumulación de puntos y beneficios del comercio.</li>
-                <li>Actualizar tu saldo de puntos y notificarte por canales autorizados sobre recompensas disponibles.</li>
-                <li>Fines estadísticos e históricos de visitas.</li>
+                <li>Llevar tus sellos o puntos y los premios del programa.</li>
+                <li>Avisarte en tu tarjeta de Wallet cuando cambie tu saldo o tengas un premio.</li>
+                <li>Darle a {orgName} estadísticas de visitas.</li>
               </ul>
               <p>
-                Como titular de los datos, tienes derecho a conocer, actualizar, rectificar y solicitar la supresión de tu información en cualquier momento a través de los canales de atención del comercio o de Sellio.
+                Puedes conocer, actualizar, corregir o pedir que se borren tus datos, y revocar esta autorización,
+                escribiendo a {orgName} o a Sellio. Detalles y plazos en la{' '}
+                <a
+                  href={PRIVACY_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline font-semibold hover:text-fg"
+                >
+                  política de tratamiento de datos
+                </a>
+                .
               </p>
             </div>
             <button
@@ -307,7 +321,7 @@ export function CheckInForm({
               className="w-full rounded-xl py-3 text-sm font-bold text-white transition-colors"
               style={{ background: primaryColor }}
             >
-              Entendido y Cerrar
+              Entendido
             </button>
           </div>
         </div>
