@@ -14,10 +14,10 @@ export function PosterActionBar({ cardId, qrCodeDataUrl, orgSlug }: PosterAction
     <div className="sticky top-0 z-40 w-full bg-white/80 backdrop-blur-md border-b border-gray-200/80 px-6 py-4 flex items-center justify-between no-print shadow-sm">
       <Link
         href={`/app/cards/${cardId}`}
-        className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-gray-500 hover:text-black transition-colors"
+        className="flex items-center gap-2 text-sm font-semibold text-gray-600 hover:text-black transition-colors"
       >
         <ArrowLeft size={14} />
-        Volver a Detalles
+        Volver a la tarjeta
       </Link>
       <div className="flex items-center gap-3">
         <a
@@ -34,7 +34,7 @@ export function PosterActionBar({ cardId, qrCodeDataUrl, orgSlug }: PosterAction
           className="flex items-center gap-2 px-5 py-2 text-xs font-bold text-white bg-[#E8341A] hover:bg-[#D02B13] rounded-xl transition-all shadow-md"
         >
           <Printer size={14} />
-          Imprimir Flyer
+          Imprimir póster
         </button>
       </div>
     </div>

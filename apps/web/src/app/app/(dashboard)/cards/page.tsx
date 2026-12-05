@@ -126,6 +126,7 @@ export default async function CardsPage() {
               key={card.id}
               card={card}
               orgName={org.name}
+              merchantPrimary={org.primaryColor}
               memberCount={statsMap[card.id]?.memberCount}
               totalPoints={statsMap[card.id]?.totalPoints}
               totalScans={statsMap[card.id]?.totalScans}

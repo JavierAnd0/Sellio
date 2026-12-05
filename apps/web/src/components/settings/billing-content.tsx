@@ -6,7 +6,7 @@ import { Alert, cn } from '@sellio/ui';
 import { Check, Loader2 } from 'lucide-react';
 
 import { createCheckoutSessionAction } from '@/actions/billing/billing.actions';
-import { PLAN_FEATURES, TRIAL_ENDED_MESSAGE } from '@/lib/plans';
+import { PLAN_FEATURES, TRIAL_ENDED_MESSAGE, formatPlanPrice } from '@/lib/plans';
 
 interface BillingContentProps {
   currentPlan: string;
@@ -44,7 +44,7 @@ export function BillingContent({ currentPlan, managedByAppStore = false, trialEn
   };
 
   return (
-    <div className="rounded-2xl bg-surface border border-border/10 p-8">
+    <div className="rounded-2xl bg-surface border border-border/10 p-5 sm:p-8">
       <div className="mb-8">
         <h2 className="font-display text-2xl font-extrabold tracking-tight text-fg mb-1">
           Facturación
@@ -79,11 +79,11 @@ export function BillingContent({ currentPlan, managedByAppStore = false, trialEn
       )}
 
       {/* Tabs */}
-      <div className="inline-flex bg-surface-2 rounded-xl p-1.5 mb-10">
+      <div className="inline-flex max-w-full overflow-x-auto bg-surface-2 rounded-xl p-1.5 mb-8 sm:mb-10">
         <button
           onClick={() => setActiveTab('plan')}
           className={cn(
-            "whitespace-nowrap px-3 py-2.5 text-sm font-semibold rounded-lg transition-colors sm:px-6 sm:text-base",
+            "whitespace-nowrap px-3 py-2.5 text-sm font-semibold rounded-lg transition-colors sm:px-4 sm:text-base xl:px-6",
             activeTab === 'plan' 
               ? "bg-surface text-fg"
               : "text-muted hover:text-fg"
@@ -94,7 +94,7 @@ export function BillingContent({ currentPlan, managedByAppStore = false, trialEn
         <button
           onClick={() => setActiveTab('payment')}
           className={cn(
-            "whitespace-nowrap px-3 py-2.5 text-sm font-semibold rounded-lg transition-colors sm:px-6 sm:text-base",
+            "whitespace-nowrap px-3 py-2.5 text-sm font-semibold rounded-lg transition-colors sm:px-4 sm:text-base xl:px-6",
             activeTab === 'payment' 
               ? "bg-surface text-fg"
               : "text-muted hover:text-fg"
@@ -105,7 +105,7 @@ export function BillingContent({ currentPlan, managedByAppStore = false, trialEn
         <button
           onClick={() => setActiveTab('invoices')}
           className={cn(
-            "whitespace-nowrap px-3 py-2.5 text-sm font-semibold rounded-lg transition-colors sm:px-6 sm:text-base",
+            "whitespace-nowrap px-3 py-2.5 text-sm font-semibold rounded-lg transition-colors sm:px-4 sm:text-base xl:px-6",
             activeTab === 'invoices' 
               ? "bg-surface text-fg"
               : "text-muted hover:text-fg"
@@ -122,123 +122,63 @@ export function BillingContent({ currentPlan, managedByAppStore = false, trialEn
               Tu plan se paga con App Store. Para cambiarlo o cancelarlo, ve a Ajustes → Apple ID → Suscripciones en tu iPhone.
             </Alert>
           )}
-          {/* Pricing Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {/* Starter (Free) */}
-            <div className={cn(
-              "rounded-3xl border p-8 flex flex-col transition-all",
-              currentPlan === 'free' ? "border-2 border-fg bg-surface" : "border-border/20"
-            )}>
-              <div className="mb-6">
-                <div className="flex items-center gap-3 mb-4">
-                  <h3 className="font-display text-lg font-bold text-fg">Gratis</h3>
-                  {currentPlan === 'free' && (
-                    <span className="bg-fg text-bg text-xs font-semibold px-2 py-0.5 rounded-full">
-                      Actual
-                    </span>
+          {/* Planes en filas: el panel deja ~640 px y tres columnas no caben. Precio y ventajas van lado a lado solo desde xl; antes las ventajas quedaban de una palabra por línea. */}
+          <div className="flex flex-col gap-4">
+            {PLANS.map((plan) => {
+              const isCurrent = currentPlan === plan.id;
+              const paid = plan.id !== 'free';
+              return (
+                <section
+                  key={plan.id}
+                  aria-label={`Plan ${plan.name}`}
+                  className={cn(
+                    'grid gap-6 rounded-2xl border p-6 xl:grid-cols-[minmax(0,15rem)_1fr]',
+                    isCurrent ? 'border-2 border-fg bg-surface' : 'border-border/20',
                   )}
-                </div>
-                <div className="flex items-baseline gap-1">
-                  <span className="text-xl font-bold text-muted">$</span>
-                  <span className="text-[52px] font-black leading-none tracking-tighter text-fg">
-                    0
-                  </span>
-                  <span className="text-muted font-medium">/mes</span>
-                </div>
-              </div>
-              
-              <div className="space-y-4 mb-8 flex-1">
-                {PLAN_FEATURES.free.map((f) => <FeatureItem key={f} text={f} />)}
-              </div>
+                >
+                  <div className="flex flex-col">
+                    <div className="flex items-center gap-3">
+                      <h3 className="font-display text-lg font-bold text-fg">{plan.name}</h3>
+                      {isCurrent && (
+                        <span className="rounded-full bg-fg px-2 py-0.5 text-xs font-semibold text-bg">Actual</span>
+                      )}
+                    </div>
+                    <p className="mt-3 flex flex-wrap items-baseline gap-x-1">
+                      <span className="text-lg font-bold text-muted">$</span>
+                      <span className="text-4xl font-black leading-none tracking-tight text-fg tabular-nums">
+                        {plan.price}
+                      </span>
+                      <span className="font-medium text-muted">/mes</span>
+                    </p>
 
-              <button disabled className="w-full py-3.5 rounded-xl bg-surface-2 text-muted font-bold text-base cursor-not-allowed">
-                {currentPlan === 'free' ? 'Plan actual' : 'Incluido'}
-              </button>
-            </div>
+                    {paid ? (
+                      <button
+                        type="button"
+                        onClick={() => handleUpgrade(plan.id as 'basic' | 'elite')}
+                        disabled={isCurrent || loadingPlan !== null || managedByAppStore}
+                        className={cn(
+                          'mt-5 flex w-full items-center justify-center gap-2 rounded-xl py-3 text-base font-bold transition-colors',
+                          isCurrent || managedByAppStore
+                            ? 'cursor-not-allowed bg-surface-2 text-muted'
+                            : 'bg-coral-deep text-white hover:bg-coral-deeper active:scale-[0.98]',
+                        )}
+                      >
+                        {loadingPlan === plan.id && <Loader2 size={16} className="animate-spin" />}
+                        {isCurrent ? 'Plan actual' : managedByAppStore ? 'Se cambia en tu iPhone' : 'Pagar con Wompi'}
+                      </button>
+                    ) : (
+                      !isCurrent && <p className="mt-5 text-sm text-muted">Incluido sin pagar</p>
+                    )}
+                  </div>
 
-            {/* Basic (Pro) */}
-            <div className={cn(
-              "rounded-3xl border p-8 flex flex-col transition-all",
-              currentPlan === 'basic' ? "border-2 border-fg bg-surface" : "border-border/20"
-            )}>
-              <div className="mb-6">
-                <div className="flex items-center gap-3 mb-4">
-                  <h3 className="font-display text-lg font-bold text-fg">Basic</h3>
-                  {currentPlan === 'basic' && (
-                    <span className="bg-fg text-bg text-xs font-semibold px-2 py-0.5 rounded-full">
-                      Actual
-                    </span>
-                  )}
-                </div>
-                <div className="flex items-baseline gap-1">
-                  <span className="text-xl font-bold text-muted">$</span>
-                  <span className="text-[52px] font-black leading-none tracking-tighter text-fg">
-                    35.000
-                  </span>
-                  <span className="text-muted font-medium">/mes</span>
-                </div>
-              </div>
-              
-              <div className="space-y-4 mb-8 flex-1">
-                {PLAN_FEATURES.basic.map((f) => <FeatureItem key={f} text={f} />)}
-              </div>
-
-              <button 
-                onClick={() => handleUpgrade('basic')}
-                disabled={currentPlan === 'basic' || loadingPlan !== null || managedByAppStore}
-                className={cn(
-                  "w-full py-3.5 rounded-xl font-bold text-base flex items-center justify-center gap-2 transition-all",
-                  currentPlan === 'basic' || managedByAppStore
-                    ? "bg-surface-2 text-muted cursor-not-allowed"
-                    : "bg-coral-deep hover:bg-coral-deeper text-white active:scale-[0.98]"
-                )}
-              >
-                {loadingPlan === 'basic' && <Loader2 size={16} className="animate-spin" />}
-                {currentPlan === 'basic' ? 'Plan actual' : managedByAppStore ? 'Se cambia en tu iPhone' : 'Pagar con Wompi'}
-              </button>
-            </div>
-
-            {/* Elite (Business) */}
-            <div className={cn(
-              "rounded-3xl border p-8 flex flex-col transition-all",
-              currentPlan === 'elite' ? "border-2 border-fg bg-surface" : "border-border/20"
-            )}>
-              <div className="mb-6">
-                <div className="flex items-center gap-3 mb-4">
-                  <h3 className="font-display text-lg font-bold text-fg">Elite</h3>
-                  {currentPlan === 'elite' && (
-                    <span className="bg-fg text-bg text-xs font-semibold px-2 py-0.5 rounded-full">
-                      Actual
-                    </span>
-                  )}
-                </div>
-                <div className="flex items-baseline gap-1">
-                  <span className="text-xl font-bold text-muted">$</span>
-                  <span className="text-[52px] font-black leading-none tracking-tighter text-fg">
-                    95.000
-                  </span>
-                  <span className="text-muted font-medium">/mes</span>
-                </div>
-              </div>
-              
-              <div className="space-y-4 mb-8 flex-1">
-                {PLAN_FEATURES.elite.map((f) => <FeatureItem key={f} text={f} />)}
-              </div>
-
-              <button 
-                onClick={() => handleUpgrade('elite')}
-                disabled={currentPlan === 'elite' || loadingPlan !== null || managedByAppStore}
-                className={cn(
-                  "w-full py-3.5 rounded-xl font-bold text-base flex items-center justify-center gap-2 transition-all",
-                  currentPlan === 'elite' || managedByAppStore
-                    ? "bg-surface-2 text-muted cursor-not-allowed"
-                    : "bg-coral-deep hover:bg-coral-deeper text-white active:scale-[0.98]"
-                )}
-              >
-                {loadingPlan === 'elite' && <Loader2 size={16} className="animate-spin" />}
-                {currentPlan === 'elite' ? 'Plan actual' : managedByAppStore ? 'Se cambia en tu iPhone' : 'Pagar con Wompi'}
-              </button>
-            </div>
+                  <ul className="space-y-3 xl:pt-1">
+                    {PLAN_FEATURES[plan.id].map((f) => (
+                      <FeatureItem key={f} text={f} />
+                    ))}
+                  </ul>
+                </section>
+              );
+            })}
           </div>
         </div>
       )}
@@ -258,13 +198,17 @@ export function BillingContent({ currentPlan, managedByAppStore = false, trialEn
   );
 }
 
+const PLANS = [
+  { id: 'free', name: 'Gratis', price: formatPlanPrice('free') },
+  { id: 'basic', name: 'Basic', price: formatPlanPrice('basic') },
+  { id: 'elite', name: 'Elite', price: formatPlanPrice('elite') },
+] as const;
+
 function FeatureItem({ text }: { text: string }) {
   return (
-    <div className="flex items-start gap-3">
-      <div className="flex-shrink-0 mt-0.5 rounded-full bg-coral/10 p-1">
-        <Check size={12} strokeWidth={4} className="text-coral" />
-      </div>
-      <span className="text-base font-medium text-fg leading-tight">{text}</span>
-    </div>
+    <li className="flex items-start gap-2.5">
+      <Check size={16} strokeWidth={2.5} className="mt-0.5 shrink-0 text-coral" aria-hidden />
+      <span className="text-base leading-snug text-fg">{text}</span>
+    </li>
   );
 }
