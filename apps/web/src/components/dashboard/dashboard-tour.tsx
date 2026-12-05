@@ -55,6 +55,17 @@ const ALL_STEPS = (orgName: string): TourStep[] => [
   },
 ];
 
+/** Sin clientes la caja no muestra el buscador: no se explican atajos que no hay. */
+const EMPTY_TILL_STEP: TourStep = {
+  selector: '#tour-card-banner',
+  title: 'Atender a un cliente',
+  body: 'Aquí atiendes en el mostrador. Cuando tu primer cliente escanee el QR del póster, aparece un buscador: lo encuentras por nombre o por los últimos dígitos del teléfono y le sumas o canjeas desde su fila.',
+};
+
+function hasCustomerSearch(): boolean {
+  return document.querySelector('#tour-card-banner input[type="search"]') !== null;
+}
+
 const GAP = 12;
 const PAD = 8;
 
@@ -99,7 +110,11 @@ export function DashboardTour({ orgName }: DashboardTourProps) {
   useEffect(() => {
     const start = () => {
       returnFocus.current = document.activeElement as HTMLElement | null;
-      setSteps(ALL_STEPS(orgName).filter((s) => !s.selector || visibleTarget(s.selector)));
+      setSteps(
+        ALL_STEPS(orgName)
+          .filter((s) => !s.selector || visibleTarget(s.selector))
+          .map((s) => (s.selector === '#tour-card-banner' && !hasCustomerSearch() ? EMPTY_TILL_STEP : s)),
+      );
       setIndex(0);
     };
     window.addEventListener('start-sellio-tour', start);
