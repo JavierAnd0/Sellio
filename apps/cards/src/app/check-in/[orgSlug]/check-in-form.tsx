@@ -14,6 +14,8 @@ interface CheckInFormProps {
   orgSlug: string;
   orgName: string;
   cardName: string;
+  /** Sellos o puntos: cambia las palabras del formulario. */
+  cardType?: 'stamps' | 'points';
   pointsPerCheckin: number;
   pointsForReward: number;
   rewardDescription: string;
@@ -28,6 +30,7 @@ export function CheckInForm({
   orgSlug,
   orgName,
   cardName,
+  cardType = 'stamps',
   pointsPerCheckin,
   pointsForReward,
   rewardDescription,
@@ -35,6 +38,7 @@ export function CheckInForm({
   sellioBrand = null,
   turnstileSiteKey = null,
 }: CheckInFormProps) {
+  const unit = (n: number) => (cardType === 'stamps' ? (n === 1 ? 'sello' : 'sellos') : n === 1 ? 'punto' : 'puntos');
   const [isPending, startTransition] = useTransition();
   const [phone, setPhone] = useState('');
   const [name, setName] = useState('');
@@ -101,7 +105,7 @@ export function CheckInForm({
             </div>
 
             <p className="font-display text-3xl font-black text-fg">
-              +{result.pointsAdded} punto{result.pointsAdded !== 1 ? 's' : ''}
+              +{result.pointsAdded} {unit(result.pointsAdded)}
             </p>
             {result.customerName && (
               <p className="mt-1 text-sm font-medium text-muted">¡Gracias, {result.customerName}!</p>
@@ -110,7 +114,7 @@ export function CheckInForm({
             <div className="mt-6 rounded-2xl border border-border/30 bg-surface-2/60 p-5">
               <p className="text-2xl font-black tabular-nums text-fg" style={{ fontFamily: 'var(--font-display)' }}>
                 {result.newPoints}
-                <span className="ml-1 text-base font-semibold text-muted">/ {pointsForReward} pts</span>
+                <span className="ml-1 text-base font-semibold text-muted">/ {pointsForReward} {cardType === 'stamps' ? unit(pointsForReward) : 'pts'}</span>
               </p>
               <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-border/30">
                 <div
@@ -128,7 +132,7 @@ export function CheckInForm({
                   <span className="font-bold text-fg">
                     {pointsForReward - (result.newPoints % pointsForReward)}
                   </span>{' '}
-                  puntos para: <span className="text-fg">{rewardDescription}</span>
+                  {unit(pointsForReward - (result.newPoints % pointsForReward))} para: <span className="text-fg">{rewardDescription}</span>
                 </p>
               )}
             </div>
@@ -170,10 +174,10 @@ export function CheckInForm({
           /* ── Form state ── */
           <div className="rounded-[28px] border border-border/40 bg-surface p-8 shadow-sm">
             <p className="mb-1 text-sm font-semibold text-muted">
-              Suma <span className="font-bold text-fg">{pointsPerCheckin} punto{pointsPerCheckin !== 1 ? 's' : ''}</span> por tu visita
+              Suma <span className="font-bold text-fg">{pointsPerCheckin} {unit(pointsPerCheckin)}</span> por tu visita
             </p>
             <p className="mb-6 text-xs text-muted">
-              A los <span className="font-bold text-fg">{pointsForReward}</span> puntos ganas:{' '}
+              A los <span className="font-bold text-fg">{pointsForReward}</span> {unit(pointsForReward)} ganas:{' '}
               <span className="font-medium text-fg">{rewardDescription}</span>
             </p>
 
@@ -228,7 +232,7 @@ export function CheckInForm({
                   <button
                     type="button"
                     onClick={() => setShowPrivacyModal(true)}
-                    className="underline hover:text-fg font-semibold transition-colors"
+                    className="inline text-left underline hover:text-fg font-semibold transition-colors"
                   >
                     Política de Tratamiento de Datos (Ley 1581 de 2012 - Habeas Data)
                   </button>
@@ -263,7 +267,7 @@ export function CheckInForm({
                 className="flex items-center justify-center gap-2 rounded-[14px] py-4 text-[15px] font-bold text-white transition-all disabled:cursor-not-allowed disabled:opacity-50"
                 style={{ background: isPending ? '#6B6560' : primaryColor }}
               >
-                {isPending ? 'Sumando...' : 'Sumar mi punto'}
+                {isPending ? 'Sumando...' : `Sumar mi ${unit(1)}`}
                 {!isPending && <ArrowRight size={16} />}
               </button>
             </form>
