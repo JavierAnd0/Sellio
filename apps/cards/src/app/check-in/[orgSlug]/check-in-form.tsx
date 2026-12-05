@@ -232,11 +232,10 @@ export function CheckInForm({
                   <button
                     type="button"
                     onClick={() => setShowPrivacyModal(true)}
-                    className="inline text-left underline hover:text-fg font-semibold transition-colors"
+                    className="text-left underline hover:text-fg font-semibold transition-colors"
                   >
                     Política de Tratamiento de Datos (Ley 1581 de 2012 - Habeas Data)
                   </button>
-                  .
                 </label>
               </div>
 
