@@ -4,6 +4,8 @@ import { notFound } from 'next/navigation';
 import { createAdminClient } from '@sellio/db/admin';
 import { SELLIO_BRAND_TEXT, SELLIO_LANDING_URL, effectiveTier, showsSellioBrand, type PlanId } from '@sellio/domain';
 
+import { walletColor } from '@sellio/wallet-render';
+
 import { turnstileSiteKey } from '@/lib/turnstile';
 
 import { CheckInForm } from './check-in-form';
@@ -42,10 +44,8 @@ export default async function CheckInPage({ params }: CheckInPageProps) {
 
   if (!card) notFound();
 
-  const primaryColor =
-    (card.design && typeof card.design === 'object' && 'primaryColor' in card.design
-      ? String(card.design.primaryColor)
-      : null) ?? org.primary_color ?? '#E8341A';
+  // El mismo color que el pase de Wallet.
+  const primaryColor = walletColor(card.design, org.primary_color ?? '#E8341A');
 
   return (
     <CheckInForm

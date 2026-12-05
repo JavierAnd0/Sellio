@@ -162,6 +162,30 @@ export function resolveWalletDesign(
   };
 }
 
+/** Extras del diseño que van al pase: número de miembro y distintivo. */
+export interface WalletExtras {
+  showMemberNumber: boolean;
+  /** Texto del distintivo, o null si está apagado o vacío. */
+  badge: string | null;
+}
+
+export function walletExtras(design: unknown): WalletExtras {
+  const d = isRecord(design) ? design : {};
+  const text = typeof d.badgeText === 'string' ? d.badgeText.trim().slice(0, 24) : '';
+  return {
+    showMemberNumber: d.showMemberNum === true,
+    badge: d.showBadge === true && text ? text : null,
+  };
+}
+
+/**
+ * Color de la tarjeta tal como sale en Wallet. La tarjeta web, el check-in y el
+ * póster usan este mismo, para que el cliente vea un solo color.
+ */
+export function walletColor(design: unknown, merchantPrimary: string): string {
+  return resolveWalletDesign(isRecord(design) ? design : null, merchantPrimary).background;
+}
+
 /** Íconos con trazo conocido; 'custom' (imagen subida) y desconocidos caen al check. */
 export function resolveStampIcon(id: unknown, known: (id: string) => boolean = hasStampIcon): string {
   return typeof id === 'string' && id !== 'custom' && known(id) ? id : DEFAULT_STAMP_ICON;
