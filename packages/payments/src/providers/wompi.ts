@@ -1,5 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 
+import { planAmountInCents } from '@sellio/domain';
+
 import type {
   CheckoutSession,
   CreateCheckoutInput,
@@ -32,15 +34,9 @@ export class WompiProvider implements PaymentProvider {
   constructor(private readonly config: WompiConfig) {}
 
   async createCheckout(input: CreateCheckoutInput): Promise<CheckoutSession> {
-    // Determinar precio según el plan.
-    // Plan Basic: $35.000 COP -> 3_500_000 cents
-    // Plan Elite: $95.000 COP -> 9_500_000 cents
+    // El precio sale de @sellio/domain, el mismo que muestra la web.
     const amountInCents =
-      input.planId === 'elite'
-        ? 9500000
-        : input.planId === 'basic'
-          ? 3500000
-          : 0;
+      input.planId === 'basic' || input.planId === 'elite' ? planAmountInCents(input.planId) : 0;
 
     if (amountInCents === 0) {
       throw new Error(`Plan inválido para el checkout de Wompi: ${input.planId}`);

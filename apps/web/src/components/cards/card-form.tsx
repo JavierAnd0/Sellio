@@ -21,6 +21,7 @@ import {
 } from './card-renderer';
 import { builderStateFromSaved } from './builder-initial-state';
 import { WalletPassPreview, WalletPhoneMock, sampleProgress } from './wallet-pass-preview';
+import { askToUpgrade } from '@/lib/plans';
 
 // ── Types ──────────────────────────────────────────────────────
 
@@ -326,8 +327,8 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pal.primary]);
 
-  const upgrade = useCallback((_required: string) => {
-    window.confirm('Esta función requiere el plan Elite ($29.99/mes). ¿Ver planes?');
+  const upgrade = useCallback((required: string) => {
+    askToUpgrade(required === 'basic' ? 'basic' : 'elite');
   }, []);
 
   // Single source of truth for design payload — used by both hidden form input and auto-save
@@ -1367,20 +1368,21 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                   </div>
                 </Section>
 
-                <Section label="Estilo del QR" action={!canUse(tier, 'elite') ? <LockPill tier="elite" onUpgrade={() => upgrade('elite')} /> : undefined}>
+                <Section label="QR del póster">
+                  <p style={{ fontSize: 11, lineHeight: 1.45, color: 'var(--cb-muted)', margin: '0 0 8px' }}>
+                    Se aplica al póster impreso. En Wallet el QR siempre sale negro sobre blanco.
+                  </p>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                     {(['simple', 'colored', 'logo'] as const).map((qs) => {
-                      const locked = qs === 'logo' && !canUse(tier, 'elite');
                       const isActive = s.qrStyle === qs;
                       return (
                         <button type="button" className="cb-option" aria-pressed={isActive} key={qs}
-                          onClick={() => locked ? upgrade('elite') : set('qrStyle', qs)}
-                          style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 7, cursor: 'pointer', background: isActive ? 'var(--cb-input)' : 'transparent', border: `1px solid ${isActive ? 'rgba(var(--cb-fg-rgb),0.12)' : 'transparent'}`, opacity: locked ? 0.4 : 1, transition: 'all 0.12s' }}
+                          onClick={() => set('qrStyle', qs)}
+                          style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 7, cursor: 'pointer', background: isActive ? 'var(--cb-input)' : 'transparent', border: `1px solid ${isActive ? 'rgba(var(--cb-fg-rgb),0.12)' : 'transparent'}`, transition: 'background-color 0.12s, border-color 0.12s' }}
                         >
-                          <QR size={28} color={qs === 'colored' ? pal.primary : qs === 'logo' ? '#E8341A' : 'rgba(255,255,255,0.6)'} />
-                          <span style={{ fontSize: 12, color: isActive ? 'var(--cb-fg)' : '#A39D98' }}>{qs === 'simple' ? 'Simple (blanco)' : qs === 'colored' ? 'A color' : 'Con logo'}</span>
-                          {locked && <Lock size={9} style={{ marginLeft: 'auto', color: '#E8341A' }} />}
-                          {isActive && !locked && <span style={{ marginLeft: 'auto', color: '#E8341A', fontSize: 12 }}>✓</span>}
+                          <QR size={28} color={qs === 'simple' ? 'rgba(255,255,255,0.6)' : pal.primary} />
+                          <span style={{ fontSize: 12, color: isActive ? 'var(--cb-fg)' : '#A39D98' }}>{qs === 'simple' ? 'Negro' : qs === 'colored' ? 'Color de la tarjeta' : 'Color y logo al centro'}</span>
+                          {isActive && <span style={{ marginLeft: 'auto', color: '#E8341A', fontSize: 12 }}>✓</span>}
                         </button>
                       );
                     })}
@@ -1394,7 +1396,7 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
               <>
                 <Section label="Elementos adicionales">
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
-                    <span style={{ fontSize: 12 }}>Badge de nivel</span>
+                    <span style={{ fontSize: 12 }}>Distintivo</span>
                     <Toggle on={s.showBadge} onChange={() => set('showBadge', !s.showBadge)} />
                   </div>
                   {s.showBadge && (
@@ -1403,8 +1405,13 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                       onChange={(e) => set('badgeText', e.target.value)}
                       style={{ width: '100%', background: 'var(--cb-input)', border: '1px solid rgba(var(--cb-fg-rgb),0.12)', borderRadius: 7, padding: '8px 10px', fontSize: 12, color: 'var(--cb-fg)', marginBottom: 10, fontFamily: 'Space Grotesk,sans-serif' }}
                     >
-                      {BADGE_OPTIONS.map((b) => <option key={b}>{b}</option>)}
+                      {(BADGE_OPTIONS.includes(s.badgeText) ? BADGE_OPTIONS : [s.badgeText, ...BADGE_OPTIONS]).map((b) => <option key={b}>{b}</option>)}
                     </select>
+                  )}
+                  {s.showBadge && (
+                    <p style={{ fontSize: 11, lineHeight: 1.45, color: 'var(--cb-muted)', margin: '-4px 0 10px' }}>
+                      Sale igual para todos tus clientes, encima de su nombre.
+                    </p>
                   )}
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
                     <span style={{ fontSize: 12 }}>Número de miembro</span>

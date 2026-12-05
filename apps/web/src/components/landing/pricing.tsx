@@ -1,6 +1,6 @@
 import type React from 'react';
 import Link from 'next/link';
-import { PLAN_FEATURES, TRIAL_PITCH } from '@/lib/plans';
+import { PLAN_FEATURES, TRIAL_PITCH, formatPlanPrice } from '@/lib/plans';
 
 import { Reveal } from './reveal';
 
@@ -16,7 +16,7 @@ const PLANS = [
   },
   {
     name: 'Basic',
-    price: '$35.000',
+    price: `$${formatPlanPrice('basic')}`,
     note: 'COP al mes',
     features: PLAN_FEATURES.basic,
     cta: 'Elegir Basic',
@@ -24,7 +24,7 @@ const PLANS = [
   },
   {
     name: 'Elite',
-    price: '$95.000',
+    price: `$${formatPlanPrice('elite')}`,
     note: 'COP al mes',
     features: PLAN_FEATURES.elite,
     cta: 'Elegir Elite',
