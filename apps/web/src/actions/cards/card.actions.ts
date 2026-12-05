@@ -16,8 +16,6 @@ function parseDesign(raw: FormDataEntryValue | null): Record<string, unknown> {
   try { return JSON.parse(raw) as Record<string, unknown>; } catch { return {}; }
 }
 
-export type { CardActionResult, CreateCardResult };
-
 function cardInputFromForm(formData: FormData) {
   return {
     name: formData.get('name'),

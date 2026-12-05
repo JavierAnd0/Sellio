@@ -10,7 +10,7 @@ import { Alert, Button } from '@sellio/ui';
 import type { Card } from '@sellio/domain';
 
 import { createCardAction, updateCardAction } from '@/actions/cards/card.actions';
-import type { CreateCardResult } from '@/actions/cards/card.actions';
+import type { CreateCardResult } from '@/lib/cards/card-service';
 import {
   type Tier, type TabId, type CardType, type StampShapeId,
   type BuilderState, type StampIconId,
