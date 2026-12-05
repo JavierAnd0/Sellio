@@ -135,6 +135,14 @@ describe('GET /api/mobile/v1/me', () => {
     expect(body).toEqual(fixture);
   });
 
+  it('sends the business logo so the app previews the same Wallet pass', async () => {
+    const logoUrl = 'https://proj.supabase.co/storage/v1/object/public/logos/aurora.png';
+    findForMember.mockResolvedValue({ org: { ...org, logoUrl }, role: 'owner' });
+    const { GET } = await import('./route');
+    const body = await (await GET(authed())).json();
+    expect(body.org.logoUrl).toBe(logoUrl);
+  });
+
   it('reports limits and exact head-only usage counts', async () => {
     const { GET } = await import('./route');
     const body = await (await GET(authed())).json();

@@ -7,7 +7,7 @@ import { WalletPassPreview } from '@/components/cards/wallet-pass-preview';
 
 type PreviewView = 'card' | 'wallet';
 
-interface PreviewPayload {
+export interface PreviewPayload {
   design: Record<string, unknown>;
   primaryColor: string;
   side: 'front' | 'back';
@@ -17,6 +17,8 @@ interface PreviewPayload {
   pointsForReward?: number;
   rewardDescription?: string;
   orgName?: string | null;
+  /** organizations.logo_url; el pase solo lo usa si es del Storage del proyecto, y la vista previa igual. */
+  logoUrl?: string | null;
 }
 
 declare global {
@@ -79,22 +81,47 @@ export function PreviewClient() {
     <>
       <style>{`html,body{background:transparent!important;margin:0;overflow:hidden;height:100%}`}</style>
       <main style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-        {payload &&
-          ((payload.view ?? urlView) === 'wallet' ? (
-            <WalletPassPreview
-              design={payload.design}
-              merchantPrimary={payload.primaryColor}
-              orgName={payload.orgName ?? null}
-              pointsForReward={payload.pointsForReward ?? (Number(payload.design.pointsForReward) || 10)}
-              rewardDescription={payload.rewardDescription ?? ''}
-              width={walletWidth}
-            />
-          ) : payload.side === 'back' ? (
-            <CardBackFromDesign design={payload.design} primaryColor={payload.primaryColor} W={width} />
-          ) : (
-            <CardFromDesign design={payload.design} primaryColor={payload.primaryColor} W={width} H={Math.round(width * CARD_RATIO)} noShadow />
-          ))}
+        {payload && <PreviewContent payload={payload} urlView={urlView} width={width} walletWidth={walletWidth} />}
       </main>
     </>
+  );
+}
+
+/** Lo que se pinta para un payload: la tarjeta (frente o reverso) o el pase de Wallet. */
+export function PreviewContent({
+  payload,
+  urlView,
+  width,
+  walletWidth,
+}: {
+  payload: PreviewPayload;
+  urlView: PreviewView;
+  width: number;
+  walletWidth: number;
+}) {
+  if ((payload.view ?? urlView) === 'wallet') {
+    return (
+      <WalletPassPreview
+        design={payload.design}
+        merchantPrimary={payload.primaryColor}
+        orgName={payload.orgName ?? null}
+        logoUrl={payload.logoUrl ?? null}
+        pointsForReward={payload.pointsForReward ?? (Number(payload.design.pointsForReward) || 10)}
+        rewardDescription={payload.rewardDescription ?? ''}
+        width={walletWidth}
+      />
+    );
+  }
+  if (payload.side === 'back') {
+    return <CardBackFromDesign design={payload.design} primaryColor={payload.primaryColor} W={width} />;
+  }
+  return (
+    <CardFromDesign
+      design={payload.design}
+      primaryColor={payload.primaryColor}
+      W={width}
+      H={Math.round(width * CARD_RATIO)}
+      noShadow
+    />
   );
 }

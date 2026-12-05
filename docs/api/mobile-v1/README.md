@@ -21,6 +21,7 @@ Perfil del usuario, su negocio, plan efectivo, límites y uso, y estado de cobro
 
 - Body: ninguno.
 - Respuesta 200: ver [fixtures/me.json](fixtures/me.json).
+- `org.logoUrl`: URL del logo del negocio o `null`. Es el mismo logo que lleva el pase de Apple Wallet (solo si está en el Storage del proyecto). Servidores anteriores no lo mandan: trátalo como opcional.
 - `tier`: nivel de funciones (diseños, estadísticas avanzadas, campañas). Durante la prueba vigente (plan `free` con `trialDaysLeft > 0`) es `elite`; al terminar, `free`.
 - `trialExpired`: la prueba terminó y el plan es `free`. Solo cambia textos; no bloquea la app ni la API.
 - `limits`: `{ cards, customers }` del plan (`null` = sin límite). Se rigen por el plan, no por el tier: la prueba tiene los límites de Gratis (1 tarjeta, 50 clientes). Fuente: `packages/domain/src/plans/plans.ts`.
