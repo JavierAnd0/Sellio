@@ -137,7 +137,9 @@ final class PlanViewModel {
         if products.isEmpty { phase = .loading }
         do {
             products = try await store.products()
-            phase = products.isEmpty ? .failed(Self.storeUnavailable) : .loaded
+            // Lista vacía sin error: App Store respondió, pero los planes no están publicados
+            // (aún no existen en App Store Connect para esta app). No es un problema de internet.
+            phase = products.isEmpty ? .failed(Self.plansNotListed) : .loaded
         } catch {
             phase = .failed(Self.storeUnavailable)
         }
@@ -195,6 +197,7 @@ final class PlanViewModel {
     // MARK: Mensajes
 
     static let storeUnavailable = "No pudimos cargar los planes de App Store. Revisa tu internet e intenta de nuevo."
+    static let plansNotListed = "Los planes todavía no están disponibles en App Store. Intenta más tarde."
     private static let purchaseFailed = "No pudimos completar la compra. Intenta de nuevo."
 
     private static func notice(for error: Error, fallback: String) -> Notice {
