@@ -206,3 +206,28 @@ extension BuilderDraft {
         #expect(StampSymbols.symbol(for: "no-existe") == "circle.fill")
     }
 }
+
+@Suite struct PreviewPayloadTests {
+    private func json(_ payload: PreviewPayload) throws -> [String: Any] {
+        let data = try JSONEncoder().encode(payload)
+        return try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    }
+
+    @Test func walletViewSendsTheRewardDataTheEmbedNeeds() throws {
+        let payload = PreviewPayload(
+            design: ["cardType": .string("stamps")], primaryColor: "#E8341A", side: .front, view: .wallet,
+            pointsForReward: 10, rewardDescription: "Un café gratis"
+        )
+        let object = try json(payload)
+        #expect(object["view"] as? String == "wallet")
+        #expect(object["pointsForReward"] as? Int == 10)
+        #expect(object["rewardDescription"] as? String == "Un café gratis")
+        #expect(object["side"] as? String == "front")
+    }
+
+    @Test func cardViewIsTheDefaultSoTheEmbedKeepsWorkingAsBefore() throws {
+        let object = try json(PreviewPayload(design: [:], primaryColor: "#E8341A", side: .back))
+        #expect(object["view"] as? String == "card")
+        #expect(object["pointsForReward"] == nil)
+    }
+}

@@ -4,10 +4,16 @@ import WebKit
 /// Lo que recibe `window.sellioSetPreview` en `/embed/card-preview`.
 struct PreviewPayload: Encodable, Equatable {
     enum Side: String, Encodable { case front, back }
+    /// `card` = la plantilla; `wallet` = el pase tal como queda en Apple Wallet.
+    enum View: String, Encodable, CaseIterable { case card, wallet }
 
     let design: [String: JSONValue]
     let primaryColor: String
     let side: Side
+    var view: View = .card
+    /// El pase de Wallet los muestra ("Te faltan N para tu premio"); no son parte del diseño.
+    var pointsForReward: Int?
+    var rewardDescription: String?
 }
 
 /// La vista previa real de la tarjeta: la misma que pinta la web, en un `WKWebView` transparente.
@@ -69,11 +75,11 @@ struct CardPreviewWebView: UIViewRepresentable {
 
         func update(_ payload: PreviewPayload) {
             guard payload != latest else { return }
-            let flipped = latest != nil && latest?.side != payload.side
+            let flipped = latest != nil && (latest?.side != payload.side || latest?.view != payload.view)
             latest = payload
             guard mounted else { return }
             pending?.cancel()
-            // Voltear responde al instante; escribir espera a que el usuario pare un momento.
+            // Voltear o cambiar a Wallet responde al instante; escribir espera a que el usuario pare un momento.
             if flipped {
                 push()
             } else {
@@ -153,7 +159,8 @@ private final class WeakScriptHandler: NSObject, WKScriptMessageHandler {
 
 // MARK: - Vista previa con placeholder y volteo
 
-/// Vista previa fija del builder: muestra la tarjeta (frente o reverso) y se voltea con un toque.
+/// Vista previa fija del builder: muestra la tarjeta (frente o reverso) y se voltea con un toque, o el pase
+/// tal como queda en Apple Wallet (el selector de arriba cambia entre las dos).
 /// Mientras la página no está lista, o sin conexión, se ve el placeholder con el color y el nombre.
 struct CardPreview: View {
     let url: URL
@@ -161,13 +168,38 @@ struct CardPreview: View {
     let primaryColor: String
     let title: String
     let cardType: BuilderDraft.CardType
+    var pointsForReward: Int?
+    var rewardDescription: String?
 
     @State private var side: PreviewPayload.Side = .front
+    @State private var view: PreviewPayload.View = .card
     @State private var status: CardPreviewWebView.Status = .loading
     @State private var turn: Double = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        VStack(spacing: 8) {
+            Picker("Vista previa", selection: $view) {
+                Text("Tarjeta").tag(PreviewPayload.View.card)
+                Text("Wallet").tag(PreviewPayload.View.wallet)
+            }
+            .pickerStyle(.segmented)
+            .frame(maxWidth: 220, minHeight: 32)
+            .accessibilityHint("Cambia entre la tarjeta y cómo se ve el pase en Apple Wallet")
+
+            preview
+        }
+        .padding(.top, 8)
+    }
+
+    private var payload: PreviewPayload {
+        PreviewPayload(
+            design: design, primaryColor: primaryColor, side: view == .wallet ? .front : side, view: view,
+            pointsForReward: pointsForReward, rewardDescription: rewardDescription
+        )
+    }
+
+    private var preview: some View {
         GeometryReader { proxy in
             let width = min(max(proxy.size.width - 32, 120), 380)
             ZStack {
@@ -181,7 +213,7 @@ struct CardPreview: View {
                     }
                 CardPreviewWebView(
                     url: url,
-                    payload: PreviewPayload(design: design, primaryColor: primaryColor, side: side),
+                    payload: payload,
                     onStatus: { status = $0 }
                 )
                 .opacity(status == .ready ? 1 : 0)
@@ -190,13 +222,19 @@ struct CardPreview: View {
             .frame(width: proxy.size.width, height: proxy.size.height)
             .rotation3DEffect(.degrees(turn), axis: (x: 0, y: 1, z: 0), perspective: 0.4)
             .contentShape(Rectangle())
-            .onTapGesture(perform: flip)
+            .onTapGesture { if view == .card { flip() } }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Vista previa de la tarjeta, \(side == .front ? "frente" : "reverso")")
-        .accessibilityHint(side == .front ? "Toca para ver \(backName)" : "Toca para ver el frente")
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction { flip() }
+        .accessibilityLabel(accessibilityTitle)
+        .accessibilityHint(view == .wallet ? "" : side == .front ? "Toca para ver \(backName)" : "Toca para ver el frente")
+        .accessibilityAddTraits(view == .card ? .isButton : [])
+        .accessibilityAction { if view == .card { flip() } }
+    }
+
+    private var accessibilityTitle: String {
+        view == .wallet
+            ? "Vista previa del pase en Apple Wallet"
+            : "Vista previa de la tarjeta, \(side == .front ? "frente" : "reverso")"
     }
 
     private var backName: String { cardType == .stamps ? "los sellos" : "los puntos" }

@@ -97,7 +97,9 @@ struct CardBuilderView: View {
                     design: draft.previewDesign(),
                     primaryColor: draft.previewPrimaryColor(palettes: catalog.palettes),
                     title: draft.cardName,
-                    cardType: draft.cardType
+                    cardType: draft.cardType,
+                    pointsForReward: draft.pointsForReward,
+                    rewardDescription: draft.rewardDescription
                 )
                 .frame(height: proxy.size.height * 0.4)
 
