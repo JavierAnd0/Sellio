@@ -20,7 +20,7 @@ import {
   type Tier, type TemplateId, type GradientStyleId, type PointsStyleId, type StampShapeId,
   type CustomGradient, type FontOption, type SpecialEffectId,
   TIER_ORDER, canUse, BASE_PALETTES, GRADIENT_STYLES, SPECIAL_EFFECTS, FONTS, TEMPLATES,
-  POINTS_STYLES, STAMP_SHAPES,
+  POINTS_STYLES, STAMP_SHAPES, WALLET_FONT,
 } from './builder-catalog';
 
 export type {
@@ -30,7 +30,7 @@ export type {
 export type { Palette } from './builder-catalog';
 export {
   TIER_ORDER, canUse, BASE_PALETTES, GRADIENT_STYLES, SPECIAL_EFFECTS, FONTS, TEMPLATES,
-  POINTS_STYLES, STAMP_SHAPES,
+  POINTS_STYLES, STAMP_SHAPES, WALLET_FONT,
 };
 
 // ── Types ──────────────────────────────────────────────────────
@@ -455,7 +455,6 @@ export function QR({ size = 44, color = 'rgba(255,255,255,0.55)' }: { size?: num
 export interface CardProps {
   s: BuilderState;
   pal: { primary: string; bg: string };
-  font: FontOption;
   pattern: typeof PATTERNS[0];
   W?: number;
   H?: number;
@@ -475,9 +474,9 @@ function formatMemberNumber(n: number | undefined): string {
 
 // ── Classic ───────────────────────────────────────────────────
 
-export function ClassicCard({ s, pal, font, pattern, W = 380, H = 230, noShadow, hidePoints, bgOnly, memberNumber }: CardProps) {
+export function ClassicCard({ s, pal, pattern, W = 380, H = 230, noShadow, hidePoints, bgOnly, memberNumber }: CardProps) {
   return (
-    <div style={{ width: W, height: H, background: pal.bg, borderRadius: 20, padding: '22px 24px', position: 'relative', overflow: 'hidden', boxShadow: noShadow ? 'none' : '0 32px 80px rgba(0,0,0,0.6)', transition: 'all 0.3s', flexShrink: 0, fontFamily: `'${font.display}', sans-serif` }}>
+    <div style={{ width: W, height: H, background: pal.bg, borderRadius: 20, padding: '22px 24px', position: 'relative', overflow: 'hidden', boxShadow: noShadow ? 'none' : '0 32px 80px rgba(0,0,0,0.6)', transition: 'all 0.3s', flexShrink: 0, fontFamily: WALLET_FONT }}>
       {pattern.id !== 'none' && (
         <div style={{ position: 'absolute', inset: 0, backgroundImage: pattern.css, backgroundSize: pattern.size || undefined, pointerEvents: 'none', borderRadius: 20 }} />
       )}
@@ -485,7 +484,7 @@ export function ClassicCard({ s, pal, font, pattern, W = 380, H = 230, noShadow,
       <div style={{ position: 'absolute', right: -80, top: -80, width: 260, height: 260, borderRadius: '50%', border: `1px solid ${pal.primary}10`, pointerEvents: 'none' }} />
       {!bgOnly && <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: H <= 80 ? 8 : 22, position: 'relative' }}>
         <div>
-          <div style={{ fontFamily: `'${font.display}', sans-serif`, fontWeight: 800, fontSize: H <= 80 ? 8 : 15, color: pal.primary, letterSpacing: '0.03em', marginBottom: 3 }}>{s.businessName || 'Tu Negocio'}</div>
+          <div style={{ fontFamily: WALLET_FONT, fontWeight: 800, fontSize: H <= 80 ? 8 : 15, color: pal.primary, letterSpacing: '0.03em', marginBottom: 3 }}>{s.businessName || 'Tu Negocio'}</div>
           <div style={{ fontSize: H <= 80 ? 5 : 9, color: 'rgba(255,255,255,0.35)', letterSpacing: '0.18em', textTransform: 'uppercase' }}>{s.cardName || 'Member Card'}</div>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
@@ -495,8 +494,8 @@ export function ClassicCard({ s, pal, font, pattern, W = 380, H = 230, noShadow,
       </div>}
       {!bgOnly && H > 80 && !hidePoints && (
         <div style={{ position: 'relative', marginBottom: 20 }}>
-          {s.pointsStyle === 'number' && (<><div style={{ fontFamily: `'${font.display}', sans-serif`, fontWeight: 800, fontSize: 44, color: '#fff', lineHeight: 1 }}>847</div><div style={{ fontSize: 9, color: 'rgba(255,255,255,0.35)', letterSpacing: '0.15em', textTransform: 'uppercase', marginTop: 4 }}>puntos acumulados</div></>)}
-          {s.pointsStyle === 'bar' && (<><div style={{ fontFamily: `'${font.display}', sans-serif`, fontWeight: 800, fontSize: 32, color: '#fff', lineHeight: 1 }}>847 pts</div><div style={{ marginTop: 8, height: 4, background: 'rgba(255,255,255,0.1)', borderRadius: 2 }}><div style={{ height: '100%', width: '68%', background: pal.primary, borderRadius: 2 }} /></div></>)}
+          {s.pointsStyle === 'number' && (<><div style={{ fontFamily: WALLET_FONT, fontWeight: 800, fontSize: 44, color: '#fff', lineHeight: 1 }}>847</div><div style={{ fontSize: 9, color: 'rgba(255,255,255,0.35)', letterSpacing: '0.15em', textTransform: 'uppercase', marginTop: 4 }}>puntos acumulados</div></>)}
+          {s.pointsStyle === 'bar' && (<><div style={{ fontFamily: WALLET_FONT, fontWeight: 800, fontSize: 32, color: '#fff', lineHeight: 1 }}>847 pts</div><div style={{ marginTop: 8, height: 4, background: 'rgba(255,255,255,0.1)', borderRadius: 2 }}><div style={{ height: '100%', width: '68%', background: pal.primary, borderRadius: 2 }} /></div></>)}
           {s.pointsStyle === 'stamps' && (()=>{
             const IconComp = STAMP_ICONS_EXTENDED.find(x => x.id === s.stampIcon)?.icon || Check;
             return (<><div style={{ fontSize: 9, color: 'rgba(255,255,255,0.35)', letterSpacing: '0.15em', textTransform: 'uppercase', marginBottom: 8 }}>Sellos acumulados</div><div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{STAMP_SLOTS.map(i => {
@@ -517,7 +516,7 @@ export function ClassicCard({ s, pal, font, pattern, W = 380, H = 230, noShadow,
         <div>
           {s.showMemberNum && H > 80 && <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.3)', letterSpacing: '0.1em', marginBottom: 2 }}>№ {formatMemberNumber(memberNumber)}</div>}
           <div style={{ fontSize: H <= 80 ? 5 : 8, color: 'rgba(255,255,255,0.3)', letterSpacing: '0.1em', textTransform: 'uppercase' }}>Miembro</div>
-          <div style={{ fontSize: H <= 80 ? 7 : 12, fontWeight: 500, color: '#fff', marginTop: 2, fontFamily: `'${font.body}', sans-serif` }}>Ana García</div>
+          <div style={{ fontSize: H <= 80 ? 7 : 12, fontWeight: 500, color: '#fff', marginTop: 2, fontFamily: WALLET_FONT }}>Ana García</div>
         </div>
         <QR size={H <= 80 ? 22 : 42} color={s.qrStyle === 'colored' ? pal.primary : 'rgba(255,255,255,0.55)'} />
       </div>}
@@ -525,24 +524,24 @@ export function ClassicCard({ s, pal, font, pattern, W = 380, H = 230, noShadow,
   );
 }
 
-export function BoldCard({ s, pal, font, W = 380, H = 230, noShadow, hidePoints, bgOnly, memberNumber }: CardProps) {
+export function BoldCard({ s, pal, W = 380, H = 230, noShadow, hidePoints, bgOnly, memberNumber }: CardProps) {
   return (
-    <div style={{ width: W, height: H, background: pal.bg, borderRadius: 20, padding: '22px 24px', position: 'relative', overflow: 'hidden', boxShadow: noShadow ? 'none' : '0 32px 80px rgba(0,0,0,0.6)', border: `1px solid ${pal.primary}30`, flexShrink: 0, fontFamily: `'${font.display}', sans-serif` }}>
+    <div style={{ width: W, height: H, background: pal.bg, borderRadius: 20, padding: '22px 24px', position: 'relative', overflow: 'hidden', boxShadow: noShadow ? 'none' : '0 32px 80px rgba(0,0,0,0.6)', border: `1px solid ${pal.primary}30`, flexShrink: 0, fontFamily: WALLET_FONT }}>
       <div style={{ position: 'absolute', left: -20, top: -20, width: 200, height: 200, borderRadius: '50%', background: `radial-gradient(circle, ${pal.primary}15 0%, transparent 70%)` }} />
       {!bgOnly && <>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: H <= 80 ? 6 : 16, position: 'relative' }}>
         <div style={{ width: H <= 80 ? 18 : 36, height: H <= 80 ? 18 : 36, borderRadius: 9, background: pal.primary, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Syne,sans-serif', fontWeight: 800, fontSize: H <= 80 ? 8 : 15, color: '#fff' }}>S</div>
         <div style={{ textAlign: 'right' }}>
-          <div style={{ fontFamily: `'${font.display}', sans-serif`, fontWeight: 800, fontSize: H <= 80 ? 6 : 12, color: 'rgba(255,255,255,0.4)', letterSpacing: '0.12em', textTransform: 'uppercase' }}>{s.cardName || 'Member Card'}</div>
+          <div style={{ fontFamily: WALLET_FONT, fontWeight: 800, fontSize: H <= 80 ? 6 : 12, color: 'rgba(255,255,255,0.4)', letterSpacing: '0.12em', textTransform: 'uppercase' }}>{s.cardName || 'Member Card'}</div>
           {s.showBadge && H > 80 && <div style={{ fontSize: 9, color: pal.primary, fontWeight: 700 }}>{s.badgeText}</div>}
         </div>
       </div>
-      {!hidePoints && <div style={{ fontFamily: `'${font.display}', sans-serif`, fontWeight: 800, fontSize: H <= 80 ? 22 : 52, color: pal.primary, lineHeight: 1, marginBottom: 4 }}>847</div>}
-      {!hidePoints && H > 80 && <div style={{ fontFamily: `'${font.display}', sans-serif`, fontWeight: 800, fontSize: 16, color: 'rgba(255,255,255,0.15)', marginBottom: 20 }}>puntos</div>}
+      {!hidePoints && <div style={{ fontFamily: WALLET_FONT, fontWeight: 800, fontSize: H <= 80 ? 22 : 52, color: pal.primary, lineHeight: 1, marginBottom: 4 }}>847</div>}
+      {!hidePoints && H > 80 && <div style={{ fontFamily: WALLET_FONT, fontWeight: 800, fontSize: 16, color: 'rgba(255,255,255,0.15)', marginBottom: 20 }}>puntos</div>}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: hidePoints ? 'flex-end' : 'flex-end', marginTop: hidePoints ? 'auto' : undefined, position: hidePoints ? 'absolute' : undefined, bottom: hidePoints ? 22 : undefined, left: hidePoints ? 24 : undefined, right: hidePoints ? 24 : undefined }}>
         <div>
-          <div style={{ fontFamily: `'${font.display}', sans-serif`, fontWeight: 800, fontSize: H <= 80 ? 7 : 14, color: '#fff' }}>{s.businessName || 'Tu Negocio'}</div>
-          {H > 80 && <>{s.showMemberNum && <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.3)', letterSpacing: '0.1em', marginBottom: 1 }}>№ {formatMemberNumber(memberNumber)}</div>}<div style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)', fontFamily: `'${font.body}', sans-serif` }}>Ana García</div></>}
+          <div style={{ fontFamily: WALLET_FONT, fontWeight: 800, fontSize: H <= 80 ? 7 : 14, color: '#fff' }}>{s.businessName || 'Tu Negocio'}</div>
+          {H > 80 && <>{s.showMemberNum && <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.3)', letterSpacing: '0.1em', marginBottom: 1 }}>№ {formatMemberNumber(memberNumber)}</div>}<div style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)', fontFamily: WALLET_FONT }}>Ana García</div></>}
         </div>
         <QR size={H <= 80 ? 22 : 42} color={pal.primary} />
       </div>
@@ -551,28 +550,28 @@ export function BoldCard({ s, pal, font, W = 380, H = 230, noShadow, hidePoints,
   );
 }
 
-export function SplitCard({ s, pal, font, W = 380, H = 230, noShadow, hidePoints, bgOnly, memberNumber }: CardProps) {
+export function SplitCard({ s, pal, W = 380, H = 230, noShadow, hidePoints, bgOnly, memberNumber }: CardProps) {
   const isSmall = H <= 80;
   return (
-    <div style={{ width: W, height: H, borderRadius: 20, overflow: 'hidden', boxShadow: noShadow ? 'none' : '0 32px 80px rgba(0,0,0,0.6)', display: 'flex', flexShrink: 0, fontFamily: `'${font.display}', sans-serif` }}>
+    <div style={{ width: W, height: H, borderRadius: 20, overflow: 'hidden', boxShadow: noShadow ? 'none' : '0 32px 80px rgba(0,0,0,0.6)', display: 'flex', flexShrink: 0, fontFamily: WALLET_FONT }}>
       <div style={{ flex: (hidePoints || bgOnly) ? '0 0 28%' : '0 0 44%', background: pal.primary, padding: isSmall ? '10px 8px' : '22px 20px', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', transition: 'flex 0.3s' }}>
         {!bgOnly && <div style={{ width: isSmall ? 14 : 32, height: isSmall ? 14 : 32, borderRadius: 8, background: 'rgba(255,255,255,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Syne,sans-serif', fontWeight: 800, fontSize: isSmall ? 7 : 13, color: '#fff' }}>S</div>}
         {!bgOnly && !hidePoints && <div>
-          <div style={{ fontFamily: `'${font.display}', sans-serif`, fontWeight: 800, fontSize: isSmall ? 16 : 36, color: '#fff', lineHeight: 1 }}>847</div>
+          <div style={{ fontFamily: WALLET_FONT, fontWeight: 800, fontSize: isSmall ? 16 : 36, color: '#fff', lineHeight: 1 }}>847</div>
           <div style={{ fontSize: isSmall ? 5 : 8, color: 'rgba(255,255,255,0.6)', letterSpacing: '0.15em', textTransform: 'uppercase', marginTop: 3 }}>puntos</div>
         </div>}
       </div>
       <div style={{ flex: 1, background: '#0D0B09', padding: isSmall ? '10px 8px' : '22px 20px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
         {!bgOnly && <>
         <div>
-          <div style={{ fontFamily: `'${font.display}', sans-serif`, fontWeight: 800, fontSize: isSmall ? 7 : 13, color: '#fff', marginBottom: 2 }}>{s.businessName || 'Tu Negocio'}</div>
+          <div style={{ fontFamily: WALLET_FONT, fontWeight: 800, fontSize: isSmall ? 7 : 13, color: '#fff', marginBottom: 2 }}>{s.businessName || 'Tu Negocio'}</div>
           <div style={{ fontSize: isSmall ? 5 : 8, color: 'rgba(255,255,255,0.3)', letterSpacing: '0.15em', textTransform: 'uppercase' }}>{s.cardName || 'Member Card'}</div>
         </div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end' }}>
           <div>
             {s.showMemberNum && !isSmall && <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.3)', letterSpacing: '0.1em', marginBottom: 2 }}>№ {formatMemberNumber(memberNumber)}</div>}
             <div style={{ fontSize: isSmall ? 5 : 8, color: 'rgba(255,255,255,0.3)' }}>Miembro</div>
-            <div style={{ fontSize: isSmall ? 7 : 12, color: '#fff', fontFamily: `'${font.body}', sans-serif` }}>Ana García</div>
+            <div style={{ fontSize: isSmall ? 7 : 12, color: '#fff', fontFamily: WALLET_FONT }}>Ana García</div>
           </div>
           <QR size={isSmall ? 20 : 40} color="rgba(255,255,255,0.5)" />
         </div>
@@ -582,26 +581,26 @@ export function SplitCard({ s, pal, font, W = 380, H = 230, noShadow, hidePoints
   );
 }
 
-export function LuxuryCard({ s, pal, font, W = 380, H = 230, noShadow, hidePoints, bgOnly, memberNumber }: CardProps) {
+export function LuxuryCard({ s, pal, W = 380, H = 230, noShadow, hidePoints, bgOnly, memberNumber }: CardProps) {
   const isSmall = H <= 80;
   return (
-    <div style={{ width: W, height: H, background: pal.bg, borderRadius: 20, padding: isSmall ? '10px 12px' : '22px 24px', position: 'relative', overflow: 'hidden', boxShadow: noShadow ? `inset 0 0 0 1px ${pal.primary}30` : `0 32px 80px rgba(0,0,0,0.7), inset 0 0 0 1px ${pal.primary}30`, flexShrink: 0, fontFamily: `'${font.display}', sans-serif` }}>
+    <div style={{ width: W, height: H, background: pal.bg, borderRadius: 20, padding: isSmall ? '10px 12px' : '22px 24px', position: 'relative', overflow: 'hidden', boxShadow: noShadow ? `inset 0 0 0 1px ${pal.primary}30` : `0 32px 80px rgba(0,0,0,0.7), inset 0 0 0 1px ${pal.primary}30`, flexShrink: 0, fontFamily: WALLET_FONT }}>
       <div style={{ position: 'absolute', inset: 0, backgroundImage: `repeating-linear-gradient(45deg, ${pal.primary}06 0px, ${pal.primary}06 1px, transparent 1px, transparent 12px)` }} />
       {!bgOnly && <>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: isSmall ? 6 : 18, position: 'relative' }}>
         <div>
           {!isSmall && <div style={{ fontSize: 8, color: pal.primary, letterSpacing: '0.25em', textTransform: 'uppercase', fontWeight: 600, marginBottom: 5 }}>Sellio Loyalty</div>}
-          <div style={{ fontFamily: `'${font.display}', sans-serif`, fontWeight: 700, fontSize: isSmall ? 8 : 16, color: '#fff' }}>{s.businessName || 'Tu Negocio'}</div>
+          <div style={{ fontFamily: WALLET_FONT, fontWeight: 700, fontSize: isSmall ? 8 : 16, color: '#fff' }}>{s.businessName || 'Tu Negocio'}</div>
         </div>
         {s.showBadge && !isSmall && (<div style={{ background: `linear-gradient(135deg,${pal.primary},${pal.primary}AA)`, borderRadius: 100, padding: '3px 10px', fontSize: 8, color: '#fff', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' }}>{s.badgeText}</div>)}
       </div>
-      {!hidePoints && <div style={{ fontFamily: `'${font.display}', sans-serif`, fontWeight: 800, fontSize: isSmall ? 24 : 48, color: '#fff', lineHeight: 1, marginBottom: 4, position: 'relative' }}>847</div>}
+      {!hidePoints && <div style={{ fontFamily: WALLET_FONT, fontWeight: 800, fontSize: isSmall ? 24 : 48, color: '#fff', lineHeight: 1, marginBottom: 4, position: 'relative' }}>847</div>}
       {!hidePoints && !isSmall && <div style={{ fontSize: 8, color: `${pal.primary}99`, letterSpacing: '0.2em', textTransform: 'uppercase', marginBottom: 24, position: 'relative' }}>puntos de lealtad</div>}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', position: hidePoints ? 'absolute' : 'relative', bottom: hidePoints ? (isSmall ? 10 : 22) : undefined, left: hidePoints ? (isSmall ? 12 : 24) : undefined, right: hidePoints ? (isSmall ? 12 : 24) : undefined }}>
         <div>
           {!isSmall && <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.25)', letterSpacing: '0.1em' }}>TITULAR</div>}
           {s.showMemberNum && !isSmall && <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.2)', letterSpacing: '0.1em', marginBottom: 2 }}>№ {formatMemberNumber(memberNumber)}</div>}
-          <div style={{ fontSize: isSmall ? 7 : 12, color: '#fff', fontFamily: `'${font.body}', sans-serif`, marginTop: isSmall ? 0 : 2 }}>Ana García</div>
+          <div style={{ fontSize: isSmall ? 7 : 12, color: '#fff', fontFamily: WALLET_FONT, marginTop: isSmall ? 0 : 2 }}>Ana García</div>
         </div>
         <QR size={isSmall ? 20 : 44} color={pal.primary} />
       </div>
@@ -610,14 +609,14 @@ export function LuxuryCard({ s, pal, font, W = 380, H = 230, noShadow, hidePoint
   );
 }
 
-export function StampCard({ s, pal, font, W = 380, H = 230, noShadow, memberNumber }: CardProps) {
+export function StampCard({ s, pal, W = 380, H = 230, noShadow, memberNumber }: CardProps) {
   const isSmall = H <= 80;
   const stamps = 7;
   return (
-    <div style={{ width: W, height: H, background: pal.bg, borderRadius: 20, padding: isSmall ? '10px 12px' : '18px 20px', position: 'relative', overflow: 'hidden', boxShadow: noShadow ? 'none' : '0 32px 80px rgba(0,0,0,0.6)', flexShrink: 0, fontFamily: `'${font.display}', sans-serif` }}>
+    <div style={{ width: W, height: H, background: pal.bg, borderRadius: 20, padding: isSmall ? '10px 12px' : '18px 20px', position: 'relative', overflow: 'hidden', boxShadow: noShadow ? 'none' : '0 32px 80px rgba(0,0,0,0.6)', flexShrink: 0, fontFamily: WALLET_FONT }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: isSmall ? 6 : 14 }}>
         <div>
-          <div style={{ fontFamily: `'${font.display}', sans-serif`, fontWeight: 800, fontSize: isSmall ? 7 : 13, color: pal.primary }}>{s.businessName || 'Tu Negocio'}</div>
+          <div style={{ fontFamily: WALLET_FONT, fontWeight: 800, fontSize: isSmall ? 7 : 13, color: pal.primary }}>{s.businessName || 'Tu Negocio'}</div>
           {!isSmall && <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.35)', letterSpacing: '0.15em', textTransform: 'uppercase' }}>Stamp Card</div>}
         </div>
         <div style={{ width: isSmall ? 16 : 28, height: isSmall ? 16 : 28, borderRadius: 7, background: pal.primary, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Syne,sans-serif', fontWeight: 800, fontSize: isSmall ? 7 : 11, color: '#fff' }}>S</div>
@@ -641,7 +640,7 @@ export function StampCard({ s, pal, font, W = 380, H = 230, noShadow, memberNumb
         <div>
           {s.showMemberNum && !isSmall && <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.3)', letterSpacing: '0.08em', marginBottom: 2 }}>№ {formatMemberNumber(memberNumber)}</div>}
           <div style={{ fontSize: isSmall ? 5 : 9, color: 'rgba(255,255,255,0.3)' }}>Miembro</div>
-          <div style={{ fontSize: isSmall ? 7 : 11, color: '#fff', fontFamily: `'${font.body}', sans-serif` }}>Ana García</div>
+          <div style={{ fontSize: isSmall ? 7 : 11, color: '#fff', fontFamily: WALLET_FONT }}>Ana García</div>
         </div>
         {!isSmall && (<div style={{ fontSize: 10, color: 'rgba(255,255,255,0.3)', textAlign: 'right' }}><div>{stamps}/10 sellos</div><div style={{ fontSize: 8, marginTop: 2 }}>1 café gratis al completar</div></div>)}
       </div>
@@ -649,19 +648,19 @@ export function StampCard({ s, pal, font, W = 380, H = 230, noShadow, memberNumb
   );
 }
 
-export function MinimalCard({ s, pal, font, W = 380, H = 230, noShadow, hidePoints, bgOnly, memberNumber }: CardProps) {
+export function MinimalCard({ s, pal, W = 380, H = 230, noShadow, hidePoints, bgOnly, memberNumber }: CardProps) {
   const isSmall = H <= 80;
   return (
-    <div style={{ width: W, height: H, background: '#F5F0EB', borderRadius: 20, padding: isSmall ? '10px 12px' : '22px 24px', position: 'relative', overflow: 'hidden', boxShadow: noShadow ? 'none' : '0 32px 80px rgba(0,0,0,0.4)', flexShrink: 0, fontFamily: `'${font.display}', sans-serif` }}>
+    <div style={{ width: W, height: H, background: '#F5F0EB', borderRadius: 20, padding: isSmall ? '10px 12px' : '22px 24px', position: 'relative', overflow: 'hidden', boxShadow: noShadow ? 'none' : '0 32px 80px rgba(0,0,0,0.4)', flexShrink: 0, fontFamily: WALLET_FONT }}>
       {!bgOnly && <>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: isSmall ? 6 : 16 }}>
         <div>
-          <div style={{ fontFamily: `'${font.display}', sans-serif`, fontWeight: 800, fontSize: isSmall ? 8 : 15, color: '#0A0A0A' }}>{s.businessName || 'Tu Negocio'}</div>
+          <div style={{ fontFamily: WALLET_FONT, fontWeight: 800, fontSize: isSmall ? 8 : 15, color: '#0A0A0A' }}>{s.businessName || 'Tu Negocio'}</div>
           {!isSmall && <div style={{ fontSize: 9, color: '#9A9490', letterSpacing: '0.15em', textTransform: 'uppercase', marginTop: 2 }}>{s.cardName || 'Member Card'}</div>}
         </div>
         <div style={{ width: isSmall ? 16 : 32, height: isSmall ? 16 : 32, borderRadius: 8, background: pal.primary, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Syne,sans-serif', fontWeight: 800, fontSize: isSmall ? 7 : 13, color: '#fff' }}>S</div>
       </div>
-      {!hidePoints && <div style={{ fontFamily: `'${font.display}', sans-serif`, fontWeight: 800, fontSize: isSmall ? 22 : 48, color: '#0A0A0A', lineHeight: 1, marginBottom: 4 }}>847</div>}
+      {!hidePoints && <div style={{ fontFamily: WALLET_FONT, fontWeight: 800, fontSize: isSmall ? 22 : 48, color: '#0A0A0A', lineHeight: 1, marginBottom: 4 }}>847</div>}
       {!hidePoints && !isSmall && <div style={{ fontSize: 9, color: '#9A9490', letterSpacing: '0.15em', textTransform: 'uppercase', marginBottom: 24 }}>puntos</div>}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', position: hidePoints ? 'absolute' : undefined, bottom: hidePoints ? (isSmall ? 10 : 22) : undefined, left: hidePoints ? (isSmall ? 12 : 24) : undefined, right: hidePoints ? (isSmall ? 12 : 24) : undefined }}>
         <div>
@@ -678,7 +677,7 @@ export function MinimalCard({ s, pal, font, W = 380, H = 230, noShadow, hidePoin
 
 // ── Custom ─────────────────────────────────────────────────────
 
-export function CustomCard({ s, pal, font, pattern, W = 380, H = 230, noShadow, hidePoints }: CardProps) {
+export function CustomCard({ s, pal, pattern, W = 380, H = 230, noShadow, hidePoints }: CardProps) {
   const isSmall = H <= 80;
   const layout = s.customLayout ?? 'stack';
   const show = {
@@ -698,7 +697,7 @@ export function CustomCard({ s, pal, font, pattern, W = 380, H = 230, noShadow, 
   // ── Centered ──────────────────────────────────────────────────
   if (layout === 'centered') {
     return (
-      <div style={{ width: W, height: H, background: bg, borderRadius: 20, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: isSmall ? '8px 12px' : '20px 24px', position: 'relative', overflow: 'hidden', boxShadow: noShadow ? 'none' : '0 32px 80px rgba(0,0,0,0.6)', flexShrink: 0, fontFamily: `'${font.display}', sans-serif`, textAlign: 'center' }}>
+      <div style={{ width: W, height: H, background: bg, borderRadius: 20, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: isSmall ? '8px 12px' : '20px 24px', position: 'relative', overflow: 'hidden', boxShadow: noShadow ? 'none' : '0 32px 80px rgba(0,0,0,0.6)', flexShrink: 0, fontFamily: WALLET_FONT, textAlign: 'center' }}>
         {patternOverlay}
         {show.logo && <div style={{ width: isSmall ? 16 : 28, height: isSmall ? 16 : 28, borderRadius: 7, background: pal.primary, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Syne,sans-serif', fontWeight: 800, fontSize: isSmall ? 7 : 11, color: '#fff', marginBottom: isSmall ? 4 : 10, position: 'relative' }}>S</div>}
         {show.biz && <div style={{ fontWeight: 800, fontSize: isSmall ? 8 : 16, color: pal.primary, letterSpacing: '-0.01em', marginBottom: 2, position: 'relative' }}>{s.businessName || 'Tu Negocio'}</div>}
@@ -706,7 +705,7 @@ export function CustomCard({ s, pal, font, pattern, W = 380, H = 230, noShadow, 
         {show.points && !isSmall && <div style={{ fontWeight: 800, fontSize: 46, color: '#fff', lineHeight: 1, position: 'relative' }}>847</div>}
         {show.points && !isSmall && <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.35)', letterSpacing: '0.15em', textTransform: 'uppercase', marginBottom: 14, position: 'relative' }}>puntos</div>}
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, position: 'relative' }}>
-          {show.member && <div style={{ fontSize: isSmall ? 6 : 10, color: 'rgba(255,255,255,0.5)', fontFamily: `'${font.body}', sans-serif` }}>Ana García</div>}
+          {show.member && <div style={{ fontSize: isSmall ? 6 : 10, color: 'rgba(255,255,255,0.5)', fontFamily: WALLET_FONT }}>Ana García</div>}
           {show.qr && <QR size={isSmall ? 18 : 32} color={qrColor} />}
         </div>
       </div>
@@ -716,7 +715,7 @@ export function CustomCard({ s, pal, font, pattern, W = 380, H = 230, noShadow, 
   // ── Split accent ──────────────────────────────────────────────
   if (layout === 'split') {
     return (
-      <div style={{ width: W, height: H, borderRadius: 20, overflow: 'hidden', boxShadow: noShadow ? 'none' : '0 32px 80px rgba(0,0,0,0.6)', display: 'flex', flexShrink: 0, fontFamily: `'${font.display}', sans-serif` }}>
+      <div style={{ width: W, height: H, borderRadius: 20, overflow: 'hidden', boxShadow: noShadow ? 'none' : '0 32px 80px rgba(0,0,0,0.6)', display: 'flex', flexShrink: 0, fontFamily: WALLET_FONT }}>
         <div style={{ flex: '0 0 40%', background: pal.primary, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: isSmall ? '8px' : '20px 16px', gap: isSmall ? 2 : 6 }}>
           {show.logo && <div style={{ width: isSmall ? 14 : 26, height: isSmall ? 14 : 26, borderRadius: 6, background: 'rgba(255,255,255,0.2)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Syne,sans-serif', fontWeight: 800, fontSize: isSmall ? 6 : 10, color: '#fff' }}>S</div>}
           {show.points && <div style={{ fontWeight: 800, fontSize: isSmall ? 20 : 44, color: '#fff', lineHeight: 1, textAlign: 'center' }}>847</div>}
@@ -732,7 +731,7 @@ export function CustomCard({ s, pal, font, pattern, W = 380, H = 230, noShadow, 
             {show.member ? (
               <div>
                 <div style={{ fontSize: isSmall ? 5 : 8, color: 'rgba(255,255,255,0.3)' }}>Miembro</div>
-                <div style={{ fontSize: isSmall ? 6 : 12, color: '#fff', fontFamily: `'${font.body}', sans-serif` }}>Ana García</div>
+                <div style={{ fontSize: isSmall ? 6 : 12, color: '#fff', fontFamily: WALLET_FONT }}>Ana García</div>
               </div>
             ) : <div />}
             {show.qr && <QR size={isSmall ? 18 : 38} color={qrColor} />}
@@ -744,7 +743,7 @@ export function CustomCard({ s, pal, font, pattern, W = 380, H = 230, noShadow, 
 
   // ── Stack (default) ────────────────────────────────────────────
   return (
-    <div style={{ width: W, height: H, background: bg, borderRadius: 20, padding: isSmall ? '10px 12px' : '22px 24px', position: 'relative', overflow: 'hidden', boxShadow: noShadow ? 'none' : '0 32px 80px rgba(0,0,0,0.6)', flexShrink: 0, fontFamily: `'${font.display}', sans-serif`, display: 'flex', flexDirection: 'column' }}>
+    <div style={{ width: W, height: H, background: bg, borderRadius: 20, padding: isSmall ? '10px 12px' : '22px 24px', position: 'relative', overflow: 'hidden', boxShadow: noShadow ? 'none' : '0 32px 80px rgba(0,0,0,0.6)', flexShrink: 0, fontFamily: WALLET_FONT, display: 'flex', flexDirection: 'column' }}>
       {patternOverlay}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: isSmall ? 4 : 16, position: 'relative' }}>
         <div>
@@ -764,7 +763,7 @@ export function CustomCard({ s, pal, font, pattern, W = 380, H = 230, noShadow, 
         {show.member ? (
           <div>
             <div style={{ fontSize: isSmall ? 5 : 8, color: 'rgba(255,255,255,0.3)', letterSpacing: '0.1em', textTransform: 'uppercase' }}>Miembro</div>
-            <div style={{ fontSize: isSmall ? 7 : 12, fontWeight: 500, color: '#fff', marginTop: 2, fontFamily: `'${font.body}', sans-serif` }}>Ana García</div>
+            <div style={{ fontSize: isSmall ? 7 : 12, fontWeight: 500, color: '#fff', marginTop: 2, fontFamily: WALLET_FONT }}>Ana García</div>
           </div>
         ) : <div />}
         {show.qr && <QR size={isSmall ? 22 : 42} color={qrColor} />}
@@ -775,10 +774,10 @@ export function CustomCard({ s, pal, font, pattern, W = 380, H = 230, noShadow, 
 
 // ── Night ──────────────────────────────────────────────────────
 
-export function NightCard({ s, pal, font, W = 380, H = 230, noShadow, hidePoints, bgOnly, memberNumber }: CardProps) {
+export function NightCard({ s, pal, W = 380, H = 230, noShadow, hidePoints, bgOnly, memberNumber }: CardProps) {
   const isSmall = H <= 80;
   return (
-    <div style={{ width: W, height: H, background: pal.bg, borderRadius: 20, position: 'relative', overflow: 'hidden', boxShadow: noShadow ? 'none' : `0 32px 80px rgba(0,0,0,0.9), inset 0 0 0 1px rgba(255,255,255,0.04)`, flexShrink: 0, fontFamily: `'${font.display}', sans-serif` }}>
+    <div style={{ width: W, height: H, background: pal.bg, borderRadius: 20, position: 'relative', overflow: 'hidden', boxShadow: noShadow ? 'none' : `0 32px 80px rgba(0,0,0,0.9), inset 0 0 0 1px rgba(255,255,255,0.04)`, flexShrink: 0, fontFamily: WALLET_FONT }}>
       {/* Dot matrix */}
       <div style={{ position: 'absolute', inset: 0, backgroundImage: `radial-gradient(circle, ${pal.primary}18 1px, transparent 1px)`, backgroundSize: '18px 18px', pointerEvents: 'none' }} />
       {/* Left accent bar */}
@@ -787,7 +786,7 @@ export function NightCard({ s, pal, font, W = 380, H = 230, noShadow, hidePoints
         {/* Top */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
           <div>
-            <div style={{ fontFamily: `'${font.display}', sans-serif`, fontWeight: 800, fontSize: isSmall ? 8 : 14, color: '#fff', letterSpacing: '-0.01em' }}>{s.businessName || 'Tu Negocio'}</div>
+            <div style={{ fontFamily: WALLET_FONT, fontWeight: 800, fontSize: isSmall ? 8 : 14, color: '#fff', letterSpacing: '-0.01em' }}>{s.businessName || 'Tu Negocio'}</div>
             {!isSmall && <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.25)', letterSpacing: '0.22em', textTransform: 'uppercase', marginTop: 3 }}>{s.cardName || 'Member Card'}</div>}
           </div>
           <div style={{ width: isSmall ? 16 : 28, height: isSmall ? 16 : 28, borderRadius: 7, background: pal.primary, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Syne,sans-serif', fontWeight: 800, fontSize: isSmall ? 7 : 11, color: '#fff' }}>S</div>
@@ -795,7 +794,7 @@ export function NightCard({ s, pal, font, W = 380, H = 230, noShadow, hidePoints
         {/* Center — points / stamps */}
         {!isSmall && !hidePoints && (
           <div>
-            <div style={{ fontFamily: `'${font.display}', sans-serif`, fontWeight: 900, fontSize: 62, color: pal.primary, lineHeight: 0.9, letterSpacing: '-0.04em' }}>847</div>
+            <div style={{ fontFamily: WALLET_FONT, fontWeight: 900, fontSize: 62, color: pal.primary, lineHeight: 0.9, letterSpacing: '-0.04em' }}>847</div>
             <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.2)', letterSpacing: '0.22em', textTransform: 'uppercase', marginTop: 6 }}>puntos acumulados</div>
           </div>
         )}
@@ -804,7 +803,7 @@ export function NightCard({ s, pal, font, W = 380, H = 230, noShadow, hidePoints
           <div>
             {s.showMemberNum && !isSmall && <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.2)', letterSpacing: '0.12em', marginBottom: 2 }}>№ {formatMemberNumber(memberNumber)}</div>}
             <div style={{ fontSize: isSmall ? 5 : 8, color: 'rgba(255,255,255,0.2)' }}>Miembro</div>
-            <div style={{ fontSize: isSmall ? 7 : 12, fontWeight: 600, color: '#fff', marginTop: 1, fontFamily: `'${font.body}', sans-serif` }}>Ana García</div>
+            <div style={{ fontSize: isSmall ? 7 : 12, fontWeight: 600, color: '#fff', marginTop: 1, fontFamily: WALLET_FONT }}>Ana García</div>
           </div>
           <QR size={isSmall ? 20 : 40} color={s.qrStyle === 'colored' ? pal.primary : 'rgba(255,255,255,0.35)'} />
         </div>
@@ -815,11 +814,11 @@ export function NightCard({ s, pal, font, W = 380, H = 230, noShadow, hidePoints
 
 // ── Gold ───────────────────────────────────────────────────────
 
-export function GoldCard({ s, pal, font, W = 380, H = 230, noShadow, hidePoints, bgOnly, memberNumber }: CardProps) {
+export function GoldCard({ s, pal, W = 380, H = 230, noShadow, hidePoints, bgOnly, memberNumber }: CardProps) {
   const isSmall = H <= 80;
   const gold = '#C9A84C';
   return (
-    <div style={{ width: W, height: H, background: pal.bg, borderRadius: 20, position: 'relative', overflow: 'hidden', boxShadow: noShadow ? 'none' : `0 32px 80px rgba(0,0,0,0.8), inset 0 0 0 1px ${gold}25`, flexShrink: 0, fontFamily: `'${font.display}', sans-serif` }}>
+    <div style={{ width: W, height: H, background: pal.bg, borderRadius: 20, position: 'relative', overflow: 'hidden', boxShadow: noShadow ? 'none' : `0 32px 80px rgba(0,0,0,0.8), inset 0 0 0 1px ${gold}25`, flexShrink: 0, fontFamily: WALLET_FONT }}>
       {/* Diamond bg pattern */}
       <div style={{ position: 'absolute', inset: 0, backgroundImage: `repeating-linear-gradient(45deg, ${gold}07 0px, ${gold}07 1px, transparent 1px, transparent 18px), repeating-linear-gradient(-45deg, ${gold}07 0px, ${gold}07 1px, transparent 1px, transparent 18px)`, pointerEvents: 'none' }} />
       {/* Top gold line */}
@@ -831,7 +830,7 @@ export function GoldCard({ s, pal, font, W = 380, H = 230, noShadow, hidePoints,
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
           <div>
             <div style={{ fontSize: isSmall ? 5 : 7, color: gold, letterSpacing: '0.32em', textTransform: 'uppercase', fontWeight: 600, marginBottom: isSmall ? 2 : 4 }}>Sellio Loyalty</div>
-            <div style={{ fontFamily: `'${font.display}', sans-serif`, fontWeight: 800, fontSize: isSmall ? 8 : 16, color: '#fff', letterSpacing: '0.04em' }}>{s.businessName || 'Tu Negocio'}</div>
+            <div style={{ fontFamily: WALLET_FONT, fontWeight: 800, fontSize: isSmall ? 8 : 16, color: '#fff', letterSpacing: '0.04em' }}>{s.businessName || 'Tu Negocio'}</div>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
             <div style={{ width: isSmall ? 18 : 32, height: isSmall ? 18 : 32, borderRadius: 8, background: `linear-gradient(135deg,${gold},${gold}99)`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Syne,sans-serif', fontWeight: 800, fontSize: isSmall ? 8 : 13, color: '#0E0C08' }}>S</div>
@@ -840,7 +839,7 @@ export function GoldCard({ s, pal, font, W = 380, H = 230, noShadow, hidePoints,
         </div>
         {!isSmall && !hidePoints && (
           <div>
-            <div style={{ fontFamily: `'${font.display}', sans-serif`, fontWeight: 900, fontSize: 52, color: '#fff', lineHeight: 0.95, letterSpacing: '-0.03em' }}>847</div>
+            <div style={{ fontFamily: WALLET_FONT, fontWeight: 900, fontSize: 52, color: '#fff', lineHeight: 0.95, letterSpacing: '-0.03em' }}>847</div>
             <div style={{ fontSize: 7, color: gold, letterSpacing: '0.28em', textTransform: 'uppercase', marginTop: 5, fontWeight: 600 }}>puntos de oro</div>
           </div>
         )}
@@ -848,7 +847,7 @@ export function GoldCard({ s, pal, font, W = 380, H = 230, noShadow, hidePoints,
           <div>
             <div style={{ fontSize: isSmall ? 5 : 7, color: `${gold}70`, letterSpacing: '0.2em', textTransform: 'uppercase' }}>Titular</div>
             {s.showMemberNum && !isSmall && <div style={{ fontSize: 7, color: `${gold}60`, letterSpacing: '0.1em', marginBottom: 2 }}>№ {formatMemberNumber(memberNumber)}</div>}
-            <div style={{ fontSize: isSmall ? 7 : 12, color: '#fff', fontFamily: `'${font.body}', sans-serif`, marginTop: 2 }}>Ana García</div>
+            <div style={{ fontSize: isSmall ? 7 : 12, color: '#fff', fontFamily: WALLET_FONT, marginTop: 2 }}>Ana García</div>
           </div>
           <QR size={isSmall ? 20 : 42} color={s.qrStyle === 'colored' ? pal.primary : `${gold}80`} />
         </div>
@@ -859,10 +858,10 @@ export function GoldCard({ s, pal, font, W = 380, H = 230, noShadow, hidePoints,
 
 // ── Glass ──────────────────────────────────────────────────────
 
-export function GlassCard({ s, pal, font, W = 380, H = 230, noShadow, hidePoints, bgOnly, memberNumber }: CardProps) {
+export function GlassCard({ s, pal, W = 380, H = 230, noShadow, hidePoints, bgOnly, memberNumber }: CardProps) {
   const isSmall = H <= 80;
   return (
-    <div style={{ width: W, height: H, background: pal.bg, borderRadius: 20, position: 'relative', overflow: 'hidden', boxShadow: noShadow ? 'none' : '0 32px 80px rgba(0,0,0,0.7)', flexShrink: 0, fontFamily: `'${font.display}', sans-serif` }}>
+    <div style={{ width: W, height: H, background: pal.bg, borderRadius: 20, position: 'relative', overflow: 'hidden', boxShadow: noShadow ? 'none' : '0 32px 80px rgba(0,0,0,0.7)', flexShrink: 0, fontFamily: WALLET_FONT }}>
       {/* Ambient glow orbs */}
       <div style={{ position: 'absolute', top: -40, right: -40, width: 200, height: 200, borderRadius: '50%', background: `radial-gradient(circle, ${pal.primary}30 0%, transparent 65%)`, pointerEvents: 'none' }} />
       <div style={{ position: 'absolute', bottom: -30, left: -30, width: 160, height: 160, borderRadius: '50%', background: `radial-gradient(circle, ${pal.primary}18 0%, transparent 65%)`, pointerEvents: 'none' }} />
@@ -872,7 +871,7 @@ export function GlassCard({ s, pal, font, W = 380, H = 230, noShadow, hidePoints
         {/* Top row */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
           <div>
-            <div style={{ fontFamily: `'${font.display}', sans-serif`, fontWeight: 800, fontSize: isSmall ? 8 : 15, color: '#fff', letterSpacing: '-0.01em' }}>{s.businessName || 'Tu Negocio'}</div>
+            <div style={{ fontFamily: WALLET_FONT, fontWeight: 800, fontSize: isSmall ? 8 : 15, color: '#fff', letterSpacing: '-0.01em' }}>{s.businessName || 'Tu Negocio'}</div>
             {!isSmall && <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.45)', letterSpacing: '0.18em', textTransform: 'uppercase', marginTop: 2 }}>{s.cardName || 'Member Card'}</div>}
           </div>
           <div style={{ width: isSmall ? 18 : 30, height: isSmall ? 18 : 30, borderRadius: 8, background: `${pal.primary}CC`, backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Syne,sans-serif', fontWeight: 800, fontSize: isSmall ? 8 : 12, color: '#fff', border: '1px solid rgba(255,255,255,0.2)' }}>S</div>
@@ -880,7 +879,7 @@ export function GlassCard({ s, pal, font, W = 380, H = 230, noShadow, hidePoints
         {/* Center */}
         {!isSmall && !hidePoints && (
           <div>
-            <div style={{ fontFamily: `'${font.display}', sans-serif`, fontWeight: 900, fontSize: 54, color: '#fff', lineHeight: 0.9, letterSpacing: '-0.04em', textShadow: `0 0 40px ${pal.primary}60` }}>847</div>
+            <div style={{ fontFamily: WALLET_FONT, fontWeight: 900, fontSize: 54, color: '#fff', lineHeight: 0.9, letterSpacing: '-0.04em', textShadow: `0 0 40px ${pal.primary}60` }}>847</div>
             <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.35)', letterSpacing: '0.2em', textTransform: 'uppercase', marginTop: 6 }}>puntos acumulados</div>
           </div>
         )}
@@ -889,7 +888,7 @@ export function GlassCard({ s, pal, font, W = 380, H = 230, noShadow, hidePoints
           <div>
             {s.showMemberNum && !isSmall && <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.25)', letterSpacing: '0.1em', marginBottom: 2 }}>№ {formatMemberNumber(memberNumber)}</div>}
             <div style={{ fontSize: isSmall ? 5 : 8, color: 'rgba(255,255,255,0.35)' }}>Miembro</div>
-            <div style={{ fontSize: isSmall ? 7 : 12, fontWeight: 600, color: '#fff', marginTop: 1, fontFamily: `'${font.body}', sans-serif` }}>Ana García</div>
+            <div style={{ fontSize: isSmall ? 7 : 12, fontWeight: 600, color: '#fff', marginTop: 1, fontFamily: WALLET_FONT }}>Ana García</div>
           </div>
           <QR size={isSmall ? 20 : 40} color={s.qrStyle === 'colored' ? pal.primary : 'rgba(255,255,255,0.6)'} />
         </div>
@@ -901,10 +900,10 @@ export function GlassCard({ s, pal, font, W = 380, H = 230, noShadow, hidePoints
 
 // ── Marble ─────────────────────────────────────────────────────
 
-export function MarbleCard({ s, pal, font, W = 380, H = 230, noShadow, hidePoints, bgOnly, memberNumber }: CardProps) {
+export function MarbleCard({ s, pal, W = 380, H = 230, noShadow, hidePoints, bgOnly, memberNumber }: CardProps) {
   const isSmall = H <= 80;
   return (
-    <div style={{ width: W, height: H, borderRadius: 20, position: 'relative', overflow: 'hidden', boxShadow: noShadow ? 'none' : `0 32px 80px rgba(0,0,0,0.75), inset 0 0 0 1px rgba(255,255,255,0.06)`, flexShrink: 0, fontFamily: `'${font.display}', sans-serif` }}>
+    <div style={{ width: W, height: H, borderRadius: 20, position: 'relative', overflow: 'hidden', boxShadow: noShadow ? 'none' : `0 32px 80px rgba(0,0,0,0.75), inset 0 0 0 1px rgba(255,255,255,0.06)`, flexShrink: 0, fontFamily: WALLET_FONT }}>
       {/* Marble base */}
       <div style={{ position: 'absolute', inset: 0, background: pal.bg }} />
       {/* Marble veins — layered radial gradients */}
@@ -914,7 +913,7 @@ export function MarbleCard({ s, pal, font, W = 380, H = 230, noShadow, hidePoint
       {!bgOnly && <div style={{ position: 'absolute', inset: isSmall ? 10 : 22, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
           <div>
-            <div style={{ fontFamily: `'${font.display}', sans-serif`, fontWeight: 800, fontSize: isSmall ? 8 : 16, color: '#fff', letterSpacing: '0.02em' }}>{s.businessName || 'Tu Negocio'}</div>
+            <div style={{ fontFamily: WALLET_FONT, fontWeight: 800, fontSize: isSmall ? 8 : 16, color: '#fff', letterSpacing: '0.02em' }}>{s.businessName || 'Tu Negocio'}</div>
             {!isSmall && <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.3)', letterSpacing: '0.22em', textTransform: 'uppercase', marginTop: 3 }}>{s.cardName || 'Member Card'}</div>}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 5 }}>
@@ -924,7 +923,7 @@ export function MarbleCard({ s, pal, font, W = 380, H = 230, noShadow, hidePoint
         </div>
         {!isSmall && !hidePoints && (
           <div>
-            <div style={{ fontFamily: `'${font.display}', sans-serif`, fontWeight: 900, fontSize: 58, color: '#fff', lineHeight: 0.9, letterSpacing: '-0.04em' }}>847</div>
+            <div style={{ fontFamily: WALLET_FONT, fontWeight: 900, fontSize: 58, color: '#fff', lineHeight: 0.9, letterSpacing: '-0.04em' }}>847</div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 }}>
               <div style={{ height: 1, width: 20, background: `${pal.primary}60` }} />
               <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.25)', letterSpacing: '0.25em', textTransform: 'uppercase' }}>puntos acumulados</div>
@@ -935,7 +934,7 @@ export function MarbleCard({ s, pal, font, W = 380, H = 230, noShadow, hidePoint
           <div>
             <div style={{ fontSize: isSmall ? 5 : 7, color: 'rgba(255,255,255,0.2)', letterSpacing: '0.18em', textTransform: 'uppercase' }}>Titular</div>
             {s.showMemberNum && !isSmall && <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.18)', letterSpacing: '0.1em', marginBottom: 2 }}>№ {formatMemberNumber(memberNumber)}</div>}
-            <div style={{ fontSize: isSmall ? 7 : 12, fontWeight: 500, color: 'rgba(255,255,255,0.85)', marginTop: 2, fontFamily: `'${font.body}', sans-serif` }}>Ana García</div>
+            <div style={{ fontSize: isSmall ? 7 : 12, fontWeight: 500, color: 'rgba(255,255,255,0.85)', marginTop: 2, fontFamily: WALLET_FONT }}>Ana García</div>
           </div>
           <QR size={isSmall ? 20 : 40} color={s.qrStyle === 'colored' ? pal.primary : 'rgba(255,255,255,0.45)'} />
         </div>
@@ -946,11 +945,11 @@ export function MarbleCard({ s, pal, font, W = 380, H = 230, noShadow, hidePoint
 
 // ── Neon ───────────────────────────────────────────────────────
 
-export function NeonCard({ s, pal, font, W = 380, H = 230, noShadow, hidePoints, bgOnly, memberNumber }: CardProps) {
+export function NeonCard({ s, pal, W = 380, H = 230, noShadow, hidePoints, bgOnly, memberNumber }: CardProps) {
   const isSmall = H <= 80;
   const glow = pal.primary;
   return (
-    <div style={{ width: W, height: H, background: pal.bg, borderRadius: 20, position: 'relative', overflow: 'hidden', boxShadow: noShadow ? 'none' : `0 32px 80px rgba(0,0,0,0.9), 0 0 0 1px ${glow}40, 0 0 30px ${glow}15`, flexShrink: 0, fontFamily: `'${font.display}', sans-serif` }}>
+    <div style={{ width: W, height: H, background: pal.bg, borderRadius: 20, position: 'relative', overflow: 'hidden', boxShadow: noShadow ? 'none' : `0 32px 80px rgba(0,0,0,0.9), 0 0 0 1px ${glow}40, 0 0 30px ${glow}15`, flexShrink: 0, fontFamily: WALLET_FONT }}>
       {/* Scan lines */}
       <div style={{ position: 'absolute', inset: 0, backgroundImage: `repeating-linear-gradient(0deg, transparent 0px, transparent 3px, rgba(0,0,0,0.25) 3px, rgba(0,0,0,0.25) 4px)`, pointerEvents: 'none', zIndex: 1 }} />
       {/* Neon border glow */}
@@ -962,14 +961,14 @@ export function NeonCard({ s, pal, font, W = 380, H = 230, noShadow, hidePoints,
       {!bgOnly && <div style={{ position: 'absolute', inset: isSmall ? 12 : 24, zIndex: 4, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
           <div>
-            <div style={{ fontFamily: `'${font.display}', sans-serif`, fontWeight: 900, fontSize: isSmall ? 8 : 15, color: glow, letterSpacing: '0.06em', textShadow: `0 0 8px ${glow}, 0 0 20px ${glow}60` }}>{s.businessName || 'Tu Negocio'}</div>
+            <div style={{ fontFamily: WALLET_FONT, fontWeight: 900, fontSize: isSmall ? 8 : 15, color: glow, letterSpacing: '0.06em', textShadow: `0 0 8px ${glow}, 0 0 20px ${glow}60` }}>{s.businessName || 'Tu Negocio'}</div>
             {!isSmall && <div style={{ fontSize: 7, color: `${glow}70`, letterSpacing: '0.28em', textTransform: 'uppercase', marginTop: 3, textShadow: `0 0 5px ${glow}50` }}>{s.cardName || 'Member Card'}</div>}
           </div>
           <div style={{ width: isSmall ? 18 : 28, height: isSmall ? 18 : 28, borderRadius: 6, background: `${glow}20`, border: `1px solid ${glow}70`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'Syne,sans-serif', fontWeight: 800, fontSize: isSmall ? 7 : 11, color: glow, boxShadow: `0 0 8px ${glow}50` }}>S</div>
         </div>
         {!isSmall && !hidePoints && (
           <div>
-            <div style={{ fontFamily: `'${font.display}', sans-serif`, fontWeight: 900, fontSize: 58, color: '#fff', lineHeight: 0.9, letterSpacing: '-0.04em', textShadow: `0 0 12px ${glow}80, 0 0 40px ${glow}40` }}>847</div>
+            <div style={{ fontFamily: WALLET_FONT, fontWeight: 900, fontSize: 58, color: '#fff', lineHeight: 0.9, letterSpacing: '-0.04em', textShadow: `0 0 12px ${glow}80, 0 0 40px ${glow}40` }}>847</div>
             <div style={{ fontSize: 7, color: `${glow}80`, letterSpacing: '0.28em', textTransform: 'uppercase', marginTop: 6, textShadow: `0 0 5px ${glow}` }}>puntos acumulados</div>
           </div>
         )}
@@ -977,7 +976,7 @@ export function NeonCard({ s, pal, font, W = 380, H = 230, noShadow, hidePoints,
           <div>
             {s.showMemberNum && !isSmall && <div style={{ fontSize: 7, color: `${glow}50`, letterSpacing: '0.12em', marginBottom: 2, textShadow: `0 0 4px ${glow}40` }}>№ {formatMemberNumber(memberNumber)}</div>}
             <div style={{ fontSize: isSmall ? 5 : 7, color: `${glow}50`, letterSpacing: '0.2em', textTransform: 'uppercase' }}>Miembro</div>
-            <div style={{ fontSize: isSmall ? 7 : 11, fontWeight: 600, color: 'rgba(255,255,255,0.8)', marginTop: 2, fontFamily: `'${font.body}', sans-serif` }}>Ana García</div>
+            <div style={{ fontSize: isSmall ? 7 : 11, fontWeight: 600, color: 'rgba(255,255,255,0.8)', marginTop: 2, fontFamily: WALLET_FONT }}>Ana García</div>
           </div>
           <QR size={isSmall ? 18 : 38} color={s.qrStyle === 'colored' ? glow : `${glow}80`} />
         </div>
@@ -988,10 +987,10 @@ export function NeonCard({ s, pal, font, W = 380, H = 230, noShadow, hidePoints,
 
 // ── Paper ──────────────────────────────────────────────────────
 
-export function PaperCard({ s, pal, font, W = 380, H = 230, noShadow, hidePoints, bgOnly, memberNumber }: CardProps) {
+export function PaperCard({ s, pal, W = 380, H = 230, noShadow, hidePoints, bgOnly, memberNumber }: CardProps) {
   const isSmall = H <= 80;
   return (
-    <div style={{ width: W, height: H, background: '#FAFAF8', borderRadius: 20, position: 'relative', overflow: 'hidden', boxShadow: noShadow ? 'none' : '0 32px 80px rgba(0,0,0,0.35)', flexShrink: 0, fontFamily: `'${font.display}', sans-serif` }}>
+    <div style={{ width: W, height: H, background: '#FAFAF8', borderRadius: 20, position: 'relative', overflow: 'hidden', boxShadow: noShadow ? 'none' : '0 32px 80px rgba(0,0,0,0.35)', flexShrink: 0, fontFamily: WALLET_FONT }}>
       {/* Top accent bar */}
       <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: isSmall ? 3 : 5, background: pal.primary }} />
       {/* Ruled lines */}
@@ -1002,7 +1001,7 @@ export function PaperCard({ s, pal, font, W = 380, H = 230, noShadow, hidePoints
       {!bgOnly && <div style={{ position: 'absolute', inset: 0, padding: isSmall ? '10px 12px' : '22px 24px', paddingTop: isSmall ? 12 : 26, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
           <div>
-            <div style={{ fontFamily: `'${font.display}', sans-serif`, fontWeight: 800, fontSize: isSmall ? 8 : 16, color: '#0A0A0A', letterSpacing: '-0.02em' }}>{s.businessName || 'Tu Negocio'}</div>
+            <div style={{ fontFamily: WALLET_FONT, fontWeight: 800, fontSize: isSmall ? 8 : 16, color: '#0A0A0A', letterSpacing: '-0.02em' }}>{s.businessName || 'Tu Negocio'}</div>
             {!isSmall && <div style={{ fontSize: 8, color: '#9A9490', letterSpacing: '0.2em', textTransform: 'uppercase', marginTop: 3 }}>{s.cardName || 'Member Card'}</div>}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
@@ -1012,7 +1011,7 @@ export function PaperCard({ s, pal, font, W = 380, H = 230, noShadow, hidePoints
         </div>
         {!isSmall && !hidePoints && (
           <div>
-            <div style={{ fontFamily: `'${font.display}', sans-serif`, fontWeight: 900, fontSize: 64, color: '#0A0A0A', lineHeight: 0.85, letterSpacing: '-0.05em' }}>847</div>
+            <div style={{ fontFamily: WALLET_FONT, fontWeight: 900, fontSize: 64, color: '#0A0A0A', lineHeight: 0.85, letterSpacing: '-0.05em' }}>847</div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 8 }}>
               <div style={{ height: 2, width: 24, background: pal.primary, borderRadius: 2 }} />
               <div style={{ fontSize: 8, color: '#9A9490', letterSpacing: '0.2em', textTransform: 'uppercase' }}>puntos acumulados</div>
@@ -1033,10 +1032,10 @@ export function PaperCard({ s, pal, font, W = 380, H = 230, noShadow, hidePoints
 
 // ── Carbon ─────────────────────────────────────────────────────
 
-export function CarbonCard({ s, pal, font, W = 380, H = 230, noShadow, hidePoints, bgOnly, memberNumber }: CardProps) {
+export function CarbonCard({ s, pal, W = 380, H = 230, noShadow, hidePoints, bgOnly, memberNumber }: CardProps) {
   const isSmall = H <= 80;
   return (
-    <div style={{ width: W, height: H, background: pal.bg, borderRadius: 20, position: 'relative', overflow: 'hidden', boxShadow: noShadow ? 'none' : `0 32px 80px rgba(0,0,0,0.85), inset 0 1px 0 rgba(255,255,255,0.06)`, flexShrink: 0, fontFamily: `'${font.display}', sans-serif` }}>
+    <div style={{ width: W, height: H, background: pal.bg, borderRadius: 20, position: 'relative', overflow: 'hidden', boxShadow: noShadow ? 'none' : `0 32px 80px rgba(0,0,0,0.85), inset 0 1px 0 rgba(255,255,255,0.06)`, flexShrink: 0, fontFamily: WALLET_FONT }}>
       {/* Carbon fiber pattern */}
       <div style={{ position: 'absolute', inset: 0, backgroundImage: `repeating-linear-gradient(45deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 2px, transparent 2px, transparent 4px), repeating-linear-gradient(-45deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 2px, transparent 2px, transparent 4px)`, backgroundSize: '8px 8px', pointerEvents: 'none' }} />
       {/* Left gradient accent bar */}
@@ -1045,7 +1044,7 @@ export function CarbonCard({ s, pal, font, W = 380, H = 230, noShadow, hidePoint
       {!bgOnly && <div style={{ position: 'absolute', top: isSmall ? 10 : 22, right: isSmall ? 10 : 22, bottom: isSmall ? 10 : 22, left: isSmall ? 14 : 28, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
           <div>
-            <div style={{ fontFamily: `'${font.display}', sans-serif`, fontWeight: 900, fontSize: isSmall ? 8 : 15, color: '#fff', letterSpacing: '0.04em' }}>{s.businessName || 'Tu Negocio'}</div>
+            <div style={{ fontFamily: WALLET_FONT, fontWeight: 900, fontSize: isSmall ? 8 : 15, color: '#fff', letterSpacing: '0.04em' }}>{s.businessName || 'Tu Negocio'}</div>
             {!isSmall && <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.25)', letterSpacing: '0.28em', textTransform: 'uppercase', marginTop: 3 }}>{s.cardName || 'Member Card'}</div>}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 5 }}>
@@ -1055,7 +1054,7 @@ export function CarbonCard({ s, pal, font, W = 380, H = 230, noShadow, hidePoint
         </div>
         {!isSmall && !hidePoints && (
           <div>
-            <div style={{ fontFamily: `'${font.display}', sans-serif`, fontWeight: 900, fontSize: 58, color: '#fff', lineHeight: 0.9, letterSpacing: '-0.04em' }}>847</div>
+            <div style={{ fontFamily: WALLET_FONT, fontWeight: 900, fontSize: 58, color: '#fff', lineHeight: 0.9, letterSpacing: '-0.04em' }}>847</div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 6 }}>
               <div style={{ width: 16, height: 2, background: pal.primary, borderRadius: 2, boxShadow: `0 0 4px ${pal.primary}` }} />
               <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.2)', letterSpacing: '0.25em', textTransform: 'uppercase' }}>puntos acumulados</div>
@@ -1066,7 +1065,7 @@ export function CarbonCard({ s, pal, font, W = 380, H = 230, noShadow, hidePoint
           <div>
             {s.showMemberNum && !isSmall && <div style={{ fontSize: 7, color: 'rgba(255,255,255,0.18)', letterSpacing: '0.1em', marginBottom: 2 }}>№ {formatMemberNumber(memberNumber)}</div>}
             <div style={{ fontSize: isSmall ? 5 : 7, color: 'rgba(255,255,255,0.2)', letterSpacing: '0.18em', textTransform: 'uppercase' }}>Miembro</div>
-            <div style={{ fontSize: isSmall ? 7 : 12, fontWeight: 600, color: '#fff', marginTop: 2, fontFamily: `'${font.body}', sans-serif` }}>Ana García</div>
+            <div style={{ fontSize: isSmall ? 7 : 12, fontWeight: 600, color: '#fff', marginTop: 2, fontFamily: WALLET_FONT }}>Ana García</div>
           </div>
           <QR size={isSmall ? 20 : 40} color={s.qrStyle === 'colored' ? pal.primary : 'rgba(255,255,255,0.4)'} />
         </div>
@@ -1100,7 +1099,7 @@ export function defaultCanvasElems(s: BuilderState, pal: { primary: string }): C
   ];
 }
 
-export function CanvasCard({ s, pal, font, pattern, W = 380, H = 230, noShadow, hidePoints }: CardProps & { canvasElems?: CanvasElem[] }) {
+export function CanvasCard({ s, pal, pattern, W = 380, H = 230, noShadow, hidePoints }: CardProps & { canvasElems?: CanvasElem[] }) {
   const isSmall = H <= 80;
   const bg = pal.bg;
   const elems = defaultCanvasElems(s, pal);
@@ -1131,11 +1130,11 @@ export function CanvasCard({ s, pal, font, pattern, W = 380, H = 230, noShadow, 
         if (el.type === 'points') {
           if (hidePoints) return null;
           return (
-            <div key={el.id} style={{ ...style, fontFamily: `'${font.display}', sans-serif`, fontWeight: el.fontWeight ?? 900, fontSize: (el.fontSize ?? 52) * scale, color: el.color ?? '#fff', lineHeight: 1, letterSpacing: '-0.04em' }}>847</div>
+            <div key={el.id} style={{ ...style, fontFamily: WALLET_FONT, fontWeight: el.fontWeight ?? 900, fontSize: (el.fontSize ?? 52) * scale, color: el.color ?? '#fff', lineHeight: 1, letterSpacing: '-0.04em' }}>847</div>
           );
         }
         return (
-          <div key={el.id} style={{ ...style, fontFamily: `'${font.display}', sans-serif`, fontWeight: el.fontWeight ?? 400, fontSize: (el.fontSize ?? 13) * scale, color: el.color ?? '#fff', whiteSpace: 'nowrap', letterSpacing: '0.02em' }}>{el.content}</div>
+          <div key={el.id} style={{ ...style, fontFamily: WALLET_FONT, fontWeight: el.fontWeight ?? 400, fontSize: (el.fontSize ?? 13) * scale, color: el.color ?? '#fff', whiteSpace: 'nowrap', letterSpacing: '0.02em' }}>{el.content}</div>
         );
       })}
     </div>
@@ -1163,7 +1162,7 @@ export const CARD_RENDERERS: Record<TemplateId, React.ComponentType<CardProps>> 
 // ── FreeLayoutOverlay — renders free-positioned elements on top of any template ──
 
 export function FreeLayoutOverlay({
-  s, pal, font, W = 380, hidePoints,
+  s, pal, W = 380, hidePoints,
   elemsOverride,
 }: CardProps & { elemsOverride?: FreeLayoutElem[] }) {
   const scale = W / 380;
@@ -1223,7 +1222,7 @@ export function FreeLayoutOverlay({
             const barH = el.fontSize * scale * 0.28;
             return (
               <div key={el.id} style={{ ...base, width: barW }}>
-                <div style={{ fontSize: el.fontSize * scale * 0.38, fontFamily: `'${font.display}',sans-serif`, color: el.color, fontWeight: 700, marginBottom: barH * 0.5, lineHeight: 1 }}>847 pts</div>
+                <div style={{ fontSize: el.fontSize * scale * 0.38, fontFamily: WALLET_FONT, color: el.color, fontWeight: 700, marginBottom: barH * 0.5, lineHeight: 1 }}>847 pts</div>
                 <div style={{ width: barW, height: barH, borderRadius: barH, background: 'rgba(255,255,255,0.12)' }}>
                   <div style={{ width: '62%', height: '100%', borderRadius: barH, background: el.color }} />
                 </div>
@@ -1242,7 +1241,7 @@ export function FreeLayoutOverlay({
           // default: number
           return (
             <div key={el.id} style={{ ...base }}>
-              <div style={{ fontFamily: `'${font.display}',sans-serif`, fontWeight: el.fontWeight, fontSize: el.fontSize * scale, color: el.color, lineHeight: 1, letterSpacing: '-0.04em', whiteSpace: 'nowrap' }}>847</div>
+              <div style={{ fontFamily: WALLET_FONT, fontWeight: el.fontWeight, fontSize: el.fontSize * scale, color: el.color, lineHeight: 1, letterSpacing: '-0.04em', whiteSpace: 'nowrap' }}>847</div>
               <div style={{ fontSize: el.fontSize * scale * 0.22, color: 'rgba(255,255,255,0.4)', letterSpacing: '0.15em', textTransform: 'uppercase', marginTop: 2 }}>puntos</div>
             </div>
           );
@@ -1250,7 +1249,7 @@ export function FreeLayoutOverlay({
         const text = el.id === 'biz' ? (s.businessName || 'Tu Negocio')
           : el.id === 'cardname' ? (s.cardName || 'Member Card')
           : 'Ana García';
-        const ff = el.id === 'member' ? `'${font.body}',sans-serif` : `'${font.display}',sans-serif`;
+        const ff = el.id === 'member' ? WALLET_FONT : WALLET_FONT;
         return (
           <div key={el.id} style={{ ...base, fontFamily: ff, fontWeight: el.fontWeight, fontSize: el.fontSize * scale, color: el.color, whiteSpace: 'nowrap', lineHeight: 1.2 }}>{text}</div>
         );
@@ -1279,9 +1278,6 @@ export function resolveCardDesign(design: Record<string, unknown>, primaryColor:
   const customFontUrl = (design.customFontUrl as string) ?? undefined;
   const customFontFamily = (design.customFontFamily as string) ?? undefined;
 
-  const font: FontOption = customFontFamily
-    ? { id: 'custom', display: customFontFamily, body: customFontFamily, name: 'Fuente personalizada', tier: 'elite' }
-    : (FONTS.find((f) => f.id === fontId) ?? FONTS[0]!);
   const pattern = PATTERNS.find((p) => p.id === patternId) ?? PATTERNS[0]!;
 
   const resolvedPalettes = BASE_PALETTES.map((p) =>
@@ -1339,26 +1335,25 @@ export function resolveCardDesign(design: Record<string, unknown>, primaryColor:
     specialEffect: (design.specialEffect as BuilderState['specialEffect']) ?? 'none',
   };
 
-  return { s, pal, font, pattern, customFontUrl };
+  return { s, pal, pattern };
 }
 
 export function CardFromDesign({ design, primaryColor = '#E8341A', W = 380, H = 230, noShadow, memberNumber }: CardFromDesignProps) {
-  const { s, pal, font, pattern, customFontUrl } = resolveCardDesign(design, primaryColor);
+  const { s, pal, pattern } = resolveCardDesign(design, primaryColor);
   const template = s.template;
   const CardComp = CARD_RENDERERS[template] ?? ClassicCard;
   const isFree = s.freeLayout && (s.freeElems.length > 0);
   return (
     <>
-      {customFontUrl && <link rel="stylesheet" href={customFontUrl} />}
       <div style={{ position: 'relative', display: 'inline-block', flexShrink: 0, ...effectWrapperStyle(s.specialEffect, pal.primary) }}>
         {isFree ? (
           <div style={{ position: 'relative', width: W, height: H }}>
-            <CardComp s={s} pal={pal} font={font} pattern={pattern} W={W} H={H} noShadow={noShadow} bgOnly memberNumber={memberNumber} />
-            <FreeLayoutOverlay s={s} pal={pal} font={font} pattern={pattern} W={W} H={H} />
+            <CardComp s={s} pal={pal} pattern={pattern} W={W} H={H} noShadow={noShadow} bgOnly memberNumber={memberNumber} />
+            <FreeLayoutOverlay s={s} pal={pal} pattern={pattern} W={W} H={H} />
           </div>
         ) : (
           <div style={{ position: 'relative' }}>
-            <CardComp s={s} pal={pal} font={font} pattern={pattern} W={W} H={H} noShadow={noShadow} memberNumber={memberNumber} />
+            <CardComp s={s} pal={pal} pattern={pattern} W={W} H={H} noShadow={noShadow} memberNumber={memberNumber} />
             <SpecialEffectOverlay effect={s.specialEffect} primary={pal.primary} />
           </div>
         )}
@@ -1376,7 +1371,6 @@ export function backFaceBackground(pal: { primary: string; bg: string }, gradien
 export interface CardBackFaceProps {
   s: BuilderState;
   pal: { primary: string; bg: string };
-  font: FontOption;
   pattern: CardProps['pattern'];
   pointsForReward: number;
   /** Position being dragged right now in the builder; overrides the stored one. */
@@ -1385,7 +1379,7 @@ export interface CardBackFaceProps {
   renderOverlay?: (layout: { cols: number; rows: number; cellPx: number }) => React.ReactNode;
 }
 
-export function CardBackFace({ s, pal, font, pattern, pointsForReward, livePos, renderOverlay }: CardBackFaceProps) {
+export function CardBackFace({ s, pal, pattern, pointsForReward, livePos, renderOverlay }: CardBackFaceProps) {
   const backFaceBg = backFaceBackground(pal, s.gradientStyle);
   const backPal = { ...pal, bg: backFaceBg };
 
@@ -1393,7 +1387,7 @@ export function CardBackFace({ s, pal, font, pattern, pointsForReward, livePos, 
     const BackCard = CARD_RENDERERS[s.template] ?? ClassicCard;
     return (
       <div style={{ position: 'relative', ...effectWrapperStyle(s.specialEffect, pal.primary) }}>
-        <BackCard s={s} pal={backPal} font={font} pattern={pattern} W={380} H={230} noShadow hidePoints={false} />
+        <BackCard s={s} pal={backPal} pattern={pattern} W={380} H={230} noShadow hidePoints={false} />
         <SpecialEffectOverlay effect={s.specialEffect} primary={pal.primary} />
       </div>
     );
@@ -1427,7 +1421,7 @@ export function CardBackFace({ s, pal, font, pattern, pointsForReward, livePos, 
         const by = liveBiz ? livePos!.y : backBizElem.y;
         return (
           <div style={{ position: 'absolute', left: bx, top: by }}>
-            <div style={{ fontSize: backBizElem.fontSize, fontWeight: backBizElem.fontWeight, fontFamily: `'${font.display}',sans-serif`, color: backBizElem.color, letterSpacing: '-0.01em', whiteSpace: 'nowrap' }}>{s.businessName || 'Tu Negocio'}</div>
+            <div style={{ fontSize: backBizElem.fontSize, fontWeight: backBizElem.fontWeight, fontFamily: WALLET_FONT, color: backBizElem.color, letterSpacing: '-0.01em', whiteSpace: 'nowrap' }}>{s.businessName || 'Tu Negocio'}</div>
             <div style={{ fontSize: Math.round(backBizElem.fontSize * 0.7), color: 'rgba(255,255,255,0.35)', letterSpacing: '0.12em', textTransform: 'uppercase', marginTop: 1 }}>Stamp Card</div>
           </div>
         );
@@ -1462,7 +1456,7 @@ export function CardBackFace({ s, pal, font, pattern, pointsForReward, livePos, 
       })()}
       {/* Fixed footer */}
       <div style={{ position: 'absolute', bottom: 12, left: 18, right: 18, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div style={{ fontSize: 8.5, color: 'rgba(255,255,255,0.3)', fontFamily: `'${font.display}',sans-serif` }}>
+        <div style={{ fontSize: 8.5, color: 'rgba(255,255,255,0.3)', fontFamily: WALLET_FONT }}>
           {filled}/{totalStamps} · <span style={{ color: pal.primary, fontWeight: 700 }}>{totalStamps - filled} para la recompensa</span>
         </div>
         <div style={{ fontSize: 7, fontWeight: 800, color: 'rgba(255,255,255,0.1)', letterSpacing: '0.12em' }}>SELLIO</div>
@@ -1481,15 +1475,14 @@ interface CardBackFromDesignProps {
 
 /** Back face of a stored design, scaled like CardFromDesign (W wide, 380:230). */
 export function CardBackFromDesign({ design, primaryColor = '#E8341A', W = 380 }: CardBackFromDesignProps) {
-  const { s, pal, font, pattern, customFontUrl } = resolveCardDesign(design, primaryColor);
+  const { s, pal, pattern } = resolveCardDesign(design, primaryColor);
   const pointsForReward = typeof design.pointsForReward === 'number' ? design.pointsForReward : 10;
   const scale = W / 380;
   return (
     <>
-      {customFontUrl && <link rel="stylesheet" href={customFontUrl} />}
       <div style={{ width: W, height: Math.round(230 * scale), position: 'relative' }}>
         <div style={{ width: 380, height: 230, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
-          <CardBackFace s={s} pal={pal} font={font} pattern={pattern} pointsForReward={pointsForReward} />
+          <CardBackFace s={s} pal={pal} pattern={pattern} pointsForReward={pointsForReward} />
         </div>
       </div>
     </>

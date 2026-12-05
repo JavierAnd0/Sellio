@@ -4,18 +4,17 @@ import React, { type FormEvent, useCallback, useEffect, useMemo, useRef, useStat
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
-import { type LucideIcon, Lock, ChevronLeft, Download as DownloadIcon, Printer as PrinterIcon, Loader2, Building2, Tag, Star, User, QrCode, Badge, Coffee, UtensilsCrossed, Leaf, Dumbbell, BookOpen, Scissors, ShoppingBag, Beer, Ticket, Croissant, Home, Monitor, Gem, Music } from 'lucide-react';
+import { type LucideIcon, Lock, ChevronLeft, Download as DownloadIcon, Printer as PrinterIcon, Building2, Tag, Star, User, QrCode, Badge, Coffee, UtensilsCrossed, Leaf, Dumbbell, BookOpen, Scissors, ShoppingBag, Beer, Ticket, Croissant, Home, Monitor, Gem, Music } from 'lucide-react';
 
 import { Alert, Button } from '@sellio/ui';
 import type { Card } from '@sellio/domain';
 
 import { createCardAction, updateCardAction } from '@/actions/cards/card.actions';
-import { downloadBlob, exportFilename, faceToPngBlob, faceToSvg, printFaces } from '@/lib/cards/export-card';
 import type { CreateCardResult } from '@/actions/cards/card.actions';
 import {
   type Tier, type TabId, type CardType, type StampShapeId,
-  type BuilderState, type StampIconId, type FontOption,
-  canUse, BASE_PALETTES, PATTERNS, FONTS, TEMPLATES,
+  type BuilderState, type StampIconId,
+  canUse, BASE_PALETTES, PATTERNS, TEMPLATES, WALLET_FONT,
   BADGE_OPTIONS, POINTS_STYLES, STAMP_SHAPES, STAMP_CATEGORIES, STAMP_ICONS_EXTENDED, QR, ClassicCard, CARD_RENDERERS,
   stampShapeStyle, buildGradientBg, GRADIENT_STYLES, SPECIAL_EFFECTS, SpecialEffectOverlay, effectWrapperStyle,
   type FreeLayoutElem, defaultFreeElems, defaultFreeElemsBack, FreeLayoutOverlay, SNAP_POINTS, CardBackFace,
@@ -40,15 +39,6 @@ interface CardFormProps {
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 
 // ── Sub-components ────────────────────────────────────────────
-
-type ExportFormat = 'png' | 'pdf' | 'svg' | 'batch';
-
-const EXPORT_FORMATS: { id: ExportFormat; label: string; desc: string; req: 'free' | 'elite' }[] = [
-  { id: 'png', label: 'PNG', desc: 'Imagen de alta resolución', req: 'free' },
-  { id: 'pdf', label: 'PDF', desc: 'Frente y reverso a tamaño real (85×54 mm)', req: 'free' },
-  { id: 'svg', label: 'SVG', desc: 'Para web, nítida a cualquier tamaño', req: 'free' },
-  { id: 'batch', label: 'Lote 50u', desc: '50 tarjetas en hojas A4, listas para cortar', req: 'elite' },
-];
 
 /** La misma etiqueta "Elite" sin ser botón, para usarla dentro de una opción que ya lo es. */
 function LockTag() {
@@ -80,22 +70,6 @@ function Toggle({ on, onChange, disabled }: { on: boolean; onChange: () => void;
     >
       <span style={{ position: 'absolute', top: 2, left: on && !disabled ? 18 : 2, width: 16, height: 16, borderRadius: '50%', background: '#fff', transition: 'left 0.2s' }} />
     </button>
-  );
-}
-
-function UpgradeBanner({ label, onUpgrade }: { tier: string; label: string; onUpgrade: () => void }) {
-  return (
-    <div style={{ background: 'rgba(var(--cb-fg-rgb),0.04)', border: '1px solid rgba(var(--cb-fg-rgb),0.1)', borderRadius: 10, padding: '12px 14px', marginTop: 10 }}>
-      <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--cb-fg)', marginBottom: 4, fontFamily: 'Syne,sans-serif', display: 'flex', alignItems: 'center', gap: 5 }}><Lock size={11} /> Requiere Elite</div>
-      <div style={{ fontSize: 11, color: 'var(--cb-muted)', lineHeight: 1.5, marginBottom: 10 }}>{label}</div>
-      <button
-        type="button"
-        onClick={onUpgrade}
-        style={{ background: '#D02B13', color: '#fff', border: 'none', borderRadius: 6, padding: '7px 14px', fontSize: 11, fontWeight: 700, cursor: 'pointer', fontFamily: 'Syne,sans-serif', width: '100%' }}
-      >
-        Ver plan Elite →
-      </button>
-    </div>
   );
 }
 
@@ -238,12 +212,6 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
   const [previewMode, setPreviewMode] = useState<'card' | 'wallet'>('card');
   const prevDesignSig = useRef('');
   const cardRef = useRef<HTMLDivElement>(null);
-  // Las dos caras de la vista previa: de aquí sale la exportación (PNG, SVG, PDF).
-  const frontFaceRef = useRef<HTMLDivElement>(null);
-  const backFaceRef = useRef<HTMLDivElement>(null);
-  const [exporting, setExporting] = useState<ExportFormat | null>(null);
-  const [exportMsg, setExportMsg] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
-
   // Face switcher — which face is currently being edited
   const [activeView, setActiveView] = useState<'front' | 'back' | 'wallet'>('front');
 
@@ -335,12 +303,6 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
     return { primary: palette.primary, bg: buildGradientBg(palette.primary, palette.dark, palette.bg, s.gradientStyle) };
   }, [s.customGradient, s.customGradDark, s.customPrimary, s.palette, s.gradientStyle, palettes]);
 
-  const font = useMemo((): FontOption => {
-    if (s.customFontFamily) {
-      return { id: 'custom', display: s.customFontFamily, body: s.customFontFamily, name: 'Fuente personalizada', tier: 'elite' };
-    }
-    return FONTS.find((f) => f.id === s.font) ?? FONTS[0]!;
-  }, [s.font, s.customFontFamily]);
   const pattern = useMemo(() => (PATTERNS.find((p) => p.id === s.pattern) ?? PATTERNS[0])!, [s.pattern]);
 
   // Free layout helpers
@@ -363,35 +325,6 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
     });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pal.primary]);
-
-  const runExport = useCallback(async (format: ExportFormat) => {
-    const front = frontFaceRef.current;
-    const back = backFaceRef.current;
-    if (!front) return;
-    setExporting(format);
-    setExportMsg(null);
-    const name = s.cardName || 'tarjeta';
-    // PNG y SVG: la cara que se ve ahora en la vista previa.
-    const shown = isFlipped && back ? back : front;
-    const side = shown === back ? 'reverso' : 'frente';
-    try {
-      if (format === 'png') {
-        downloadBlob(await faceToPngBlob(shown), exportFilename(name, side, 'png'));
-        setExportMsg({ kind: 'ok', text: `Descargaste el ${side} en PNG (1520 × 920 px). Voltea la tarjeta para bajar la otra cara.` });
-      } else if (format === 'svg') {
-        downloadBlob(new Blob([await faceToSvg(shown)], { type: 'image/svg+xml' }), exportFilename(name, side, 'svg'));
-        setExportMsg({ kind: 'ok', text: `Descargaste el ${side} en SVG. Voltea la tarjeta para bajar la otra cara.` });
-      } else {
-        await printFaces({ front, back }, { copies: format === 'batch' ? 50 : 1, title: name });
-        setExportMsg({ kind: 'ok', text: 'En el diálogo de imprimir, elige "Guardar como PDF" o tu impresora.' });
-      }
-    } catch (err) {
-      console.error('Exportar tarjeta', err);
-      setExportMsg({ kind: 'error', text: 'No pudimos exportar la tarjeta en este navegador. Prueba de nuevo o desde Chrome en un computador.' });
-    } finally {
-      setExporting(null);
-    }
-  }, [isFlipped, s.cardName]);
 
   const upgrade = useCallback((_required: string) => {
     window.confirm('Esta función requiere el plan Elite ($29.99/mes). ¿Ver planes?');
@@ -502,24 +435,9 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
     return () => clearTimeout(t);
   }, [s.template, s.palette, s.customPrimary, s.customGradient, s.font]);
 
-  // Inject custom font into the document when the user sets one
-  useEffect(() => {
-    if (!s.customFontUrl) return;
-    const id = 'sellio-custom-font';
-    let el = document.getElementById(id) as HTMLLinkElement | null;
-    if (!el) {
-      el = document.createElement('link');
-      el.id = id;
-      el.rel = 'stylesheet';
-      document.head.appendChild(el);
-    }
-    el.href = s.customFontUrl;
-  }, [s.customFontUrl]);
-
   const tabs: Array<{ id: TabId; label: string }> = [
     { id: 'templates', label: 'Plantillas' },
     { id: 'colors',    label: 'Colores'    },
-    { id: 'typography', label: 'Tipo'      },
     { id: 'elements',  label: 'Elementos'  },
   ];
 
@@ -1067,7 +985,7 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                                   opacity: locked ? 0.45 : 1,
                                 }}>
                                   <div style={{ position: 'absolute', top: 0, left: 0, width: 380, height: 230, transformOrigin: 'top left', transform: `scale(${colScale})`, pointerEvents: 'none' }}>
-                                    <MiniCard s={s} pal={pal} font={font} pattern={pattern} W={380} H={230} noShadow hidePoints={s.cardType === 'stamps'} />
+                                    <MiniCard s={s} pal={pal} pattern={pattern} W={380} H={230} noShadow hidePoints={s.cardType === 'stamps'} />
                                   </div>
                                   {locked && (
                                     <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.5)' }}>
@@ -1098,7 +1016,7 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                                   transition: 'all 0.15s',
                                 }}>
                                   <div style={{ position: 'absolute', top: 0, left: 0, width: 380, height: 230, transformOrigin: 'top left', transform: `scale(${colScale})`, pointerEvents: 'none' }}>
-                                    <CustomCardComp s={s} pal={pal} font={font} pattern={pattern} W={380} H={230} noShadow hidePoints={s.cardType === 'stamps'} />
+                                    <CustomCardComp s={s} pal={pal} pattern={pattern} W={380} H={230} noShadow hidePoints={s.cardType === 'stamps'} />
                                   </div>
                                 </div>
                                 <span style={{ fontSize: 9, fontWeight: 600, color: isActive ? '#E8341A' : 'var(--cb-subtle)', transition: 'color 0.15s' }}>Custom</span>
@@ -1225,7 +1143,7 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                                         transition: 'all 0.15s',
                                       }}>
                                         <div style={{ position: 'absolute', top: 0, left: 0, width: 380, height: 230, transformOrigin: 'top left', transform: `scale(${distScale})`, pointerEvents: 'none' }}>
-                                          <CustomCard s={previewState} pal={pal} font={font} pattern={pattern} W={380} H={230} noShadow />
+                                          <CustomCard s={previewState} pal={pal} pattern={pattern} W={380} H={230} noShadow />
                                         </div>
                                       </div>
                                       <span style={{ fontSize: 8, fontWeight: 600, color: isDistActive ? '#E8341A' : 'var(--cb-subtle)', transition: 'color 0.15s' }}>{label}</span>
@@ -1290,8 +1208,7 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                         const TemplateComp = CARD_RENDERERS[preset.template ?? s.template] ?? ClassicCard;
                         const presetPalId = preset.palette ?? s.palette;
                         const presetPal = palettes.find(p => p.id === presetPalId) ?? palettes[0]!;
-                        const presetFont = FONTS.find(f => f.id === (preset.font ?? s.font)) ?? FONTS[0]!;
-                        const isActivePreset = s.template === preset.template && s.palette === preset.palette && s.font === preset.font;
+                        const isActivePreset = s.template === preset.template && s.palette === preset.palette;
                         return (
                           <button
                             key={id}
@@ -1310,7 +1227,7 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                               onMouseLeave={(e) => { if (!isActivePreset) (e.currentTarget as HTMLDivElement).style.borderColor = 'rgba(var(--cb-fg-rgb),0.07)'; }}
                             >
                               <div style={{ position: 'absolute', top: 0, left: 0, width: 380, height: 230, transformOrigin: 'top left', transform: `scale(${colScale})`, pointerEvents: 'none' }}>
-                                <TemplateComp s={mergedState} pal={presetPal} font={presetFont} pattern={pattern} W={380} H={230} noShadow hidePoints={s.cardType === 'stamps'} />
+                                <TemplateComp s={mergedState} pal={presetPal} pattern={pattern} W={380} H={230} noShadow hidePoints={s.cardType === 'stamps'} />
                               </div>
                               {isActivePreset && (
                                 <div style={{ position: 'absolute', top: 4, right: 4, width: 14, height: 14, borderRadius: '50%', background: '#E8341A', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -1471,119 +1388,6 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                 </Section>
               </>
             )}
-
-            {/* Typography */}
-            {activeTab === 'typography' && (
-              <>
-              <Section label="Tipografía">
-                {FONTS.map((f) => {
-                  const locked = !canUse(tier, f.tier);
-                  const isActive = s.font === f.id;
-                  // Per-font display customization for visual distinction
-                  const displayStyle: React.CSSProperties = f.id === 'syne'
-                    ? { fontFamily: `'Syne', sans-serif`,              fontWeight: 800, fontSize: 26, color: 'var(--cb-fg)', letterSpacing: '-0.02em', lineHeight: 1 }
-                    : f.id === 'outfit'
-                    ? { fontFamily: `'Outfit', sans-serif`,             fontWeight: 800, fontSize: 24, color: 'var(--cb-fg)', lineHeight: 1 }
-                    : f.id === 'raleway'
-                    ? { fontFamily: `'Raleway', sans-serif`,            fontWeight: 800, fontSize: 24, color: 'var(--cb-fg)', letterSpacing: '0.04em', lineHeight: 1 }
-                    : f.id === 'montserrat'
-                    ? { fontFamily: `'Montserrat', sans-serif`,         fontWeight: 800, fontSize: 22, color: 'var(--cb-fg)', letterSpacing: '-0.01em', lineHeight: 1 }
-                    : f.id === 'poppins'
-                    ? { fontFamily: `'Poppins', sans-serif`,            fontWeight: 700, fontSize: 23, color: 'var(--cb-fg)', lineHeight: 1 }
-                    : f.id === 'playfair'
-                    ? { fontFamily: `'Playfair Display', serif`,        fontWeight: 700, fontSize: 22, color: 'var(--cb-fg)', lineHeight: 1.1 }
-                    : f.id === 'cormorant'
-                    ? { fontFamily: `'Cormorant Garamond', serif`,      fontWeight: 600, fontSize: 26, color: 'var(--cb-fg)', fontStyle: 'italic', lineHeight: 1.1 }
-                    : f.id === 'cabinet'
-                    ? { fontFamily: `'Plus Jakarta Sans', sans-serif`,  fontWeight: 800, fontSize: 22, color: 'var(--cb-fg)', lineHeight: 1 }
-                    : f.id === 'bebas'
-                    ? { fontFamily: `'Bebas Neue', sans-serif`,         fontWeight: 400, fontSize: 32, color: 'var(--cb-fg)', letterSpacing: '0.08em', lineHeight: 1 }
-                    : f.id === 'fraunces'
-                    ? { fontFamily: `'Fraunces', serif`,                fontWeight: 900, fontSize: 26, color: 'var(--cb-fg)', fontStyle: 'italic', lineHeight: 1 }
-                    : f.id === 'josefin'
-                    ? { fontFamily: `'Josefin Sans', sans-serif`,       fontWeight: 700, fontSize: 20, color: 'var(--cb-fg)', letterSpacing: '0.12em', textTransform: 'uppercase' }
-                    : f.id === 'cinzel'
-                    ? { fontFamily: `'Cinzel', serif`,                  fontWeight: 700, fontSize: 20, color: 'var(--cb-fg)', letterSpacing: '0.1em' }
-                    : { fontFamily: `'Space Grotesk', monospace`,       fontWeight: 500, fontSize: 18, color: 'var(--cb-fg)', letterSpacing: '0.04em' };
-
-                  const bodyStyle: React.CSSProperties = {
-                    fontFamily: `'${f.body}', sans-serif`,
-                    fontSize: 11,
-                    color: 'var(--cb-muted)',
-                    marginTop: 4,
-                    fontStyle: f.id === 'cormorant' ? 'normal' : undefined,
-                    letterSpacing: f.id === 'josefin' ? '0.04em' : undefined,
-                  };
-
-                  return (
-                    <button type="button" className="cb-option" aria-pressed={isActive} key={f.id}
-                      onClick={() => locked ? upgrade(f.tier) : set('font', f.id)}
-                      style={{ padding: 12, borderRadius: 8, marginBottom: 6, cursor: 'pointer', border: `1.5px solid ${isActive ? '#E8341A' : 'rgba(var(--cb-fg-rgb),0.07)'}`, background: isActive ? 'var(--cb-input)' : 'transparent', opacity: locked ? 0.45 : 1, transition: 'all 0.15s' }}
-                    >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
-                        <span style={{ fontSize: 9, color: isActive ? '#E8341A' : 'var(--cb-subtle)', fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase' }}>{f.name}</span>
-                        {locked && <LockTag />}
-                        {isActive && !locked && <span style={{ fontSize: 9, color: '#E8341A', fontWeight: 700 }}>✓ Activa</span>}
-                      </div>
-                      <div style={displayStyle}>Aa Bb 123</div>
-                      <div style={bodyStyle}>Texto descriptivo del negocio</div>
-                    </button>
-                  );
-                })}
-              </Section>
-
-              {/* Custom font — Elite only */}
-
-              <Section label="Fuente personalizada" action={!canUse(tier, 'elite') ? <LockPill tier="elite" onUpgrade={() => upgrade('elite')} /> : undefined}>
-                {!canUse(tier, 'elite') ? (
-                  <UpgradeBanner tier="elite" label="Sube cualquier fuente de Google Fonts o un archivo .woff2 propio y úsala en tu tarjeta." onUpgrade={() => upgrade('elite')} />
-                ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                    <div style={{ fontSize: 11, color: 'var(--cb-muted)', lineHeight: 1.5 }}>
-                      Pega la URL de importación de Google Fonts o un archivo <code style={{ background: 'rgba(255,255,255,0.06)', padding: '1px 4px', borderRadius: 3 }}>.woff2</code>.
-                    </div>
-                    <label style={{ display: 'block' }}>
-                      <div style={{ fontSize: 11, color: 'var(--cb-muted)', marginBottom: 5, fontWeight: 500 }}>URL de la fuente</div>
-                      <input
-                        type="url"
-                        value={s.customFontUrl ?? ''}
-                        onChange={(e) => set('customFontUrl', e.target.value || undefined)}
-                        placeholder="https://fonts.googleapis.com/css2?family=..."
-                        style={{ width: '100%', background: 'var(--cb-input)', border: '1px solid rgba(var(--cb-fg-rgb),0.12)', borderRadius: 7, padding: '8px 10px', fontFamily: 'Space Grotesk,sans-serif', fontSize: 11, color: 'var(--cb-fg)', outline: 'none', boxSizing: 'border-box' }}
-                      />
-                    </label>
-                    <label style={{ display: 'block' }}>
-                      <div style={{ fontSize: 11, color: 'var(--cb-muted)', marginBottom: 5, fontWeight: 500 }}>Nombre CSS de la familia</div>
-                      <input
-                        type="text"
-                        value={s.customFontFamily ?? ''}
-                        onChange={(e) => set('customFontFamily', e.target.value || undefined)}
-                        placeholder="Ej: Roboto, Pacifico, MiFuente"
-                        style={{ width: '100%', background: 'var(--cb-input)', border: '1px solid rgba(var(--cb-fg-rgb),0.12)', borderRadius: 7, padding: '8px 10px', fontFamily: 'Space Grotesk,sans-serif', fontSize: 11, color: 'var(--cb-fg)', outline: 'none', boxSizing: 'border-box' }}
-                      />
-                    </label>
-                    {s.customFontFamily && (
-                      <div style={{ padding: '10px 12px', borderRadius: 8, border: '1px solid rgba(var(--cb-fg-rgb),0.1)', background: '#0A0907' }}>
-                        <div style={{ fontSize: 9, color: 'var(--cb-subtle)', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 6 }}>Preview</div>
-                        <div style={{ fontFamily: `'${s.customFontFamily}', sans-serif`, fontSize: 26, fontWeight: 700, color: 'var(--cb-fg)', lineHeight: 1 }}>Aa Bb 123</div>
-                        <div style={{ fontFamily: `'${s.customFontFamily}', sans-serif`, fontSize: 11, color: 'var(--cb-muted)', marginTop: 4 }}>{s.businessName || 'Tu Negocio'}</div>
-                      </div>
-                    )}
-                    {s.customFontFamily && (
-                      <button
-                        type="button"
-                        onClick={() => { set('customFontUrl', undefined); set('customFontFamily', undefined); }}
-                        style={{ fontSize: 10, color: 'var(--cb-muted)', background: 'none', border: '1px solid rgba(var(--cb-fg-rgb),0.08)', borderRadius: 6, padding: '5px 10px', cursor: 'pointer', fontWeight: 600 }}
-                      >
-                        Quitar fuente personalizada
-                      </button>
-                    )}
-                  </div>
-                )}
-              </Section>
-              </>
-            )}
-
 
             {/* Elements */}
             {activeTab === 'elements' && (
@@ -1784,12 +1588,12 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                         }}>
 
                         {/* ── FRONT: selected template — clean when cardType=stamps (stamps shown on back) ── */}
-                        <div ref={frontFaceRef} style={{ ...faceStyle(!isFlipped), cursor: s.freeLayout ? 'default' : 'pointer' }}
+                        <div style={{ ...faceStyle(!isFlipped), cursor: s.freeLayout ? 'default' : 'pointer' }}
                           onClick={s.freeLayout ? (e) => e.stopPropagation() : undefined}>
                           {s.freeLayout ? (
                             /* Free layout mode: template bg + draggable overlay elements */
                             <div style={{ position: 'relative', width: 380, height: 230 }}>
-                              {(() => { const BgCard = CARD_RENDERERS[s.template] ?? ClassicCard; return <BgCard s={s} pal={pal} font={font} pattern={pattern} W={380} H={230} noShadow bgOnly />; })()}
+                              {(() => { const BgCard = CARD_RENDERERS[s.template] ?? ClassicCard; return <BgCard s={s} pal={pal} pattern={pattern} W={380} H={230} noShadow bgOnly />; })()}
                               {/* Snap point indicators — subtle dots visible during any drag */}
                               {freeDragRef.current && SNAP_POINTS.map(pt => (
                                 <div key={pt.id} style={{ position: 'absolute', left: pt.x, top: pt.y, width: 4, height: 4, borderRadius: '50%', background: 'rgba(232,52,26,0.35)', transform: 'translate(-50%,-50%)', pointerEvents: 'none' }} />
@@ -1888,7 +1692,7 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                                           color: '#fff',
                                           fontSize: Math.max(8, el.fontSize * 0.6),
                                           fontWeight: el.fontWeight,
-                                          fontFamily: `'${font.display}',sans-serif`,
+                                          fontFamily: WALLET_FONT,
                                           outline: 'none',
                                           padding: '3px 6px',
                                           minWidth: 80,
@@ -1906,7 +1710,7 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                               })}
                               {/* Actual content rendered at live positions */}
                               <FreeLayoutOverlay
-                                s={s} pal={pal} font={font} pattern={pattern} W={380} H={230}
+                                s={s} pal={pal} pattern={pattern} W={380} H={230}
                                 hidePoints={s.cardType === 'stamps'}
                                 elemsOverride={freeElems.map(fe => freeLivePos?.id === fe.id ? { ...fe, x: freeLivePos.x, y: freeLivePos.y } : fe)}
                               />
@@ -1916,7 +1720,7 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                               const FrontCard = CARD_RENDERERS[s.template] ?? ClassicCard;
                               return (
                                 <div style={{ position: 'relative', ...effectWrapperStyle(s.specialEffect, pal.primary) }}>
-                                  <FrontCard s={s} pal={pal} font={font} pattern={pattern} W={380} H={230} noShadow hidePoints={s.cardType === 'stamps'} />
+                                  <FrontCard s={s} pal={pal} pattern={pattern} W={380} H={230} noShadow hidePoints={s.cardType === 'stamps'} />
                                   <SpecialEffectOverlay effect={s.specialEffect} primary={pal.primary} />
                                 </div>
                               );
@@ -1925,9 +1729,9 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                         </div>
 
                         {/* ── BACK: points → template renderer | stamps → stamp grid over template bg ── */}
-                        <div ref={backFaceRef} style={faceStyle(isFlipped)}>
+                        <div style={faceStyle(isFlipped)}>
                           <CardBackFace
-                            s={s} pal={pal} font={font} pattern={pattern} pointsForReward={pointsForReward}
+                            s={s} pal={pal} pattern={pattern} pointsForReward={pointsForReward}
                             livePos={freeLivePosBack}
                             renderOverlay={({ cols, rows, cellPx }) => (
                               <>
@@ -2124,39 +1928,18 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
             <CtrlInput label="Máximo de miembros" value={maxMembers} onChange={setMaxMembers} type="number" placeholder="Sin límite" error={fieldErrors.maxMembers} />
           </RightSection>
 
-          {/* Exportar */}
-          <RightSection title="Exportar">
-            {EXPORT_FORMATS.map(({ id, label, desc, req }) => {
-              const locked = !canUse(tier, req);
-              const busy = exporting === id;
-              return (
-                <div key={id}
-                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, padding: '8px 0', borderBottom: '1px solid rgba(var(--cb-fg-rgb),0.07)', opacity: locked ? 0.5 : 1 }}
-                >
-                  <div>
-                    <div style={{ fontSize: 12, fontWeight: 600 }}>{label}</div>
-                    <div style={{ fontSize: 10, color: 'var(--cb-muted)' }}>{desc}</div>
-                  </div>
-                  {locked ? <LockPill tier={req} onUpgrade={() => upgrade(req)} /> : (
-                    <button
-                      type="button"
-                      onClick={() => runExport(id)}
-                      disabled={exporting !== null}
-                      aria-label={`Descargar ${label}`}
-                      style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 32, height: 32, flexShrink: 0, color: '#E8341A', background: 'none', border: '1px solid rgba(var(--cb-fg-rgb),0.12)', borderRadius: 8, cursor: exporting ? 'wait' : 'pointer', opacity: exporting && !busy ? 0.4 : 1 }}
-                    >
-                      {busy ? <Loader2 size={12} className="animate-spin" /> : id === 'pdf' || id === 'batch' ? <PrinterIcon size={12} /> : <DownloadIcon size={12} />}
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-            {exportMsg && (
-              <p role={exportMsg.kind === 'error' ? 'alert' : 'status'} style={{ fontSize: 11, lineHeight: 1.5, marginTop: 8, color: exportMsg.kind === 'error' ? '#FF6B6B' : 'var(--cb-muted)' }}>
-                {exportMsg.text}
-              </p>
-            )}
-          </RightSection>
+          {/* Póster QR: el material impreso que lleva a los clientes a la tarjeta */}
+          {card && (
+            <RightSection title="Póster QR">
+              <div style={{ fontSize: 11, color: 'var(--cb-muted)', lineHeight: 1.6, marginBottom: 10 }}>Imprímelo y ponlo en el mostrador. Tus clientes lo escanean y guardan la tarjeta en su Wallet.</div>
+              <Link
+                href={`/app/cards/${card.id}/qr-poster`}
+                style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6, width: '100%', background: 'var(--cb-input)', border: '1px solid rgba(var(--cb-fg-rgb),0.12)', borderRadius: 7, padding: 9, fontSize: 12, color: 'var(--cb-fg)', fontFamily: 'Space Grotesk,sans-serif', fontWeight: 600, textDecoration: 'none', boxSizing: 'border-box' }}
+              >
+                <PrinterIcon size={12} /> Abrir póster QR
+              </Link>
+            </RightSection>
+          )}
 
           {/* Compartir */}
           {cardSlug && (
@@ -2174,17 +1957,6 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
               </div>
             </RightSection>
           )}
-
-          {/* Impresión */}
-          <RightSection title="Impresión física">
-            <div style={{ fontSize: 11, color: 'var(--cb-muted)', lineHeight: 1.6, marginBottom: 10 }}>Descarga el PDF listo para imprimir en casa o imprenta. Incluido en todos los planes.</div>
-            <button
-              type="button"
-              style={{ width: '100%', background: 'var(--cb-input)', border: '1px solid rgba(var(--cb-fg-rgb),0.12)', borderRadius: 7, padding: 9, fontSize: 12, color: 'var(--cb-fg)', cursor: 'pointer', fontFamily: 'Space Grotesk,sans-serif', fontWeight: 600 }}
-            >
-              <PrinterIcon size={12} style={{ display: 'inline', marginRight: 5, verticalAlign: 'middle' }} /> Descargar para imprimir
-            </button>
-          </RightSection>
 
           </>
           )}

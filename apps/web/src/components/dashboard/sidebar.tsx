@@ -24,19 +24,10 @@ interface SidebarProps {
   totalCustomers?: number;
   firstCardId?: string;
   orgName?: string;
-  userEmail?: string;
   role?: OrgRole;
   /** Tarjetas de la org; los cajeros ven un acceso a Clientes por tarjeta. */
   cards?: { id: string; name: string }[];
 }
-
-// User Profile Icon
-const UserIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
-    <circle cx="12" cy="7" r="4" />
-  </svg>
-);
 
 // Custom icons based on the screenshots
 const HexIcon = ({ active }: { active?: boolean }) => (
@@ -116,7 +107,7 @@ function SidebarItem({ href, icon: Icon, children, badge, activeIcon: ActiveIcon
   );
 }
 
-export function Sidebar({ plan = 'free', tier = plan, trialDaysLeft, totalCards = 0, totalCustomers = 0, firstCardId, orgName, userEmail, role = 'owner', cards = [] }: SidebarProps) {
+export function Sidebar({ plan = 'free', tier = plan, trialDaysLeft, totalCards = 0, totalCustomers = 0, firstCardId, orgName, role = 'owner', cards = [] }: SidebarProps) {
   const pathname = usePathname();
   const { sidebarOpen, setSidebarOpen } = useUiStore();
   // Al ir a otra página desde el menú del celular, el menú se cierra.
@@ -313,22 +304,9 @@ export function Sidebar({ plan = 'free', tier = plan, trialDaysLeft, totalCards 
           </div>
         </div>
 
-        {/* User Profile & Footer Widget */}
+        {/* Plan (solo para quien administra el negocio) */}
+        {!isCashier && (
         <div className="border-t border-border/20 pt-4 pb-4">
-          
-          {/* User Profile Info */}
-          <div className="flex items-center gap-3 px-6 mb-4">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface-2 text-muted">
-              <UserIcon />
-            </div>
-            <div className="flex flex-col min-w-0">
-              <span className="truncate text-sm font-bold text-fg">{orgName || 'Mi Negocio'}</span>
-              {userEmail && <span className="truncate text-xs text-muted">{userEmail}</span>}
-            </div>
-          </div>
-
-          {/* Plan Widget (solo para quien administra el negocio) */}
-          {!isCashier && (
           <div className="mx-4 rounded-[20px] border border-border/10 bg-surface-2 p-5">
             <div className="mb-2">
               <p className="mb-1 text-xs font-semibold text-muted">{planLabel}</p>
@@ -373,8 +351,8 @@ export function Sidebar({ plan = 'free', tier = plan, trialDaysLeft, totalCards 
               </p>
             )}
           </div>
-          )}
         </div>
+        )}
       </aside>
       {pathname === '/app/dashboard' && <DashboardTour orgName={orgName ?? ''} />}
     </>
