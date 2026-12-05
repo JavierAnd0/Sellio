@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { User, Lock, Shield, CreditCard, Trash2, Users } from 'lucide-react';
+import { User, Lock, CreditCard, Trash2, Users } from 'lucide-react';
 import { cn } from '@sellio/ui';
 
 export function SettingsNav({ isOwner = true }: { isOwner?: boolean }) {
@@ -13,7 +13,6 @@ export function SettingsNav({ isOwner = true }: { isOwner?: boolean }) {
   const NAV_ITEMS = [
     { label: t('general'),  href: '/app/settings/profile', icon: User      },
     { label: t('password'), href: '/app/settings/security', icon: Lock     },
-    { label: t('privacy'),  href: '/app/settings/privacy',  icon: Shield   },
     // Facturación y equipo son del dueño (RLS de subscriptions y organization_members).
     ...(isOwner
       ? [
@@ -36,6 +35,7 @@ export function SettingsNav({ isOwner = true }: { isOwner?: boolean }) {
           )}>
             <Link
               href={item.href}
+              aria-current={isActive ? 'page' : undefined}
               className={cn(
                 'flex items-center gap-4 px-6 py-4 text-base font-medium transition-colors',
                 isActive
@@ -54,13 +54,17 @@ export function SettingsNav({ isOwner = true }: { isOwner?: boolean }) {
       })}
 
       <div className="border-t border-border/10">
-        <button
-          type="button"
-          className="flex w-full items-center gap-4 px-6 py-4 text-base font-medium text-coral hover:bg-coral/10 transition-colors text-left"
+        <Link
+          href="/app/settings/account"
+          aria-current={pathname === '/app/settings/account' ? 'page' : undefined}
+          className={cn(
+            'flex w-full items-center gap-4 px-6 py-4 text-base font-medium text-coral transition-colors hover:bg-coral/10',
+            pathname === '/app/settings/account' && 'bg-[#E8341A]/10 font-bold',
+          )}
         >
           <Trash2 size={18} className="text-coral" />
           {t('deleteAccount')}
-        </button>
+        </Link>
       </div>
     </nav>
   );

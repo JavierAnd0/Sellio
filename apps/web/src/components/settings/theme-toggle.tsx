@@ -45,11 +45,13 @@ export function ThemeToggle() {
             key={value}
             type="button"
             title={t(value)}
+            aria-label={t(value)}
+            aria-pressed={theme === value}
             onClick={() => select(value)}
             className={[
-              'flex items-center justify-center w-8 h-8 rounded-lg transition-all',
+              'flex items-center justify-center w-9 h-9 rounded-lg transition-colors',
               theme === value
-                ? 'bg-surface-2 dark:bg-surface text-fg'
+                ? 'bg-bg text-fg shadow-[0_1px_2px_rgb(0_0_0/0.12)]'
                 : 'text-muted hover:text-fg',
             ].join(' ')}
           >

@@ -7,6 +7,7 @@ import { Alert, Button } from '@sellio/ui';
 import { createFirstCardAction } from '@/actions/onboarding/onboarding.actions';
 import type { Palette } from './palettes';
 import { WALLET_FONT } from '@/components/cards/builder-catalog';
+import { askToUpgrade } from '@/lib/plans';
 
 interface Step2CardProps {
   palette: Palette;
@@ -117,14 +118,7 @@ const TEMPLATES: Array<{ id: TemplateId; name: string; tier: Tier }> = [
   { id: 'minimal', name: 'Minimal', tier: 'basic' },
 ];
 
-const BADGE_OPTIONS = [
-  'Gold Member',
-  'Silver Member',
-  'Bronze Member',
-  'VIP',
-  'Founding Member',
-  'Loyal Customer',
-];
+const BADGE_OPTIONS = ['Cliente VIP', 'Cliente frecuente', 'Miembro fundador', 'Miembro oro', 'Miembro plata', 'Miembro bronce'];
 const POINTS_STYLES: Array<{ id: PointsStyleId; label: string; tier: Tier }> = [
   { id: 'number', label: 'Numero', tier: 'free' },
   { id: 'bar', label: 'Barra', tier: 'basic' },
@@ -141,7 +135,7 @@ const DEFAULT_BUILDER: BuilderState = {
   pattern: 'none',
   pointsStyle: 'number',
   showBadge: false,
-  badgeText: 'Gold Member',
+  badgeText: 'Cliente VIP',
   showMemberNum: false,
   qrStyle: 'simple',
 };
@@ -189,10 +183,7 @@ export function Step2Card({
     setS((prev) => ({ ...prev, [key]: value }));
 
   const handleUpgrade = (required: Tier) => {
-    const confirmed = window.confirm(
-      `Esta funcion requiere el plan ${required === 'basic' ? 'Basic ($9.99/mes)' : 'Elite ($29.99/mes)'}.\n\nQuieres ver los planes?`,
-    );
-    if (!confirmed) return;
+    askToUpgrade(required === 'basic' ? 'basic' : 'elite');
   };
 
   const handleSubmit = () => {
@@ -396,15 +387,14 @@ export function Step2Card({
 
                 <div className="mt-5 space-y-2 rounded-lg border border-white/10 bg-white/5 p-3">
                   <label className="flex items-center justify-between text-xs">
-                    <span>Badge de nivel</span>
+                    <span>Distintivo (igual para todos)</span>
                     <input
                       type="checkbox"
                       checked={s.showBadge}
                       onChange={() => setBuilderState('showBadge', !s.showBadge)}
-                      disabled={!canUse(tier, 'basic')}
                     />
                   </label>
-                  {s.showBadge && canUse(tier, 'basic') ? (
+                  {s.showBadge ? (
                     <select
                       className="w-full rounded-md border border-white/15 bg-black/25 p-2 text-xs"
                       value={s.badgeText}
@@ -419,12 +409,11 @@ export function Step2Card({
                   ) : null}
 
                   <label className="flex items-center justify-between text-xs">
-                    <span>Numero de miembro</span>
+                    <span>Número de miembro</span>
                     <input
                       type="checkbox"
                       checked={s.showMemberNum}
                       onChange={() => setBuilderState('showMemberNum', !s.showMemberNum)}
-                      disabled={!canUse(tier, 'basic')}
                     />
                   </label>
                 </div>

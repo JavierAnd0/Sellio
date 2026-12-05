@@ -4,7 +4,6 @@ import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import {
   motion,
-  useMotionTemplate,
   useMotionValue,
   useMotionValueEvent,
   useReducedMotion,
@@ -38,7 +37,6 @@ const MAIN: Sample = { id: 'cafe', name: 'Café Central', color: '#E8341A', icon
 const OTHERS: (Sample & { x: string; r: number; y: string })[] = [
   { id: 'nube', name: 'La Nube', color: '#1F3E8C', icon: 'helado', reward: 'Un cono doble', holder: 'Andrés R.', stamps: 4, x: '-86%', r: -11, y: '7%' },
   { id: 'tito', name: 'Don Tito', color: '#1E6B47', icon: 'estrella', reward: 'Un corte gratis', holder: 'Camilo P.', stamps: 8, x: '86%', r: 11, y: '7%' },
-  { id: 'espiga', name: 'La Espiga', color: '#B8741A', icon: 'cafe', reward: 'Pan y tinto gratis', holder: 'Sofía G.', stamps: 6, x: '0%', r: 0, y: '-16%' },
 ];
 
 /** Ancho de la tarjeta: cabe en el viewport en cualquier pantalla. */
@@ -140,15 +138,12 @@ export default function LandingHero() {
   const introVis = useTransform(introOpacity, (o) => (o < 0.02 ? 'hidden' : 'visible'));
   const cueOpacity = useTransform(p, [0, 0.03], [1, 0]);
 
-  /* Inclinación con el puntero (resorte) y brillo que la sigue. */
+  /* Inclinación leve con el puntero (resorte). */
   const mx = useMotionValue(0);
   const my = useMotionValue(0);
-  const tiltX = useSpring(useTransform(my, [-1, 1], [12, -12]), { stiffness: 160, damping: 18 });
-  const tiltY = useSpring(useTransform(mx, [-1, 1], [-16, 16]), { stiffness: 160, damping: 18 });
+  const tiltX = useSpring(useTransform(my, [-1, 1], [5, -5]), { stiffness: 160, damping: 18 });
+  const tiltY = useSpring(useTransform(mx, [-1, 1], [-7, 7]), { stiffness: 160, damping: 18 });
   const rotateY = useTransform(() => flip.get() + tiltY.get());
-  const gx = useTransform(mx, [-1, 1], [10, 90]);
-  const gy = useTransform(my, [-1, 1], [10, 90]);
-  const glare = useMotionTemplate`radial-gradient(circle at ${gx}% ${gy}%, rgb(255 255 255 / 0.55), rgb(255 255 255 / 0) 55%)`;
 
   const onMove = (e: React.PointerEvent) => {
     if (reduce || e.pointerType !== 'mouse') return;
@@ -262,7 +257,6 @@ export default function LandingHero() {
                   style={{ fontSize: EM, backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden' }}
                 >
                   <WalletPass name={shown} stamps={stamps} reward={MAIN.reward} holder={MAIN.holder} color={MAIN.color} icon={MAIN.icon} scale={EM} />
-                  <motion.span className="pointer-events-none absolute inset-0 mix-blend-soft-light" style={{ background: glare }} aria-hidden />
                 </div>
                 {/* Reverso */}
                 <div
@@ -314,7 +308,7 @@ function Sibling({
     <motion.div
       aria-hidden
       className="absolute inset-x-0 top-0 overflow-hidden rounded-[0.8em] shadow-[0_30px_60px_-28px_rgb(0_0_0/0.6)]"
-      style={{ x, y, rotate, opacity, fontSize: EM, zIndex: order === 2 ? 0 : 5 }}
+      style={{ x, y, rotate, opacity, fontSize: EM, zIndex: 5 - order }}
     >
       <WalletPass name={name} stamps={s.stamps} reward={s.reward} holder={s.holder} color={s.color} icon={s.icon} scale={EM} />
     </motion.div>

@@ -4,6 +4,8 @@ import QRCode from 'qrcode';
 
 import { PosterActionBar } from '@/components/cards/poster-action-bar';
 import { buildCheckInUrl } from '@/lib/cards/public-url';
+import { SELLIO_BRAND_TEXT, effectiveTier, showsSellioBrand } from '@sellio/domain';
+import { walletColor } from '@sellio/wallet-render';
 
 import { createClient } from '@sellio/db/server';
 import {
@@ -16,8 +18,8 @@ interface QRPosterPageProps {
 }
 
 export const metadata: Metadata = {
-  title: 'Flyer QR de Tarjeta · Sellio',
-  description: 'Imprime el póster QR para que tus clientes se registren y acumulen puntos.',
+  title: 'Póster QR',
+  description: 'Imprime el póster QR para que tus clientes se registren y sumen visitas.',
 };
 
 export default async function QRPosterPage({ params }: QRPosterPageProps) {
@@ -43,12 +45,23 @@ export default async function QRPosterPage({ params }: QRPosterPageProps) {
   if (!org) redirect('/app/dashboard');
   if (!card || card.orgId !== org.id) notFound();
 
+  // Visitas para el premio, si la tarjeta lo define; si no, una frase sin número.
+  const perVisit = card.pointsPerCheckin > 0 ? card.pointsPerCheckin : 1;
+  const visits = card.pointsForReward > 0 ? Math.ceil(card.pointsForReward / perVisit) : 0;
+  const rewardLead = visits > 1 ? `Cada visita suma. Con ${visits} visitas te llevas` : 'Cada visita suma para tu premio';
+  const showOrgName = org.name.trim().toLowerCase() !== card.name.trim().toLowerCase();
+  // "Hecho con Sellio" solo en el plan Gratis (sin prueba vigente), como en el Wallet.
+  const showBrand = showsSellioBrand(effectiveTier({ plan: org.plan, trialEndsAt: org.trialEndsAt }));
+
   // Cards app URL for QR scan destination
   const checkInUrl = buildCheckInUrl(org.slug);
 
-  // Get primary color
-  const cardDesign = (card.design ?? {}) as Record<string, unknown>;
-  const primaryColor = String(cardDesign.primaryColor || org.primaryColor || '#E8341A');
+  // El mismo color que el pase de Wallet.
+  const primaryColor = walletColor(card.design, org.primaryColor || '#E8341A');
+  // "QR del póster" del builder: negro, color de la tarjeta, o color y logo al centro.
+  const qrStyle = (card.design as Record<string, unknown> | null)?.qrStyle;
+  const qrColored = qrStyle === 'colored' || qrStyle === 'logo';
+  const qrWithLogo = qrStyle === 'logo';
 
   // Generate high quality QR code as a Data URL with matching brand color blocks
   let qrCodeDataUrl = '';
@@ -56,11 +69,11 @@ export default async function QRPosterPage({ params }: QRPosterPageProps) {
     qrCodeDataUrl = await QRCode.toDataURL(checkInUrl, {
       width: 600,
       margin: 1,
-      // Corrección alta: el logo del centro tapa módulos y el QR debe seguir leyéndose.
-      errorCorrectionLevel: 'H',
+      // Corrección alta solo si el logo del centro tapa módulos; sin logo, módulos más grandes.
+      errorCorrectionLevel: qrWithLogo ? 'H' : 'M',
       color: {
         // Con el color del comercio solo si se lee sobre blanco; si no, negro para que escanee.
-        dark: qrDarkColor(primaryColor),
+        dark: qrColored ? qrDarkColor(primaryColor) : '#0A0A0A',
         light: '#FFFFFF',
       },
     });
@@ -77,150 +90,64 @@ export default async function QRPosterPage({ params }: QRPosterPageProps) {
       {/* Poster Container */}
       <div className="max-w-xl mx-auto mt-6 px-4 print:mt-0 print:px-0">
         
-        {/* Printable Poster */}
-        <div 
-          className="bg-white border border-gray-100 rounded-[32px] overflow-hidden shadow-[0_24px_70px_rgba(0,0,0,0.07)] print:shadow-none print:border-none flex flex-col items-center relative aspect-[1/1.414] w-full"
-          style={{ borderColor: `${primaryColor}15` }}
+        {/* Póster imprimible: se lee de pie, a un metro, en papel. */}
+        <div
+          className="relative flex aspect-[1/1.414] w-full flex-col overflow-hidden rounded-[28px] bg-white shadow-[0_24px_70px_rgba(0,0,0,0.07)] print:rounded-none print:shadow-none"
         >
-          {/* Top Colored Header Block */}
-          <div 
-            className="w-full pt-12 pb-14 px-8 flex flex-col items-center justify-center relative overflow-hidden"
-            style={{ 
-              background: `linear-gradient(135deg, ${primaryColor}F0, ${primaryColor})`,
-            }}
-          >
-            <span className="text-[9px] font-black uppercase tracking-[0.25em] text-white bg-white/15 border border-white/10 px-3.5 py-1 rounded-full backdrop-blur-md mb-3 shadow-inner">
-              Programa de Lealtad
-            </span>
-            <h1 className="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-white leading-tight max-w-md drop-shadow-sm">
+          {/* Cabecera con el color del comercio */}
+          <header className="px-8 pb-8 pt-10 text-center text-white" style={{ backgroundColor: primaryColor }}>
+            {org.logoUrl && (
+              <img src={org.logoUrl} alt="" className="mx-auto mb-4 h-14 w-14 rounded-2xl object-cover ring-2 ring-white/70" />
+            )}
+            <h1 className="mx-auto max-w-md break-words font-display text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-5xl">
               {card.name}
             </h1>
-            <p className="text-[10px] font-black tracking-[0.2em] text-white/70 uppercase mt-2">
-              {org.name}
+            {showOrgName && <p className="mt-2 text-lg font-medium text-white/85">{org.name}</p>}
+          </header>
+
+          <div className="flex flex-1 flex-col items-center px-8 pb-6 pt-7 text-center">
+            {/* Lo que gana el cliente: la razón para escanear */}
+            <p className="text-base font-medium text-gray-600">{rewardLead}</p>
+            <p className="mt-1 max-w-sm break-words font-display text-2xl font-extrabold leading-tight text-gray-950 sm:text-3xl">
+              {card.rewardDescription}
             </p>
-          </div>
 
-          {/* Floating Logo Badge */}
-          <div className="relative -mt-8 z-10">
-            {org.logoUrl ? (
-              <img 
-                src={org.logoUrl} 
-                alt={org.name} 
-                className="w-16 h-16 rounded-2xl object-cover border-4 border-white shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
-              />
-            ) : (
-              <div 
-                className="w-16 h-16 rounded-2xl border-4 border-white flex items-center justify-center font-display font-black text-xl text-white shadow-[0_8px_24px_rgba(0,0,0,0.12)]"
-                style={{ backgroundColor: primaryColor }}
-              >
-                {org.name.slice(0, 1).toUpperCase()}
-              </div>
-            )}
-          </div>
+            <div className="relative my-auto flex items-center justify-center py-5">
+              {qrCodeDataUrl ? (
+                <img
+                  src={qrCodeDataUrl}
+                  alt={`Código QR para registrarte en ${org.name}`}
+                  className="h-56 w-56 object-contain sm:h-64 sm:w-64"
+                />
+              ) : (
+                <div role="alert" className="flex h-56 w-56 items-center justify-center rounded-2xl bg-gray-50 p-6 text-center text-sm font-semibold text-gray-700 sm:h-64 sm:w-64 print:hidden">
+                  No pudimos generar el QR. Recarga la página antes de imprimir.
+                </div>
+              )}
 
-          {/* Body Content Block */}
-          <div className="flex-1 w-full flex flex-col items-center px-10 py-6 justify-between">
-            
-            {/* QR Code Container */}
-            <div className="flex flex-col items-center my-auto">
-              <div 
-                className="relative p-5 rounded-[36px] bg-white border flex items-center justify-center"
-                style={{ borderColor: `${primaryColor}20` }}
-              >
-                {qrCodeDataUrl ? (
-                  <img 
-                    src={qrCodeDataUrl} 
-                    alt="Código QR de Check-in" 
-                    className="w-52 h-52 sm:w-60 sm:h-60 object-contain rounded-2xl"
-                  />
-                ) : (
-                  <div role="alert" className="w-52 h-52 sm:w-60 sm:h-60 rounded-2xl bg-gray-50 flex items-center justify-center p-6 text-center text-sm font-semibold text-gray-700 print:hidden">
-                    No pudimos generar el QR. Recarga la página antes de imprimir.
-                  </div>
-                )}
-
-                {/* Centro del QR: la marca del comercio (logo o inicial), no la de Sellio. */}
-                {qrCodeDataUrl && (
-                  <div className="absolute w-11 h-11 bg-white rounded-xl border-2 border-white shadow-md flex items-center justify-center p-0.5 overflow-hidden">
-                    {org.logoUrl ? (
-                      <img src={org.logoUrl} alt="" className="w-full h-full rounded-lg object-cover" />
-                    ) : (
-                      <div
-                        className="w-full h-full rounded-lg flex items-center justify-center font-display font-black text-white text-[13px]"
-                        style={{ backgroundColor: qrDarkColor(primaryColor) }}
-                      >
-                        {org.name.trim().slice(0, 1).toUpperCase()}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* La instrucción principal del póster: se lee de lejos y en papel. */}
-              <p className="mt-6 text-center text-base font-bold text-gray-900">
-                Escanea para acumular visitas
-              </p>
+              {/* Centro del QR: la marca del comercio (logo o inicial), no la de Sellio. */}
+              {qrCodeDataUrl && qrWithLogo && (
+                <div className="absolute flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl border-2 border-white bg-white p-0.5">
+                  {org.logoUrl ? (
+                    <img src={org.logoUrl} alt="" className="h-full w-full rounded-lg object-cover" />
+                  ) : (
+                    <div
+                      className="flex h-full w-full items-center justify-center rounded-lg font-display text-[13px] font-black text-white"
+                      style={{ backgroundColor: qrDarkColor(primaryColor) }}
+                    >
+                      {org.name.trim().slice(0, 1).toUpperCase()}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
-            {/* Instruction Columns */}
-            <div className="w-full border-t border-gray-100 pt-6 grid grid-cols-3 gap-3">
-              {/* Column 1 */}
-              <div 
-                className="flex flex-col items-center gap-2 p-3 rounded-2xl text-center"
-                style={{ backgroundColor: `${primaryColor}06` }}
-              >
-                <div 
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-black"
-                  style={{ backgroundColor: `${primaryColor}15`, color: primaryColor }}
-                >
-                  1
-                </div>
-                <div>
-                  <span className="text-xs font-bold text-gray-800 block">Escanea</span>
-                  <span className="text-[9px] text-gray-400 font-medium block leading-tight mt-0.5">Apunta tu cámara al QR</span>
-                </div>
-              </div>
-              
-              {/* Column 2 */}
-              <div 
-                className="flex flex-col items-center gap-2 p-3 rounded-2xl text-center"
-                style={{ backgroundColor: `${primaryColor}06` }}
-              >
-                <div 
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-black"
-                  style={{ backgroundColor: `${primaryColor}15`, color: primaryColor }}
-                >
-                  2
-                </div>
-                <div>
-                  <span className="text-xs font-bold text-gray-800 block">Regístrate</span>
-                  <span className="text-[9px] text-gray-400 font-medium block leading-tight mt-0.5">Completa tus datos</span>
-                </div>
-              </div>
+            <p className="text-xl font-bold text-gray-950">Escanéalo con la cámara de tu celular</p>
+            <p className="mt-1.5 max-w-xs text-[15px] leading-snug text-gray-600">
+              Te registras una vez con tu nombre y celular, y la tarjeta queda en tu Wallet.
+            </p>
 
-              {/* Column 3 */}
-              <div 
-                className="flex flex-col items-center gap-2 p-3 rounded-2xl text-center"
-                style={{ backgroundColor: `${primaryColor}06` }}
-              >
-                <div 
-                  className="w-8 h-8 rounded-full flex items-center justify-center text-xs font-black"
-                  style={{ backgroundColor: `${primaryColor}15`, color: primaryColor }}
-                >
-                  3
-                </div>
-                <div>
-                  <span className="text-xs font-bold text-gray-800 block">Gana</span>
-                  <span className="text-[9px] text-gray-400 font-medium block leading-tight mt-0.5">{card.rewardDescription}</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Watermark branded label */}
-            <div className="mt-4 flex items-center gap-1.5 text-[8px] font-bold tracking-[0.25em] text-gray-300 uppercase">
-              <span>Powered by</span>
-              <span className="text-gray-400 font-black">Sellio.co</span>
-            </div>
+            {showBrand && <p className="mt-5 text-xs text-gray-400">{SELLIO_BRAND_TEXT} · sellio.co</p>}
           </div>
         </div>
 
@@ -277,6 +204,6 @@ function qrDarkColor(hex: string): string {
   };
   const L = 0.2126 * lin((n >> 16) & 255) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
   const contrast = 1.05 / (L + 0.05);
-  // 3:1 deja pasar el coral (4,2:1) y tonos medios; amarillos y verdes claros van a negro.
-  return contrast >= 3 ? `#${m[1]}` : '#0A0A0A';
+  // 4:1 con el blanco: el coral (4,2:1) pasa; amarillos, mostazas y verdes claros van a negro.
+  return contrast >= 4 ? `#${m[1]}` : '#0A0A0A';
 }
