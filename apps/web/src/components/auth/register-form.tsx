@@ -203,6 +203,10 @@ export function RegisterForm() {
         {t('terms')}{' '}
         <a href="/terms" className="underline hover:text-fg transition-colors">
           {t('termsLink')}
+        </a>{' '}
+        {t('and')}{' '}
+        <a href="/privacy" className="underline hover:text-fg transition-colors">
+          {t('privacyLink')}
         </a>
         .
       </p>

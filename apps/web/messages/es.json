@@ -109,6 +109,8 @@
       "signIn": "Iniciar sesión",
       "terms": "Al crear una cuenta aceptas nuestros",
       "termsLink": "Términos y condiciones",
+      "and": "y la",
+      "privacyLink": "Política de datos",
       "orContinueWith": "o continúa con",
       "continueWithGoogle": "Continuar con Google",
       "comingSoon": "Próximamente"
