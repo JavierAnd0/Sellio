@@ -39,6 +39,14 @@ export const SPECIAL_EFFECTS: Array<{ id: SpecialEffectId; label: string }> = [
   { id: 'glow',   label: 'Glow'    },
 ];
 
+/**
+ * Apple Wallet y Google Wallet pintan el texto del pase con la letra del sistema
+ * y no dejan elegir otra. La tarjeta usa la misma, así lo que se diseña es lo que
+ * ve el cliente. La tipografía de marca va dentro del logo, que es una imagen.
+ */
+export const WALLET_FONT = "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', Helvetica, Arial, sans-serif";
+
+/** Catálogo antiguo de fuentes: ya no se elige; se conserva para leer diseños guardados. */
 export const FONTS: FontOption[] = [
   { id: 'syne',       display: 'Syne',              body: 'Space Grotesk',    name: 'Syne + Space Grotesk',       tier: 'free'  },
   { id: 'outfit',     display: 'Outfit',             body: 'Nunito',           name: 'Outfit + Nunito',             tier: 'free'  },

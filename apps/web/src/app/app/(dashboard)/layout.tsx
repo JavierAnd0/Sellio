@@ -50,7 +50,6 @@ export default async function DashboardLayout({ children }: { children: ReactNod
         totalCustomers={totalCustomers}
         firstCardId={cards[0]?.id}
         orgName={org.name}
-        userEmail={user.email}
         role={role}
         cards={cards.map((c) => ({ id: c.id, name: c.name }))}
       />
