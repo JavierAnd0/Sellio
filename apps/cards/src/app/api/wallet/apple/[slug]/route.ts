@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 
-import { APPLE_WALLET_ENV_HELP, buildPassJson, getAppleWalletEnv, loadPassData, signPass } from '@/lib/apple-pass';
+import { APPLE_WALLET_ENV_HELP, generateSignedPass, getAppleWalletEnv, loadPassData } from '@/lib/apple-pass';
+
+// sharp (franja y logo) necesita Node; no usar Edge.
+export const runtime = 'nodejs';
 
 // Descarga inicial del pass ("Añadir a Apple Wallet")
 export async function GET(_req: Request, { params }: { params: Promise<{ slug: string }> }) {
@@ -11,7 +14,10 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
   const env = getAppleWalletEnv();
   if (!env) {
     return NextResponse.json(
-      { error: 'Apple Wallet not fully configured in this environment.', message: APPLE_WALLET_ENV_HELP },
+      {
+        error: 'Apple Wallet not fully configured in this environment.',
+        message: APPLE_WALLET_ENV_HELP,
+      },
       { status: 503 },
     );
   }
@@ -20,7 +26,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
   if (!data) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
   try {
-    const passBuffer = signPass(buildPassJson(data, env), env);
+    const passBuffer = await generateSignedPass(data, env);
     return new Response(new Uint8Array(passBuffer), {
       headers: {
         'Content-Type': 'application/vnd.apple.pkpass',

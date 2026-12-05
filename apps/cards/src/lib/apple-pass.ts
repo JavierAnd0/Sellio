@@ -4,7 +4,16 @@ import { createAdminClient } from '@sellio/db/admin';
 import { SELLIO_BRAND_TEXT, SELLIO_LANDING_URL, effectiveTier, showsSellioBrand, type PlanId } from '@sellio/domain';
 import { extractPemFromP12 } from '@sellio/db/apple-wallet';
 import { getLatestCampaignForCard, type CampaignMessage } from '@sellio/db/wallet-campaigns';
+import {
+  buildFrontFields,
+  hexToRgbString,
+  resolveWalletDesign,
+  walletBusinessName,
+  type WalletDesign,
+} from '@sellio/wallet-render';
 
+import { buildPassImages, type PassImages } from '@/lib/wallet/images';
+import type { FetchLogoOptions } from '@/lib/wallet/logo';
 import { generateAppleAuthToken } from '@/lib/wallet-updates';
 
 /**
@@ -46,8 +55,13 @@ export interface PassData {
   cardName: string | null;
   pointsForReward: number | null;
   rewardDescription: string | null;
+  /** Color del comercio: el de la paleta 'coral' (el diseño puede elegir otro). */
   primaryColorHex: string;
+  /** Diseño guardado por el builder (cards.design). */
+  design: Record<string, unknown> | null;
   orgName: string | null;
+  /** organizations.logo_url; solo se descarga si es del Storage del proyecto. */
+  logoUrl: string | null;
   orgSlug: string | null;
   customerName: string | null;
   campaign: CampaignMessage | null;
@@ -62,7 +76,7 @@ export async function loadPassData(slug: string): Promise<PassData | null> {
     .select(
       `slug, points,
        cards ( id, org_id, name, points_for_reward, reward_description, design,
-         organizations ( name, slug, primary_color, plan, trial_ends_at ) ),
+         organizations ( name, slug, primary_color, logo_url, plan, trial_ends_at ) ),
        customers ( name )`,
     )
     .eq('slug', slug)
@@ -81,6 +95,7 @@ export async function loadPassData(slug: string): Promise<PassData | null> {
       name: string;
       slug: string;
       primary_color: string;
+      logo_url: string | null;
       plan: PlanId;
       trial_ends_at: string | null;
     } | null;
@@ -97,7 +112,9 @@ export async function loadPassData(slug: string): Promise<PassData | null> {
     pointsForReward: card?.points_for_reward ?? null,
     rewardDescription: card?.reward_description ?? null,
     primaryColorHex: designColor ?? org?.primary_color ?? '#E8341A',
+    design: card?.design ?? null,
     orgName: org?.name ?? null,
+    logoUrl: org?.logo_url ?? null,
     orgSlug: org?.slug ?? null,
     customerName: customer?.name ?? null,
     campaign: card ? await getLatestCampaignForCard(card.org_id, card.id) : null,
@@ -109,16 +126,25 @@ export async function loadPassData(slug: string): Promise<PassData | null> {
 
 export function hexToRgb(hex: string): string {
   if (hex.startsWith('rgb')) return hex;
-  let h = hex.replace('#', '');
-  if (h.length === 3) h = h.split('').map((c) => c + c).join('');
-  const n = parseInt(h, 16);
-  return `rgb(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255})`;
+  return hexToRgbString(hex);
+}
+
+export function passDesign(data: PassData): WalletDesign {
+  return resolveWalletDesign(data.design, data.primaryColorHex);
 }
 
 export function buildPassJson(data: PassData, env: Pick<AppleWalletEnv, 'passTypeIdentifier' | 'teamIdentifier'>) {
   const cardsBase = process.env.NEXT_PUBLIC_CARDS_URL ?? 'https://cards.sellio.app';
   const cardUrl = `${cardsBase}/${data.slug}`;
   const checkInUrl = data.orgSlug ? `${cardsBase}/check-in/${data.orgSlug}` : cardUrl;
+  const design = passDesign(data);
+  const front = buildFrontFields({
+    cardType: design.cardType,
+    points: data.points,
+    pointsForReward: data.pointsForReward ?? 1,
+    rewardDescription: data.rewardDescription,
+    customerName: data.customerName,
+  });
 
   const backFields: Array<Record<string, string>> = [];
   if (data.campaign) {
@@ -134,8 +160,8 @@ export function buildPassJson(data: PassData, env: Pick<AppleWalletEnv, 'passTyp
   backFields.push(
     {
       key: 'instructions',
-      label: 'Cómo acumular puntos',
-      value: 'Escanea el código QR de este comercio en tu próxima visita para sumar puntos y ganar recompensas.',
+      label: design.cardType === 'stamps' ? 'Cómo acumular sellos' : 'Cómo acumular puntos',
+      value: `Escanea el código QR de este comercio en tu próxima visita para sumar ${design.cardType === 'stamps' ? 'sellos' : 'puntos'} y ganar recompensas.`,
     },
     { key: 'link', label: 'Ver mi tarjeta online', value: cardUrl },
   );
@@ -150,10 +176,11 @@ export function buildPassJson(data: PassData, env: Pick<AppleWalletEnv, 'passTyp
     teamIdentifier: env.teamIdentifier,
     organizationName: data.orgName ?? 'Sellio',
     serialNumber: data.slug,
-    description: data.cardName ?? 'Tarjeta de puntos',
-    backgroundColor: hexToRgb(data.primaryColorHex),
-    foregroundColor: 'rgb(255, 255, 255)',
-    labelColor: 'rgba(255, 255, 255, 0.75)',
+    description: data.cardName ?? (design.cardType === 'stamps' ? 'Tarjeta de sellos' : 'Tarjeta de puntos'),
+    logoText: walletBusinessName(data.design, data.orgName),
+    backgroundColor: hexToRgbString(design.background),
+    foregroundColor: hexToRgbString(design.foreground),
+    labelColor: hexToRgbString(design.label),
     webServiceURL: `${cardsBase}/api/wallet/apple`,
     authenticationToken: generateAppleAuthToken(data.slug),
     barcodes: [
@@ -164,29 +191,36 @@ export function buildPassJson(data: PassData, env: Pick<AppleWalletEnv, 'passTyp
         altText: 'Escanea para sumar puntos',
       },
     ],
-    storeCard: {
-      primaryFields: [
-        { key: 'points', label: 'PUNTOS', value: `${data.points} / ${data.pointsForReward ?? '?'}` },
-      ],
-      secondaryFields: [{ key: 'reward', label: 'PRÓXIMO PREMIO', value: data.rewardDescription ?? '' }],
-      auxiliaryFields: [{ key: 'holder', label: 'TITULAR', value: data.customerName ?? 'Cliente Sellio' }],
-      backFields,
-    },
+    storeCard: { ...front, backFields },
   };
 }
 
-// PNG transparente 1×1 — TODO: usar el logo del comercio / de Sellio.
-const PLACEHOLDER_PNG = Buffer.from(
-  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
-  'base64',
-);
+/** icon/logo/strip del pase para estos datos (la franja refleja el conteo actual). */
+export function buildPassImagesFor(data: PassData, logoOpts?: FetchLogoOptions): Promise<PassImages> {
+  return buildPassImages(
+    {
+      design: passDesign(data),
+      points: data.points,
+      pointsForReward: data.pointsForReward ?? 1,
+      logoUrl: data.logoUrl,
+    },
+    logoOpts,
+  );
+}
 
-export function signPass(passJson: object, env: AppleWalletEnv): Buffer {
+/** Archivos del bundle sin firmar: pass.json + imágenes. */
+export function passBundleFiles(passJson: object, images: PassImages): Record<string, Buffer> {
+  return {
+    'pass.json': Buffer.from(JSON.stringify(passJson)),
+    ...images.files,
+  };
+}
+
+export function signPass(passJson: object, env: AppleWalletEnv, images: PassImages): Buffer {
   const { signerCert, signerKey } = extractPemFromP12(Buffer.from(env.p12Base64, 'base64'), env.p12Passphrase);
-  const pass = new PKPass();
-  pass.addBuffer('pass.json', Buffer.from(JSON.stringify(passJson)));
-  for (const name of ['icon.png', 'icon@2x.png', 'logo.png', 'logo@2x.png']) {
-    pass.addBuffer(name, PLACEHOLDER_PNG);
+  const pass = new PKPass({});
+  for (const [name, buffer] of Object.entries(passBundleFiles(passJson, images))) {
+    pass.addBuffer(name, buffer);
   }
   pass.certificates = {
     wwdr: Buffer.from(env.wwdrBase64, 'base64'),
@@ -195,4 +229,10 @@ export function signPass(passJson: object, env: AppleWalletEnv): Buffer {
     signerKeyPassphrase: env.p12Passphrase,
   };
   return pass.getAsBuffer();
+}
+
+/** Lo que sirven las dos rutas (descarga y actualización): pase firmado con la franja al día. */
+export async function generateSignedPass(data: PassData, env: AppleWalletEnv): Promise<Buffer> {
+  const images = await buildPassImagesFor(data);
+  return signPass(buildPassJson(data, env), env, images);
 }
