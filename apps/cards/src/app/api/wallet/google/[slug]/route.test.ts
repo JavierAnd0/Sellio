@@ -111,4 +111,27 @@ describe('Google Wallet route', () => {
     const trial = await savedLinks({ plan: 'free', trial_ends_at: new Date(Date.now() + 86_400_000).toISOString() });
     expect(trial.map((u) => u.id)).toEqual(['card']);
   });
+
+  it('saves the same front as the Apple pass: stamp strip, count, what is left, reward and holder', async () => {
+    configureGoogle();
+    const { db } = fakeDb(true);
+    createAdminClient.mockReturnValue(db as never);
+    const { GET } = await import('./route');
+    const response = await GET(new Request('https://cards.sellio.test/api/wallet/google/member-1'), {
+      params: Promise.resolve({ slug: 'member-1' }),
+    });
+    const token = response.headers.get('location')!.split('/').pop()!;
+    const obj = JSON.parse(Buffer.from(token.split('.')[1]!, 'base64url').toString()).payload.genericObjects[0];
+
+    expect(obj.header.defaultValue.value).toBe('3 / 10 sellos');
+    expect(obj.subheader.defaultValue.value).toBe('Te faltan 7 sellos para tu premio');
+    expect(obj.heroImage.sourceUri.uri).toMatch(/\/api\/wallet\/google\/member-1\/strip\?v=3-10$/);
+    expect(obj.textModulesData).toEqual([
+      { id: 'reward', header: 'Premio', body: 'Café gratis' },
+      { id: 'holder', header: 'Titular', body: 'Ana' },
+    ]);
+    expect(obj.barcode.alternateText).toBe('Escanea para sumar sellos');
+    // Sin logo del comercio no se pone el de Sellio.
+    expect(obj.logo).toBeUndefined();
+  });
 });

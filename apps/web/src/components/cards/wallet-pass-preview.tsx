@@ -12,6 +12,7 @@ import {
   isAllowedLogoUrl,
   resolveWalletDesign,
   walletBusinessName,
+  walletExtras,
   type PassField,
 } from '@sellio/wallet-render';
 
@@ -23,6 +24,8 @@ import {
  */
 
 export const SAMPLE_HOLDER = 'Ana García';
+/** Número de miembro de ejemplo (el real sale de memberships.member_number). */
+export const SAMPLE_MEMBER_NUMBER = 42;
 const PASS_PT_WIDTH = 320;
 const SF = "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', Helvetica, Arial, sans-serif";
 
@@ -120,12 +123,15 @@ export function WalletPassPreview({
   const wallet = useMemo(() => resolveWalletDesign(design, merchantPrimary), [design, merchantPrimary]);
   const total = Math.max(1, Math.floor(pointsForReward) || 1);
   const earned = points ?? sampleProgress(total);
+  const extras = walletExtras(design);
   const fields = buildFrontFields({
     cardType: wallet.cardType,
     points: earned,
     pointsForReward: total,
     rewardDescription,
     customerName,
+    memberNumber: extras.showMemberNumber ? SAMPLE_MEMBER_NUMBER : null,
+    badge: extras.badge,
   });
   const stripSvg = buildStripSvg({ design: wallet, points: earned, pointsForReward: total }, 2);
   const name = walletBusinessName(design, orgName);
