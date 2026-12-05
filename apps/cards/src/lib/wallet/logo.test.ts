@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { fetchLogo, isAllowedLogoUrl, renderLogoImages } from './logo';
+import { fetchLogo, isAllowedLogoUrl, isRasterLogo, renderLogoImages } from './logo';
 
 const SUPABASE = 'https://proj.supabase.co';
 const OK_URL = `${SUPABASE}/storage/v1/object/public/logos/a.png`;
@@ -37,11 +37,16 @@ describe('isAllowedLogoUrl', () => {
   });
 });
 
+const PNG_SIG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+const pngBytes = (bytes: number) => {
+  const b = new Uint8Array(bytes);
+  b.set(PNG_SIG);
+  return b;
+};
+const png = (bytes: number, type: string | null = 'image/png') =>
+  new Response(pngBytes(bytes), { headers: type ? { 'content-type': type } : {} });
+
 describe('fetchLogo', () => {
-  const png = (bytes: number) =>
-    new Response(new Uint8Array(bytes), {
-      headers: { 'content-type': 'image/png' },
-    });
 
   it('does not follow redirects and passes a timeout', async () => {
     const fetchImpl = vi.fn(async () => png(10));
@@ -66,8 +71,14 @@ describe('fetchLogo', () => {
       }),
     ).toBeNull();
     expect(await fetchLogo(OK_URL, { ...opts, fetchImpl: async () => png(101) })).toBeNull();
-    // Sin Content-Type, o SVG: no se acepta (solo raster).
+    // Bytes que no son PNG/JPEG/GIF/WebP: no se aceptan, diga lo que diga el Content-Type.
     expect(await fetchLogo(OK_URL, { ...opts, fetchImpl: async () => new Response(new Uint8Array(10)) })).toBeNull();
+    expect(
+      await fetchLogo(OK_URL, {
+        ...opts,
+        fetchImpl: async () => new Response('<svg/>', { headers: { 'content-type': 'application/octet-stream' } }),
+      }),
+    ).toBeNull();
     expect(
       await fetchLogo(OK_URL, {
         ...opts,
@@ -96,5 +107,23 @@ describe('renderLogoImages', () => {
 
   it('returns null for bytes that are not an image', async () => {
     expect(await renderLogoImages(Buffer.from('garbage'))).toBeNull();
+  });
+
+  it('accepts raster logos whatever Content-Type Storage saved', async () => {
+    const opts = { supabaseUrl: SUPABASE };
+    for (const type of ['image/jpg', 'application/octet-stream', 'binary/octet-stream', null]) {
+      expect((await fetchLogo(OK_URL, { ...opts, fetchImpl: async () => png(20, type) }))?.length).toBe(20);
+    }
+  });
+});
+
+describe('isRasterLogo', () => {
+  it('recognises PNG, JPEG, GIF and WebP by their first bytes', () => {
+    expect(isRasterLogo(Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]))).toBe(true);
+    expect(isRasterLogo(Uint8Array.from([0xff, 0xd8, 0xff, 0xe0]))).toBe(true);
+    expect(isRasterLogo(new TextEncoder().encode('GIF89a'))).toBe(true);
+    expect(isRasterLogo(new TextEncoder().encode('RIFF\0\0\0\0WEBPVP8 '))).toBe(true);
+    expect(isRasterLogo(new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"/>'))).toBe(false);
+    expect(isRasterLogo(new Uint8Array(0))).toBe(false);
   });
 });

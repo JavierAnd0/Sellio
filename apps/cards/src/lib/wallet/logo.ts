@@ -15,8 +15,23 @@ export const LOGO_TIMEOUT_MS = 3000;
 export const LOGO_MAX_BYTES = 2 * 1024 * 1024;
 /** Un logo nunca necesita más: limita la memoria de la decodificación (bombas de descompresión). */
 export const LOGO_MAX_PIXELS = 16_000_000;
-/** Solo formatos raster: nada de SVG (librsvg parsearía XML arbitrario en el servidor). */
+/**
+ * Solo formatos raster: nada de SVG (librsvg parsearía XML arbitrario en el servidor).
+ * El tipo se decide por los primeros bytes, no por el Content-Type que guardó Storage
+ * (puede ser `image/jpg`, `application/octet-stream` o faltar).
+ */
 const RASTER_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+
+/** true si los bytes empiezan como PNG, JPEG, GIF o WebP. */
+export function isRasterLogo(bytes: Uint8Array): boolean {
+  const starts = (sig: number[], at = 0) => sig.every((b, i) => bytes[at + i] === b);
+  return (
+    starts([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]) || // PNG
+    starts([0xff, 0xd8, 0xff]) || // JPEG
+    starts([0x47, 0x49, 0x46, 0x38]) || // GIF8
+    (starts([0x52, 0x49, 0x46, 0x46]) && starts([0x57, 0x45, 0x42, 0x50], 8)) // RIFF....WEBP
+  );
+}
 const RASTER_FORMATS = ['png', 'jpeg', 'webp', 'gif'];
 /** Lado de icon.png en puntos. */
 export const ICON_PT = 29;
@@ -63,8 +78,10 @@ export async function fetchLogo(url: string | null | undefined, opts: FetchLogoO
     });
     if (!res.ok) return null;
     const type = (res.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
-    if (!RASTER_TYPES.includes(type)) return null;
-    return await readCapped(res, opts.maxBytes ?? LOGO_MAX_BYTES);
+    // Un tipo declarado de texto o SVG se descarta sin descargarlo.
+    if (/svg|xml|html|^text\//.test(type)) return null;
+    const bytes = await readCapped(res, opts.maxBytes ?? LOGO_MAX_BYTES);
+    return bytes && isRasterLogo(bytes) ? bytes : null;
   } catch {
     return null;
   }
