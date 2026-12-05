@@ -96,10 +96,19 @@ export default async function QRPosterPage({ params }: QRPosterPageProps) {
       {/* Action Bar (Hidden on print) */}
       <PosterActionBar cardId={id} qrCodeDataUrl={qrCodeDataUrl} orgSlug={org.slug} />
 
-      {/* La hoja: proporción A4, esquinas rectas como el papel. */}
-      <div className="mx-auto mt-6 max-w-[30rem] px-4 print:mt-0 print:max-w-none print:px-0">
+      <p className="no-print mx-auto mt-6 max-w-[30rem] px-4 text-pretty text-center text-sm leading-snug text-gray-600">
+        Imprímelo en hoja <strong className="text-gray-900">A4</strong> (también sirve carta), a color. O muéstralo en una
+        tablet o pantalla en el mostrador, con el brillo alto: se escanea igual.
+      </p>
+
+      {/* La hoja: proporción A4, esquinas rectas como el papel. En pantalla completa ocupa el alto. */}
+      <div
+        id="qr-poster-screen"
+        className="mx-auto mt-4 max-w-[30rem] px-4 print:mt-0 print:max-w-none print:px-0"
+        style={{ backgroundColor: 'transparent', ['--poster-bg' as string]: primaryColor }}
+      >
         <div
-          className="flex aspect-[1/1.414] w-full flex-col px-[8%] pb-[6%] pt-[9%] shadow-[0_1px_2px_rgba(0,0,0,0.08),0_12px_40px_rgba(0,0,0,0.08)] print:shadow-none"
+          className="poster-sheet flex aspect-[1/1.414] w-full flex-col px-[8%] pb-[6%] pt-[9%] shadow-[0_1px_2px_rgba(0,0,0,0.08),0_12px_40px_rgba(0,0,0,0.08)] print:shadow-none"
           style={{ backgroundColor: primaryColor, color: ink }}
         >
           <header className="flex items-center gap-3">
@@ -169,6 +178,24 @@ export default async function QRPosterPage({ params }: QRPosterPageProps) {
         </div>
       </div>
 
+      {/* Pantalla completa: el póster centrado y del alto de la pantalla, con su color alrededor. */}
+      <style dangerouslySetInnerHTML={{ __html: `
+        #qr-poster-screen:fullscreen {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          max-width: none;
+          padding: 0;
+          margin: 0;
+          background-color: var(--poster-bg) !important;
+        }
+        #qr-poster-screen:fullscreen .poster-sheet {
+          height: 100vh;
+          width: auto;
+          box-shadow: none;
+        }
+      `}} />
+
       {/* Global CSS overrides for page prints */}
       <style dangerouslySetInnerHTML={{ __html: `
         @media print {
@@ -184,7 +211,7 @@ export default async function QRPosterPage({ params }: QRPosterPageProps) {
           /* Hide default headers/footers in browsers */
           @page {
             margin: 0;
-            size: auto;
+            size: A4;
           }
           /* Ensure content layout covers full A4/A5 space */
           .print\\:shadow-none {
