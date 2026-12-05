@@ -117,22 +117,26 @@ export default async function QRPosterPage({ params }: QRPosterPageProps) {
           {/* El gancho: qué se gana. Letra de lectura, con tope de líneas para textos largos. */}
           <div className="mt-[7%]">
             <p className="text-base font-medium opacity-85">{rewardLead}</p>
-            <p className="mt-1 line-clamp-3 text-balance break-words text-[1.75rem] font-bold leading-[1.1]">
+            <p
+              className={`mt-1 line-clamp-3 text-balance break-words font-bold leading-[1.1] ${
+                card.rewardDescription.length > 32 ? 'text-[1.3rem]' : 'text-[1.75rem]'
+              }`}
+            >
               {card.rewardDescription}
             </p>
           </div>
 
-          {/* El QR en blanco, grande: se escanea desde un metro. */}
-          <div className="mt-auto flex flex-col items-center">
-            <div className="relative w-[78%] rounded-[6%] bg-white p-[5%]">
+          {/* El QR en blanco, tan grande como quepa: se escanea desde un metro. */}
+          <div className="mt-[6%] flex min-h-0 flex-1 items-center justify-center">
+            <div className="relative aspect-square h-full max-h-full max-w-[82%] rounded-[6%] bg-white p-[5%]">
               {qrCodeDataUrl ? (
                 <img
                   src={qrCodeDataUrl}
                   alt={`Código QR para registrarte en ${org.name}`}
-                  className="block aspect-square w-full"
+                  className="block h-full w-full"
                 />
               ) : (
-                <div role="alert" className="flex aspect-square w-full items-center justify-center p-6 text-center text-sm font-semibold text-gray-700 print:hidden">
+                <div role="alert" className="flex h-full w-full items-center justify-center p-6 text-center text-sm font-semibold text-gray-700 print:hidden">
                   No pudimos generar el QR. Recarga la página antes de imprimir.
                 </div>
               )}
@@ -153,7 +157,9 @@ export default async function QRPosterPage({ params }: QRPosterPageProps) {
                 </div>
               )}
             </div>
+          </div>
 
+          <div className="flex shrink-0 flex-col items-center">
             <p className="mt-[5%] text-center text-lg font-bold leading-snug">Escanéalo con la cámara del celular</p>
             <p className="mt-1 max-w-[19rem] text-center text-sm leading-snug opacity-85">
               Te registras una vez con tu nombre y celular, y la tarjeta queda en tu Wallet.
