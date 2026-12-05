@@ -8,14 +8,16 @@ import { CardFromDesign } from './card-renderer';
 interface CardListItemProps {
   card: Card;
   orgName?: string;
+  /** Color del comercio: la paleta coral se pinta con él, igual que en el builder. */
+  merchantPrimary?: string | null;
   memberCount?: number;
   totalPoints?: number;
   totalScans?: number;
 }
 
-export function CardListItem({ card, orgName, memberCount = 0, totalPoints = 0, totalScans = 0 }: CardListItemProps) {
+export function CardListItem({ card, orgName, merchantPrimary, memberCount = 0, totalPoints = 0, totalScans = 0 }: CardListItemProps) {
   const design = (card.design ?? {}) as Record<string, unknown>;
-  const primaryColor = typeof design.primaryColor === 'string' ? design.primaryColor : '#E8341A';
+  const primaryColor = typeof design.primaryColor === 'string' ? design.primaryColor : merchantPrimary || '#E8341A';
   const businessName = typeof design.businessName === 'string' ? design.businessName : orgName;
 
   return (

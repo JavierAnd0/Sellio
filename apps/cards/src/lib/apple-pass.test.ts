@@ -26,6 +26,7 @@ const base: PassData = {
   orgSlug: 'cafe-sellio',
   logoUrl: null,
   customerName: 'Ana',
+  memberNumber: 42,
   campaign: null,
   showSellioBrand: false,
 };
@@ -292,5 +293,16 @@ describe('getAppleWalletEnv', () => {
     };
     expect(getAppleWalletEnv(certs)).toBeNull();
     expect(getAppleWalletEnv({ ...certs, WALLET_AUTH_SECRET: 's' })?.passTypeIdentifier).toBe('p');
+  });
+});
+
+describe('member number and badge from the design', () => {
+  it('shows them on the pass only when the builder turns them on', () => {
+    const off = buildPassJson(base, env);
+    expect(off.storeCard.secondaryFields.map((f) => f.key)).toEqual(['remaining']);
+
+    const on = buildPassJson({ ...base, design: { ...base.design, showMemberNum: true, showBadge: true, badgeText: 'Cliente VIP' } }, env);
+    expect(on.storeCard.secondaryFields.map((f) => [f.label, f.value])).toContainEqual(['MIEMBRO', 'N.º 42']);
+    expect(on.storeCard.auxiliaryFields.find((f) => f.key === 'holder')?.label).toBe('CLIENTE VIP');
   });
 });

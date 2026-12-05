@@ -84,7 +84,7 @@ export function NewCardSetup({ orgName, primaryColor }: NewCardSetupProps) {
       pattern: 'none',
       pointsStyle: cardType === 'stamps' ? 'stamps' : 'number',
       showBadge: false,
-      badgeText: 'Gold Member',
+      badgeText: 'Cliente VIP',
       showMemberNum: false,
       qrStyle: 'simple',
       stampIcon: 'check',

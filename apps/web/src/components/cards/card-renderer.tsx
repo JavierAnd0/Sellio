@@ -201,7 +201,7 @@ export const PATTERNS = [
 
 
 
-export const BADGE_OPTIONS = ['Gold Member', 'Silver Member', 'Bronze Member', 'VIP', 'Founding Member', 'Loyal Customer'];
+export const BADGE_OPTIONS = ['Cliente VIP', 'Cliente frecuente', 'Miembro fundador', 'Miembro oro', 'Miembro plata', 'Miembro bronce'];
 
 
 /** Returns the CSS needed to render a stamp cell in the given shape */
@@ -409,7 +409,7 @@ export const DEFAULT_BUILDER: BuilderState = {
   pattern: 'none',
   pointsStyle: 'number',
   showBadge: false,
-  badgeText: 'Gold Member',
+  badgeText: 'Cliente VIP',
   showMemberNum: false,
   qrStyle: 'simple',
   stampIcon: 'check',
@@ -1314,7 +1314,7 @@ export function resolveCardDesign(design: Record<string, unknown>, primaryColor:
     pattern: patternId,
     pointsStyle: (design.pointsStyle as PointsStyleId) ?? 'number',
     showBadge: (design.showBadge as boolean) ?? false,
-    badgeText: (design.badgeText as string) ?? 'Gold Member',
+    badgeText: (design.badgeText as string) ?? 'Cliente VIP',
     showMemberNum: (design.showMemberNum as boolean) ?? false,
     qrStyle: (design.qrStyle as BuilderState['qrStyle']) ?? 'simple',
     stampIcon: (design.stampIcon as StampIconId) ?? 'check',

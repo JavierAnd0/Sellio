@@ -5,6 +5,8 @@ import { headers } from 'next/headers';
 import { createAdminClient } from '@sellio/db/admin';
 import { effectiveTier, showsSellioBrand, type PlanId } from '@sellio/domain';
 
+import { walletColor } from '@sellio/wallet-render';
+
 import { MembershipCardView } from '@/components/membership-card-view';
 
 interface SlugPageProps {
@@ -91,12 +93,8 @@ export default async function MembershipSlugPage({ params }: SlugPageProps) {
   }
 
   const org = card.organizations;
-  const primaryColor =
-    (card.design && typeof card.design === 'object' && 'primaryColor' in card.design
-      ? String(card.design.primaryColor)
-      : null) ??
-    org?.primary_color ??
-    '#E8341A';
+  // El mismo color que el pase de Wallet (paleta, color propio o el del comercio).
+  const primaryColor = walletColor(card.design, org?.primary_color ?? '#E8341A');
 
   const h = await headers();
   const origin =

@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@apple/app-store-server-library": "^3.1.0",
+    "@sellio/domain": "workspace:*",
     "zod": "^3.23.8"
   },
   "devDependencies": {

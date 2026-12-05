@@ -6,19 +6,22 @@ import { Alert, Button } from '@sellio/ui';
 
 import { createFirstCardAction } from '@/actions/onboarding/onboarding.actions';
 import type { Palette } from './palettes';
-import { WALLET_FONT } from '@/components/cards/builder-catalog';
+import { WALLET_FONT, type Tier } from '@/components/cards/builder-catalog';
+import { askToUpgrade } from '@/lib/plans';
 
 interface Step2CardProps {
   palette: Palette;
   cardName: string;
   businessName: string;
+  /** Plan efectivo de la organización: Elite durante la prueba. */
+  tier: Tier;
+  trialDaysLeft: number | null;
   onNext: (data: { cardName: string; palette: Palette; cardId: string }) => void;
   onBack: () => void;
   onPaletteChange?: (palette: Palette) => void;
   onCardNameChange?: (name: string) => void;
 }
 
-type Tier = 'free' | 'basic' | 'elite';
 type TabId = 'templates' | 'background' | 'colors' | 'typography' | 'elements';
 type TemplateId = 'classic' | 'bold' | 'split' | 'luxury' | 'stamp' | 'minimal';
 type PointsStyleId = 'number' | 'bar' | 'stamps' | 'stars';
@@ -44,8 +47,17 @@ interface BuilderState {
   qrStyle: 'simple' | 'colored' | 'logo';
 }
 
-const TIER_ORDER: Record<Tier, number> = { free: 0, basic: 1, elite: 2 };
+const TIER_ORDER: Record<Tier, number> = { free: 0, basic: 1, elite: 2, enterprise: 3 };
 const canUse = (tier: Tier, required: Tier) => TIER_ORDER[tier] >= TIER_ORDER[required];
+
+/** "Prueba Elite · 20 días" durante la prueba; si no, el nombre del plan. */
+function planLabel(tier: Tier, trialDaysLeft: number | null): string {
+  if (trialDaysLeft !== null && trialDaysLeft > 0) {
+    return `Prueba Elite · ${trialDaysLeft} ${trialDaysLeft === 1 ? 'día' : 'días'}`;
+  }
+  const names: Record<Tier, string> = { free: 'Plan Gratis', basic: 'Plan Basic', elite: 'Plan Elite', enterprise: 'Plan Enterprise' };
+  return names[tier];
+}
 
 const BASE_PALETTES: BuilderPalette[] = [
   {
@@ -117,14 +129,7 @@ const TEMPLATES: Array<{ id: TemplateId; name: string; tier: Tier }> = [
   { id: 'minimal', name: 'Minimal', tier: 'basic' },
 ];
 
-const BADGE_OPTIONS = [
-  'Gold Member',
-  'Silver Member',
-  'Bronze Member',
-  'VIP',
-  'Founding Member',
-  'Loyal Customer',
-];
+const BADGE_OPTIONS = ['Cliente VIP', 'Cliente frecuente', 'Miembro fundador', 'Miembro oro', 'Miembro plata', 'Miembro bronce'];
 const POINTS_STYLES: Array<{ id: PointsStyleId; label: string; tier: Tier }> = [
   { id: 'number', label: 'Numero', tier: 'free' },
   { id: 'bar', label: 'Barra', tier: 'basic' },
@@ -141,7 +146,7 @@ const DEFAULT_BUILDER: BuilderState = {
   pattern: 'none',
   pointsStyle: 'number',
   showBadge: false,
-  badgeText: 'Gold Member',
+  badgeText: 'Cliente VIP',
   showMemberNum: false,
   qrStyle: 'simple',
 };
@@ -157,12 +162,13 @@ export function Step2Card({
   palette,
   cardName,
   businessName,
+  tier,
+  trialDaysLeft,
   onNext,
   onBack,
   onPaletteChange,
   onCardNameChange,
 }: Step2CardProps) {
-  const [tier, setTier] = useState<Tier>('free');
   const [activeTab, setActiveTab] = useState<TabId>('templates');
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -189,10 +195,7 @@ export function Step2Card({
     setS((prev) => ({ ...prev, [key]: value }));
 
   const handleUpgrade = (required: Tier) => {
-    const confirmed = window.confirm(
-      `Esta funcion requiere el plan ${required === 'basic' ? 'Basic ($9.99/mes)' : 'Elite ($29.99/mes)'}.\n\nQuieres ver los planes?`,
-    );
-    if (!confirmed) return;
+    askToUpgrade(required === 'basic' ? 'basic' : 'elite');
   };
 
   const handleSubmit = () => {
@@ -246,13 +249,13 @@ export function Step2Card({
           <div className="flex size-6 items-center justify-center rounded-md bg-[#E8341A] font-display text-xs font-extrabold text-white">
             S
           </div>
-          <span className="font-display text-sm font-extrabold">Selio.</span>
+          <span className="font-display text-sm font-extrabold">Sellio.</span>
         </div>
         <div className="h-6 w-px bg-white/10" />
         <span className="text-[11px] text-white/50">Card Builder</span>
         <div className="h-6 w-px bg-white/10" />
-        <span className="rounded-full bg-white/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em]">
-          {tier}
+        <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold">
+          {planLabel(tier, trialDaysLeft)}
         </span>
         <div className="ml-auto flex items-center gap-2">
           <button className="rounded-md px-2 py-1 text-[11px] text-white/55 hover:bg-white/10 hover:text-white" type="button">
@@ -396,15 +399,14 @@ export function Step2Card({
 
                 <div className="mt-5 space-y-2 rounded-lg border border-white/10 bg-white/5 p-3">
                   <label className="flex items-center justify-between text-xs">
-                    <span>Badge de nivel</span>
+                    <span>Distintivo (igual para todos)</span>
                     <input
                       type="checkbox"
                       checked={s.showBadge}
                       onChange={() => setBuilderState('showBadge', !s.showBadge)}
-                      disabled={!canUse(tier, 'basic')}
                     />
                   </label>
-                  {s.showBadge && canUse(tier, 'basic') ? (
+                  {s.showBadge ? (
                     <select
                       className="w-full rounded-md border border-white/15 bg-black/25 p-2 text-xs"
                       value={s.badgeText}
@@ -419,12 +421,11 @@ export function Step2Card({
                   ) : null}
 
                   <label className="flex items-center justify-between text-xs">
-                    <span>Numero de miembro</span>
+                    <span>Número de miembro</span>
                     <input
                       type="checkbox"
                       checked={s.showMemberNum}
                       onChange={() => setBuilderState('showMemberNum', !s.showMemberNum)}
-                      disabled={!canUse(tier, 'basic')}
                     />
                   </label>
                 </div>
@@ -497,25 +498,10 @@ export function Step2Card({
           </div>
 
           <div className="p-4">
-            <p className="mb-3 text-[10px] uppercase tracking-[0.12em] text-white/45">Tier de prueba</p>
-            <div className="grid grid-cols-3 gap-2">
-              {(['free', 'basic', 'elite'] as Tier[]).map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  className={`rounded-full border px-2 py-1 text-[10px] uppercase tracking-[0.08em] ${
-                    tier === t ? 'border-[#E8341A] bg-[#E8341A] text-white' : 'border-white/15 text-white/70'
-                  }`}
-                  onClick={() => setTier(t)}
-                >
-                  {t}
-                </button>
-              ))}
-            </div>
             <button
               type="button"
               onClick={onBack}
-              className="mt-4 w-full rounded-md border border-white/15 px-3 py-2 text-xs text-white/80 hover:bg-white/10"
+              className="w-full rounded-md border border-white/15 px-3 py-2 text-xs text-white/80 hover:bg-white/10"
             >
               Volver al paso anterior
             </button>

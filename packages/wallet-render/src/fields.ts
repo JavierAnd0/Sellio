@@ -21,12 +21,26 @@ export interface FieldsInput {
   pointsForReward: number;
   rewardDescription: string | null;
   customerName: string | null;
+  /** Número de miembro del cliente; null o ausente si la tarjeta no lo muestra. */
+  memberNumber?: number | null;
+  /** Distintivo del diseño ("Cliente VIP"); va como etiqueta del titular. */
+  badge?: string | null;
 }
 
 export const DEFAULT_HOLDER = 'Cliente Sellio';
 export const READY_LABEL = '¡PREMIO LISTO!';
 export const READY_VALUE = 'Reclámalo en tu próxima visita';
 /** Texto bajo el QR (altText del código de barras): "sellos" o "puntos" según la tarjeta. */
+/** "N.º 42". */
+export function formatMemberNumber(n: number): string {
+  return `N.º ${Math.max(0, Math.floor(n))}`;
+}
+
+/** Etiqueta del titular: el distintivo si la tarjeta tiene uno; si no, "TITULAR". */
+export function holderLabel(badge: string | null | undefined): string {
+  return badge?.trim() ? badge.trim().toLocaleUpperCase('es-CO') : 'TITULAR';
+}
+
 export function barcodeAltText(cardType: WalletCardType): string {
   return `Escanea para sumar ${cardType === 'stamps' ? 'sellos' : 'puntos'}`;
 }
@@ -63,24 +77,34 @@ export function buildFrontFields(input: FieldsInput): StoreCardFrontFields {
     { key: 'reward', label: 'PREMIO', value: reward },
     {
       key: 'holder',
-      label: 'TITULAR',
+      label: holderLabel(input.badge),
       value: holder,
       textAlignment: 'PKTextAlignmentRight',
     },
   ];
 
+  const secondaryFields: PassField[] = [progress];
+  if (input.memberNumber != null) {
+    secondaryFields.push({
+      key: 'member',
+      label: 'MIEMBRO',
+      value: formatMemberNumber(input.memberNumber),
+      textAlignment: 'PKTextAlignmentRight',
+    });
+  }
+
   if (input.cardType === 'stamps') {
     return {
       headerFields: [{ key: 'count', label: 'SELLOS', value: `${earned} / ${total}` }],
       primaryFields: [],
-      secondaryFields: [progress],
+      secondaryFields,
       auxiliaryFields,
     };
   }
   return {
     headerFields: [],
     primaryFields: [{ key: 'points', label: 'PUNTOS', value: `${points} / ${total}` }],
-    secondaryFields: [progress],
+    secondaryFields,
     auxiliaryFields,
   };
 }

@@ -5,6 +5,8 @@ const FOOTER_LINKS = [
   { label: 'Precios', href: '#precios' },
   { label: 'Iniciar sesión', href: '/login' },
   { label: 'Crear cuenta', href: '/register' },
+  { label: 'Términos', href: '/terms' },
+  { label: 'Privacidad', href: '/privacy' },
 ];
 
 export default function LandingFooter() {

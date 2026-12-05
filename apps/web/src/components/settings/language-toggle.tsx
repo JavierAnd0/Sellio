@@ -6,8 +6,8 @@ import { useTransition } from 'react';
 import { setLocaleAction } from '@/actions/locale/set-locale.action';
 
 const LOCALES = [
-  { value: 'es', flag: '🇨🇴', label: 'Español' },
-  { value: 'en', flag: '🇺🇸', label: 'English' },
+  { value: 'es', label: 'Español' },
+  { value: 'en', label: 'English' },
 ] as const;
 
 export function LanguageToggle() {
@@ -27,22 +27,22 @@ export function LanguageToggle() {
     <div className="flex items-center justify-between py-3">
       <span className="text-base text-fg">{t('language')}</span>
       <div className="flex items-center gap-0.5 rounded-xl bg-surface-2 p-1">
-        {LOCALES.map(({ value, flag, label }) => (
+        {LOCALES.map(({ value, label }) => (
           <button
             key={value}
             type="button"
-            title={label}
+            lang={value}
+            aria-pressed={locale === value}
             disabled={isPending}
             onClick={() => select(value)}
             className={[
-              'flex items-center gap-1.5 rounded-lg px-3 h-8 text-xs font-semibold transition-all',
+              'h-9 rounded-lg px-3.5 text-sm font-semibold transition-colors disabled:opacity-60',
               locale === value
-                ? 'bg-surface-2 dark:bg-surface text-fg'
+                ? 'bg-bg text-fg shadow-[0_1px_2px_rgb(0_0_0/0.12)]'
                 : 'text-muted hover:text-fg',
             ].join(' ')}
           >
-            <span>{flag}</span>
-            <span>{label}</span>
+            {label}
           </button>
         ))}
       </div>

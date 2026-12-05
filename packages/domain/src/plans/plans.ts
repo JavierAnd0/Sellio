@@ -11,6 +11,19 @@ export type PlanId = 'free' | 'basic' | 'elite' | 'enterprise';
 export type PlanTier = PlanId;
 
 /** Tarjetas que permite cada plan (null = sin límite). Se rige por el plan, no por el tier: la prueba también tiene 1. */
+/**
+ * Precio mensual en pesos colombianos. Es la única fuente: lo que se cobra
+ * (packages/payments, Wompi) y lo que se muestra (web) salen de aquí.
+ */
+export const PLAN_PRICE_COP = { free: 0, basic: 35_000, elite: 95_000 } as const;
+
+export type PaidPlanId = 'basic' | 'elite';
+
+/** Monto para el cobro, en centavos (así lo pide Wompi). */
+export function planAmountInCents(plan: PaidPlanId): number {
+  return PLAN_PRICE_COP[plan] * 100;
+}
+
 export const PLAN_CARD_LIMIT: Record<PlanId, number | null> = {
   free: 1,
   basic: 3,

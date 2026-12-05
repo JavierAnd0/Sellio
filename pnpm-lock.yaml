@@ -257,6 +257,9 @@ importers:
       '@sellio/domain':
         specifier: workspace:*
         version: link:../domain
+      '@sellio/wallet-render':
+        specifier: workspace:*
+        version: link:../wallet-render
       '@supabase/ssr':
         specifier: ^0.10.2
         version: 0.10.2(@supabase/supabase-js@2.103.3)
@@ -350,6 +353,9 @@ importers:
       '@apple/app-store-server-library':
         specifier: ^3.1.0
         version: 3.1.0
+      '@sellio/domain':
+        specifier: workspace:*
+        version: link:../domain
       zod:
         specifier: ^3.23.8
         version: 3.25.76

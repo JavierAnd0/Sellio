@@ -3,7 +3,7 @@
  * apps/cards); aquí se reexportan para la web y se arman los textos de venta.
  * No repitas números: usa estas constantes.
  */
-import { PLAN_CARD_LIMIT, PLAN_CUSTOMER_LIMIT, type PlanId } from '@sellio/domain';
+import { PLAN_CARD_LIMIT, PLAN_CUSTOMER_LIMIT, PLAN_PRICE_COP, type PlanId } from '@sellio/domain';
 
 import { TRIAL_DAYS } from './trial';
 
@@ -27,6 +27,23 @@ export {
 } from '@sellio/domain';
 
 const n = (value: number) => value.toLocaleString('es-CO');
+
+/** "35.000" (sin signo, para tipografía grande). */
+export function formatPlanPrice(plan: keyof typeof PLAN_PRICE_COP): string {
+  return n(PLAN_PRICE_COP[plan]);
+}
+
+export const BILLING_PATH = '/app/settings/billing';
+
+/**
+ * Aviso cuando una opción del diseño es de un plan superior. Si acepta, abre
+ * Facturación en otra pestaña: el diseño a medio hacer no se pierde.
+ */
+export function askToUpgrade(required: 'basic' | 'elite'): void {
+  const name = required === 'basic' ? 'Basic' : 'Elite';
+  const ok = window.confirm(`Esta opción es del plan ${name} ($${formatPlanPrice(required)} COP al mes). ¿Ver los planes?`);
+  if (ok) window.open(BILLING_PATH, '_blank', 'noopener');
+}
 
 /** Nombre del plan para el comerciante. */
 export const PLAN_LABEL: Record<PlanId, string> = {
@@ -54,7 +71,7 @@ function customersLine(plan: PlanId): string {
  * inicio con estadísticas para todos, estadísticas avanzadas y campañas en Elite.
  */
 export const PLAN_FEATURES: Record<'free' | 'basic' | 'elite', string[]> = {
-  free: [cardsLine('free'), customersLine('free'), 'Apple Wallet y Google Wallet', '"Hecho con Sellio" en la tarjeta'],
+  free: [cardsLine('free'), customersLine('free'), 'Apple Wallet y Google Wallet', '“Hecho con Sellio” en la tarjeta'],
   basic: [cardsLine('basic'), customersLine('basic'), 'Más diseños para tu tarjeta', 'Estadísticas del panel', 'Sin la marca Sellio'],
   elite: [
     cardsLine('elite'),
