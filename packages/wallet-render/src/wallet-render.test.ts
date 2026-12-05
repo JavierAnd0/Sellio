@@ -6,6 +6,7 @@ import {
   READY_LABEL,
   STAMP_ICON_NODES,
   STRIP_PT,
+  barcodeAltText,
   buildFrontFields,
   buildStripSvg,
   contrastRatio,
@@ -301,5 +302,12 @@ describe('walletBusinessName', () => {
     expect(walletBusinessName({ businessName: 'Amazonía açaí bowls' }, 'Amazonia SAS')).toBe('Amazonía açaí bowls');
     expect(walletBusinessName({ businessName: 'Tu Negocio' }, 'Amazonia SAS')).toBe('Amazonia SAS');
     expect(walletBusinessName(null, null)).toBe('Sellio');
+  });
+});
+
+describe('barcodeAltText', () => {
+  it('says stamps or points to match the card', () => {
+    expect(barcodeAltText('stamps')).toBe('Escanea para sumar sellos');
+    expect(barcodeAltText('points')).toBe('Escanea para sumar puntos');
   });
 });

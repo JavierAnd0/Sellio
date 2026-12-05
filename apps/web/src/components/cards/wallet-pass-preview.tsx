@@ -4,8 +4,9 @@ import React, { useMemo } from 'react';
 import QRCode from 'qrcode';
 
 import {
-  BARCODE_ALT_TEXT,
+  LOGO_BOX_PT,
   STRIP_PT,
+  barcodeAltText,
   buildFrontFields,
   buildStripSvg,
   isAllowedLogoUrl,
@@ -165,7 +166,12 @@ export function WalletPassPreview({
           <img
             src={logo}
             alt=""
-            style={{ maxHeight: 32 * k, maxWidth: 110 * k, objectFit: 'contain', flexShrink: 0 }}
+            style={{
+              maxHeight: LOGO_BOX_PT.height * k,
+              maxWidth: LOGO_BOX_PT.width * k,
+              objectFit: 'contain',
+              flexShrink: 0,
+            }}
           />
         ) : null}
         <div
@@ -237,7 +243,9 @@ export function WalletPassPreview({
           >
             <path d={qr.d} fill="#000" />
           </svg>
-          <div style={{ fontSize: 9 * k, color: '#000', marginTop: 2 * k, fontFamily: SF }}>{BARCODE_ALT_TEXT}</div>
+          <div style={{ fontSize: 9 * k, color: '#000', marginTop: 2 * k, fontFamily: SF }}>
+            {barcodeAltText(wallet.cardType)}
+          </div>
         </div>
       </div>
     </div>

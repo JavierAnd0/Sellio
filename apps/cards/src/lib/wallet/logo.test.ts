@@ -66,6 +66,14 @@ describe('fetchLogo', () => {
       }),
     ).toBeNull();
     expect(await fetchLogo(OK_URL, { ...opts, fetchImpl: async () => png(101) })).toBeNull();
+    // Sin Content-Type, o SVG: no se acepta (solo raster).
+    expect(await fetchLogo(OK_URL, { ...opts, fetchImpl: async () => new Response(new Uint8Array(10)) })).toBeNull();
+    expect(
+      await fetchLogo(OK_URL, {
+        ...opts,
+        fetchImpl: async () => new Response('<svg/>', { headers: { 'content-type': 'image/svg+xml' } }),
+      }),
+    ).toBeNull();
     expect(
       await fetchLogo(OK_URL, {
         ...opts,
@@ -79,6 +87,13 @@ describe('fetchLogo', () => {
 });
 
 describe('renderLogoImages', () => {
+  it('rejects SVG logos even when the bytes are a valid image', async () => {
+    const svg = Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>',
+    );
+    expect(await renderLogoImages(svg)).toBeNull();
+  });
+
   it('returns null for bytes that are not an image', async () => {
     expect(await renderLogoImages(Buffer.from('garbage'))).toBeNull();
   });

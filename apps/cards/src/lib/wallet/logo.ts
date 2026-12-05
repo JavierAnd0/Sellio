@@ -1,8 +1,8 @@
 import sharp from 'sharp';
 
-import { isAllowedLogoUrl } from '@sellio/wallet-render';
+import { LOGO_BOX_PT, isAllowedLogoUrl } from '@sellio/wallet-render';
 
-export { isAllowedLogoUrl };
+export { LOGO_BOX_PT, isAllowedLogoUrl };
 
 /**
  * Logo del comercio para el pase. Solo se descarga de Supabase Storage del
@@ -13,8 +13,11 @@ export { isAllowedLogoUrl };
 
 export const LOGO_TIMEOUT_MS = 3000;
 export const LOGO_MAX_BYTES = 2 * 1024 * 1024;
-/** Caja del logo en puntos (Apple: ~160×50 máx.). */
-export const LOGO_BOX_PT = { width: 160, height: 50 } as const;
+/** Un logo nunca necesita más: limita la memoria de la decodificación (bombas de descompresión). */
+export const LOGO_MAX_PIXELS = 16_000_000;
+/** Solo formatos raster: nada de SVG (librsvg parsearía XML arbitrario en el servidor). */
+const RASTER_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
+const RASTER_FORMATS = ['png', 'jpeg', 'webp', 'gif'];
 /** Lado de icon.png en puntos. */
 export const ICON_PT = 29;
 
@@ -56,11 +59,11 @@ export async function fetchLogo(url: string | null | undefined, opts: FetchLogoO
     const res = await doFetch(url!, {
       redirect: 'error',
       signal: AbortSignal.timeout(opts.timeoutMs ?? LOGO_TIMEOUT_MS),
-      headers: { accept: 'image/png,image/jpeg,image/webp,image/*;q=0.8' },
+      headers: { accept: RASTER_TYPES.join(',') },
     });
     if (!res.ok) return null;
-    const type = res.headers.get('content-type') ?? '';
-    if (type && !type.startsWith('image/')) return null;
+    const type = (res.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
+    if (!RASTER_TYPES.includes(type)) return null;
     return await readCapped(res, opts.maxBytes ?? LOGO_MAX_BYTES);
   } catch {
     return null;
@@ -74,47 +77,46 @@ export interface LogoImages {
   icon: Record<string, Buffer> | null;
 }
 
-/** Convierte el logo a PNG dentro de la caja de Apple, sin deformarlo. null si no es una imagen válida. */
+const SCALES = [
+  ['', 1],
+  ['@2x', 2],
+  ['@3x', 3],
+] as const;
+
+/**
+ * Convierte el logo a PNG dentro de la caja de Apple, sin deformarlo. null si
+ * no es una imagen raster válida. Se decodifica el original una sola vez (a la
+ * caja @3x) y los demás tamaños salen de esa copia pequeña.
+ */
 export async function renderLogoImages(input: Buffer): Promise<LogoImages | null> {
   try {
-    // limitInputPixels: no decodificar imágenes gigantes (bombas de descompresión).
-    const meta = await sharp(input, {
-      limitInputPixels: 25_000_000,
-    }).metadata();
-    if (!meta.width || !meta.height) return null;
+    const meta = await sharp(input, { limitInputPixels: LOGO_MAX_PIXELS }).metadata();
+    if (!meta.width || !meta.height || !RASTER_FORMATS.includes(meta.format ?? '')) return null;
+
+    const base = await sharp(input, { limitInputPixels: LOGO_MAX_PIXELS })
+      .resize(LOGO_BOX_PT.width * 3, LOGO_BOX_PT.height * 3, { fit: 'inside' })
+      .png()
+      .toBuffer();
+
     const logo: Record<string, Buffer> = {};
-    for (const [suffix, scale] of [
-      ['', 1],
-      ['@2x', 2],
-      ['@3x', 3],
-    ] as const) {
-      logo[`logo${suffix}.png`] = await sharp(input, {
-        limitInputPixels: 25_000_000,
-      })
-        .resize(LOGO_BOX_PT.width * scale, LOGO_BOX_PT.height * scale, {
-          fit: 'inside',
-          withoutEnlargement: false,
-        })
-        .png()
-        .toBuffer();
+    for (const [suffix, scale] of SCALES) {
+      logo[`logo${suffix}.png`] =
+        scale === 3
+          ? base
+          : await sharp(base)
+              .resize(LOGO_BOX_PT.width * scale, LOGO_BOX_PT.height * scale, { fit: 'inside' })
+              .png()
+              .toBuffer();
     }
+
     const aspect = meta.width / meta.height;
     let icon: Record<string, Buffer> | null = null;
     if (aspect >= 0.8 && aspect <= 1.25) {
       icon = {};
-      for (const [suffix, scale] of [
-        ['', 1],
-        ['@2x', 2],
-        ['@3x', 3],
-      ] as const) {
+      for (const [suffix, scale] of SCALES) {
         const side = ICON_PT * scale;
-        icon[`icon${suffix}.png`] = await sharp(input, {
-          limitInputPixels: 25_000_000,
-        })
-          .resize(side, side, {
-            fit: 'contain',
-            background: { r: 255, g: 255, b: 255, alpha: 0 },
-          })
+        icon[`icon${suffix}.png`] = await sharp(base)
+          .resize(side, side, { fit: 'contain', background: { r: 255, g: 255, b: 255, alpha: 0 } })
           .png()
           .toBuffer();
       }

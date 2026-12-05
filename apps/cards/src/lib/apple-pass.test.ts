@@ -71,6 +71,7 @@ describe('buildPassJson', () => {
   it('shows the business name as logoText and keeps the check-in QR', () => {
     const json = buildPassJson(base, env);
     expect(json.logoText).toBe('Café Sellio');
+    expect(json.barcodes[0]?.altText).toBe('Escanea para sumar sellos');
     expect(json.barcodes[0]).toMatchObject({
       format: 'PKBarcodeFormatQR',
       message: expect.stringContaining('/check-in/cafe-sellio'),
@@ -107,6 +108,7 @@ describe('buildPassJson', () => {
       env,
     );
     expect(json.storeCard.primaryFields).toEqual([{ key: 'points', label: 'PUNTOS', value: '70 / 100' }]);
+    expect(json.barcodes[0]?.altText).toBe('Escanea para sumar puntos');
   });
 
   it('uses the palette chosen in the builder for the pass colors', () => {

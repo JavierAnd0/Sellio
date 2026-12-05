@@ -2016,7 +2016,7 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14, flexShrink: 0 }}>
                 <WalletPassPreview {...walletPreview} width={340} />
                 <div style={{ maxWidth: 340, fontSize: 10, lineHeight: 1.5, color: 'var(--cb-subtle)', textAlign: 'center' }}>
-                  Apple Wallet usa un formato fijo: llegan tu color, tu ícono de sello, el nombre y el logo del negocio. Ejemplo con {sampleProgress(pointsForReward)} de {Math.max(1, pointsForReward)} {s.cardType === 'stamps' ? 'sellos' : 'puntos'}.
+                  Apple Wallet usa un formato fijo: llegan tu color, {s.cardType === 'stamps' ? 'tu ícono de sello, ' : ''}el nombre y el logo del negocio. Ejemplo con {sampleProgress(pointsForReward)} de {Math.max(1, pointsForReward)} {s.cardType === 'stamps' ? 'sellos' : 'puntos'}.
                 </div>
               </div>
             )}

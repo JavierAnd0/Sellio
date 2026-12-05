@@ -11,7 +11,12 @@ export const MAX_STAMPS_PER_ROW = 6;
 /** Opacidad de los sellos que faltan (como en los pases de referencia). */
 export const FADED_OPACITY = 0.3;
 
-const PAD_X = 22;
+/**
+ * Margen lateral amplio: Apple documenta 375×123 pt para la franja del storeCard,
+ * pero si algún iOS la llena a 375×144 recorta ~32 pt por lado. Con 34 pt los
+ * sellos y la barra sobreviven a cualquiera de las dos medidas.
+ */
+const PAD_X = 34;
 const PAD_Y = 14;
 const MAX_STAMP = 58;
 
