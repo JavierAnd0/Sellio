@@ -19,6 +19,11 @@ export interface PreviewPayload {
   orgName?: string | null;
   /** organizations.logo_url; el pase solo lo usa si es del Storage del proyecto, y la vista previa igual. */
   logoUrl?: string | null;
+  /**
+   * Si viene, la página avisa `rendered:<renderId>` cuando ese payload ya está
+   * pintado (la app toma miniaturas con `takeSnapshot`). Apps viejas no lo mandan.
+   */
+  renderId?: string;
 }
 
 declare global {
@@ -76,6 +81,20 @@ export function PreviewClient() {
     const id = requestAnimationFrame(() => window.webkit?.messageHandlers?.sellioPreview?.postMessage('ready'));
     return () => cancelAnimationFrame(id);
   }, [hasPayload]);
+
+  // Cada payload con renderId: dos frames después de pintarlo (la imagen ya está en pantalla).
+  const renderId = payload?.renderId;
+  useEffect(() => {
+    if (!renderId) return;
+    let second = 0;
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => window.webkit?.messageHandlers?.sellioPreview?.postMessage(`rendered:${renderId}`));
+    });
+    return () => {
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+    };
+  }, [payload, renderId]);
 
   return (
     <>
