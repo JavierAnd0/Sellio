@@ -35,7 +35,7 @@ export function HomeView({ org, role, cards, data, banner }: HomeViewProps) {
   const posterHref = cards.length === 1 && activeCard ? `/app/cards/${activeCard.id}/qr-poster` : '/app/cards';
 
   const steps: Step[] = [
-    { label: 'Crea tu tarjeta de puntos', href: '/app/cards/new', done: hasCards },
+    { label: 'Crea tu tarjeta', href: '/app/cards/new', done: hasCards },
     {
       label: 'Pon el QR en el mostrador',
       hint: 'Se marca cuando se registre tu primer cliente.',
@@ -55,7 +55,6 @@ export function HomeView({ org, role, cards, data, banner }: HomeViewProps) {
     },
   ];
   const stepsDone = steps.filter((s) => s.done).length;
-  const onboardingOpen = stepsDone < steps.length;
   const cardNameById = new Map(cards.map((c) => [c.id, c.name]));
 
   return (
@@ -122,15 +121,14 @@ export function HomeView({ org, role, cards, data, banner }: HomeViewProps) {
         </section>
       )}
 
+      {/* Con tarjeta ya no hay lista de pasos: la caja está arriba y el póster en el encabezado. */}
       {hasCards && (
-        <div className={`grid gap-4 ${onboardingOpen ? 'md:grid-cols-2' : ''}`}>
-          {onboardingOpen && <Onboarding steps={steps} done={stepsDone} />}
-          <Recent
-            items={data.recent}
-            cardName={cards.length > 1 ? (id) => cardNameById.get(id) : undefined}
-            timeZone={org.timezone}
-          />
-        </div>
+        <Recent
+          items={data.recent}
+          cardName={cards.length > 1 ? (id) => cardNameById.get(id) : undefined}
+          timeZone={org.timezone}
+          posterHref={data.totalCustomers === 0 ? posterHref : null}
+        />
       )}
 
       {/* La encuesta la responde el dueño (RLS de nps_responses). */}
@@ -184,7 +182,7 @@ function Onboarding({ steps, done, primary = false }: { steps: Step[]; done: num
     <section id="tour-checklist" aria-labelledby="steps-heading" className={panel}>
       <div className="flex items-baseline justify-between gap-4">
         <h2 id="steps-heading" className="font-display text-lg font-extrabold tracking-tight text-fg md:text-2xl">
-          {primary ? 'Empieza tu programa de puntos' : 'Primeros pasos'}
+          {primary ? 'Empieza tu programa' : 'Primeros pasos'}
         </h2>
         <p className="shrink-0 text-sm font-semibold tabular-nums text-muted">
           {done} de {steps.length}
@@ -284,10 +282,13 @@ function Recent({
   items,
   cardName,
   timeZone,
+  posterHref,
 }: {
   items: RecentMovement[] | null;
   cardName?: (cardId: string) => string | undefined;
   timeZone: string | null;
+  /** Sin clientes todavía: el siguiente paso real es poner el QR. */
+  posterHref: string | null;
 }) {
   return (
     <section id="tour-activity" aria-labelledby="recent-heading" className={panel}>
@@ -300,7 +301,16 @@ function Recent({
         </p>
       ) : items.length === 0 ? (
         <p className="mt-3 max-w-prose text-pretty text-sm text-muted">
-          Aún no hay movimientos. Cuando sumes o canjees puntos, aparecen aquí.
+          {posterHref ? (
+            <>
+              Todavía no tienes clientes. Imprime el póster, ponlo en el mostrador y aquí verás cada visita.{' '}
+              <Link href={posterHref} className={`font-semibold text-fg underline underline-offset-2 ${focusRing}`}>
+                Ver el póster QR
+              </Link>
+            </>
+          ) : (
+            'Aún no hay movimientos. Cuando sumes o canjees, aparecen aquí.'
+          )}
         </p>
       ) : (
         <ul className="mt-3 flex flex-col">

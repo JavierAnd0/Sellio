@@ -38,11 +38,6 @@ const ALL_STEPS = (orgName: string): TourStep[] => [
     body: 'Visitas de hoy, puntos sumados en la última semana y cuántos clientes volvieron dos veces o más en el último mes.',
   },
   {
-    selector: '#tour-checklist',
-    title: 'Primeros pasos',
-    body: 'Lo que falta para tener el programa andando. Cada paso se marca solo cuando lo completas.',
-  },
-  {
     selector: '#tour-activity',
     title: 'Últimos movimientos',
     body: 'Lo último que pasó en la caja. Toca un movimiento y la caja busca a ese cliente.',
