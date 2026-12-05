@@ -205,6 +205,7 @@ export interface Database {
           points_per_checkin: number;
           points_for_reward: number;
           reward_description: string;
+          reward_tiers: Json;
           max_members: number | null;
           design: Json;
           active: boolean;
@@ -219,6 +220,7 @@ export interface Database {
           points_per_checkin?: number;
           points_for_reward: number;
           reward_description: string;
+          reward_tiers?: Json;
           max_members?: number | null;
           design?: Json;
           active?: boolean;
@@ -233,6 +235,7 @@ export interface Database {
           points_per_checkin?: number;
           points_for_reward?: number;
           reward_description?: string;
+          reward_tiers?: Json;
           max_members?: number | null;
           design?: Json;
           active?: boolean;

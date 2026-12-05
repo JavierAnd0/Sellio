@@ -92,6 +92,8 @@ export default async function CardCustomersPage({ params, searchParams }: Custom
         pointsPerCheckin={card.pointsPerCheckin}
         pointsForReward={card.pointsForReward}
         rewardDescription={card.rewardDescription}
+        rewardTiers={card.rewardTiers}
+        cardType={card.design.cardType === 'points' ? 'points' : 'stamps'}
         initialSearch={initialSearch}
         canDelete={canImport}
       />

@@ -1,13 +1,21 @@
 import { PKPass } from 'passkit-generator';
 
 import { createAdminClient } from '@sellio/db/admin';
-import { SELLIO_BRAND_TEXT, SELLIO_LANDING_URL, effectiveTier, showsSellioBrand, type PlanId } from '@sellio/domain';
+import {
+  SELLIO_BRAND_TEXT,
+  SELLIO_LANDING_URL,
+  effectiveTier,
+  parseRewardTiers,
+  showsSellioBrand,
+  type PlanId,
+} from '@sellio/domain';
 import { extractPemFromP12 } from '@sellio/db/apple-wallet';
 import { getLatestCampaignForCard, type CampaignMessage } from '@sellio/db/wallet-campaigns';
 import {
   barcodeAltText,
   buildFrontFields,
   hexToRgbString,
+  rewardsListText,
   resolveWalletDesign,
   walletBusinessName,
   walletExtras,
@@ -57,6 +65,8 @@ export interface PassData {
   cardName: string | null;
   pointsForReward: number | null;
   rewardDescription: string | null;
+  /** Premios además del base (cards.reward_tiers). */
+  rewardTiers: { points: number; description: string }[];
   /** Color del comercio: el de la paleta 'coral' (el diseño puede elegir otro). */
   primaryColorHex: string;
   /** Diseño guardado por el builder (cards.design). */
@@ -79,7 +89,7 @@ export async function loadPassData(slug: string): Promise<PassData | null> {
     .from('memberships')
     .select(
       `slug, points, member_number,
-       cards ( id, org_id, name, points_for_reward, reward_description, design,
+       cards ( id, org_id, name, points_for_reward, reward_description, reward_tiers, design,
          organizations ( name, slug, primary_color, logo_url, plan, trial_ends_at ) ),
        customers ( name )`,
     )
@@ -94,6 +104,7 @@ export async function loadPassData(slug: string): Promise<PassData | null> {
     name: string;
     points_for_reward: number;
     reward_description: string;
+    reward_tiers: unknown;
     design: Record<string, unknown> | null;
     organizations: {
       name: string;
@@ -115,6 +126,7 @@ export async function loadPassData(slug: string): Promise<PassData | null> {
     cardName: card?.name ?? null,
     pointsForReward: card?.points_for_reward ?? null,
     rewardDescription: card?.reward_description ?? null,
+    rewardTiers: parseRewardTiers(card?.reward_tiers),
     primaryColorHex: designColor ?? org?.primary_color ?? '#E8341A',
     design: card?.design ?? null,
     orgName: org?.name ?? null,
@@ -173,6 +185,11 @@ export function buildPassJson(data: PassData, env: Pick<AppleWalletEnv, 'passTyp
     },
     { key: 'link', label: 'Ver mi tarjeta online', value: cardUrl },
   );
+  const rewards = rewardsListText(
+    { points: data.pointsForReward ?? 1, description: data.rewardDescription },
+    data.rewardTiers,
+  );
+  if (rewards) backFields.splice(data.campaign ? 1 : 0, 0, { key: 'rewards', label: 'Premios', value: rewards });
   if (data.showSellioBrand) {
     // iOS convierte la URL del reverso en enlace.
     backFields.push({ key: 'sellio', label: SELLIO_BRAND_TEXT, value: SELLIO_LANDING_URL });

@@ -1,3 +1,5 @@
+import type { RewardTier } from '../../points/rewards';
+
 import type { Card } from './card.entity';
 
 export interface CreateCardInput {
@@ -7,6 +9,7 @@ export interface CreateCardInput {
   pointsPerCheckin: number;
   pointsForReward: number;
   rewardDescription: string;
+  rewardTiers?: RewardTier[];
   maxMembers?: number | null;
   design?: Record<string, unknown>;
 }
@@ -17,6 +20,7 @@ export interface UpdateCardInput {
   pointsPerCheckin?: number;
   pointsForReward?: number;
   rewardDescription?: string;
+  rewardTiers?: RewardTier[];
   maxMembers?: number | null;
   design?: Record<string, unknown>;
   active?: boolean;
