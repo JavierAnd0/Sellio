@@ -28,6 +28,8 @@ const nextConfig = {
     serverActions: {
       bodySizeLimit: '2mb',
     },
+    // unauthorized() / forbidden(): /embed/qr-poster responde 401/403 de verdad (la app lo distingue).
+    authInterrupts: true,
   },
   async headers() {
     return [
