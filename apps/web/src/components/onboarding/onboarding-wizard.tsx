@@ -2,6 +2,8 @@
 
 import { useState } from 'react';
 
+import type { Tier } from '@/components/cards/card-renderer';
+
 import { PALETTES, type Palette } from './palettes';
 import { CardPreviewLive } from './card-preview-live';
 import { Step1Business } from './step1-business';
@@ -10,6 +12,9 @@ import { Step3Done } from './step3-done';
 
 interface OnboardingWizardProps {
   orgName: string;
+  /** Plan efectivo: Elite durante la prueba. */
+  tier: Tier;
+  trialDaysLeft: number | null;
 }
 
 type Direction = 'forward' | 'back';
@@ -25,7 +30,7 @@ interface WizardState {
 
 const STEP_LABELS = ['Negocio', 'Tarjeta', 'Listo'];
 
-export function OnboardingWizard({ orgName }: OnboardingWizardProps) {
+export function OnboardingWizard({ orgName, tier, trialDaysLeft }: OnboardingWizardProps) {
   const [state, setState] = useState<WizardState>({
     step: 0,
     direction: 'forward',
@@ -71,6 +76,8 @@ export function OnboardingWizard({ orgName }: OnboardingWizardProps) {
           palette={state.palette}
           cardName={state.cardName}
           businessName={state.businessName}
+          tier={tier}
+          trialDaysLeft={trialDaysLeft}
           onNext={handleStep2Next}
           onBack={() => goToStep(0, 'back')}
           onPaletteChange={(p) => setState((prev) => ({ ...prev, palette: p }))}
