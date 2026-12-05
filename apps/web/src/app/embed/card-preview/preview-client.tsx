@@ -85,7 +85,7 @@ export function PreviewClient() {
               design={payload.design}
               merchantPrimary={payload.primaryColor}
               orgName={payload.orgName ?? null}
-              pointsForReward={payload.pointsForReward ?? 10}
+              pointsForReward={payload.pointsForReward ?? (Number(payload.design.pointsForReward) || 10)}
               rewardDescription={payload.rewardDescription ?? ''}
               width={walletWidth}
             />
