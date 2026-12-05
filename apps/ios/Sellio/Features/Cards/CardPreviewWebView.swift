@@ -14,6 +14,9 @@ struct PreviewPayload: Encodable, Equatable {
     /// El pase de Wallet los muestra ("Te faltan N para tu premio"); no son parte del diseño.
     var pointsForReward: Int?
     var rewardDescription: String?
+    /// Lo que el pase usa para logoText y logo.png: sin esto la vista Wallet mostraría "Tu Negocio" y sin logo.
+    var orgName: String?
+    var logoUrl: String?
 }
 
 /// La vista previa real de la tarjeta: la misma que pinta la web, en un `WKWebView` transparente.
@@ -170,6 +173,11 @@ struct CardPreview: View {
     let cardType: BuilderDraft.CardType
     var pointsForReward: Int?
     var rewardDescription: String?
+    var orgName: String?
+    var logoUrl: String?
+
+    /// Alto del selector Tarjeta/Wallet con su espacio: se suma al de la vista previa.
+    static let pickerHeight: CGFloat = 48
 
     @State private var side: PreviewPayload.Side = .front
     @State private var view: PreviewPayload.View = .card
@@ -195,7 +203,8 @@ struct CardPreview: View {
     private var payload: PreviewPayload {
         PreviewPayload(
             design: design, primaryColor: primaryColor, side: view == .wallet ? .front : side, view: view,
-            pointsForReward: pointsForReward, rewardDescription: rewardDescription
+            pointsForReward: pointsForReward, rewardDescription: rewardDescription,
+            orgName: orgName, logoUrl: logoUrl
         )
     }
 

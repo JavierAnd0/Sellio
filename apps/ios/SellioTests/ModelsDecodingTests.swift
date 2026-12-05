@@ -14,6 +14,7 @@ import Testing
         #expect(me.billing.cancelAtPeriodEnd == false)
         #expect(me.user.fullName == "Camila Rojas")
         #expect(me.org.slug == "cafe-aurora")
+        #expect(me.org.logoUrl == nil)
         #expect(me.trialDaysLeft == nil)
         #expect(me.trialExpired == false)
         let end = try #require(me.billing.currentPeriodEnd)
@@ -26,7 +27,14 @@ import Testing
         let json = ##"{"user":{"id":"u","email":"a@b.co","fullName":null},"org":{"id":"o","name":"N","slug":"n","primaryColor":"#000000"},"role":"owner","plan":"elite","tier":"elite","trialDaysLeft":null,"trialExpired":false,"limits":{"cards":null,"customers":null},"usage":{"cards":7,"customers":2400},"billing":{"provider":null,"status":null,"currentPeriodEnd":null,"managedIn":null}}"##
         let me = try JSONDecoder.sellio.decode(Me.self, from: Data(json.utf8))
         #expect(me.limits == PlanLimits(cards: nil, customers: nil))
-        #expect(me.usage == PlanUsage(cards: 7, customers: 2400))
+        #expect(me.usage == PlanUsage(cards: 7, customers: 2400))        // Servidor anterior: sin org.logoUrl.
+        #expect(me.org.logoUrl == nil)
+    }
+
+    @Test func decodesTheOrgLogoForTheWalletPreview() throws {
+        let json = ##"{"user":{"id":"u","email":"a@b.co","fullName":null},"org":{"id":"o","name":"N","slug":"n","primaryColor":"#000000","logoUrl":"https://proj.supabase.co/storage/v1/object/public/logos/n.png"},"role":"owner","plan":"elite","tier":"elite","trialDaysLeft":null,"trialExpired":false,"billing":{"provider":null,"status":null,"currentPeriodEnd":null,"managedIn":null}}"##
+        let me = try JSONDecoder.sellio.decode(Me.self, from: Data(json.utf8))
+        #expect(me.org.logoUrl == "https://proj.supabase.co/storage/v1/object/public/logos/n.png")
     }
 
     @Test func decodesOlderMeWithoutLimitsOrUsage() throws {

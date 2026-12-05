@@ -5,6 +5,8 @@ struct CardsListView: View {
     @State var model: CardsViewModel
     let tier: Tier
     let businessName: String
+    /// Para la vista "Wallet": el pase real lleva el nombre y el logo del negocio.
+    var logoUrl: String?
     let previewURL: URL
     let seePlans: () -> Void
 
@@ -32,7 +34,7 @@ struct CardsListView: View {
             .navigationDestination(item: $target) { target in
                 CardBuilderView(
                     model: model, editing: target.card, initialDraft: target.draft,
-                    tier: tier, previewURL: previewURL, seePlans: seePlans
+                    tier: tier, previewURL: previewURL, orgName: businessName, logoUrl: logoUrl, seePlans: seePlans
                 )
             }
         }

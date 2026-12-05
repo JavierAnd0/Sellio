@@ -7,6 +7,8 @@ struct CardBuilderView: View {
     let editing: Card?
     let tier: Tier
     let previewURL: URL
+    let orgName: String?
+    let logoUrl: String?
     let seePlans: () -> Void
 
     @State private var draft: BuilderDraft
@@ -17,11 +19,16 @@ struct CardBuilderView: View {
     @State private var confirmingDiscard = false
     @Environment(\.dismiss) private var dismiss
 
-    init(model: CardsViewModel, editing: Card?, initialDraft: BuilderDraft, tier: Tier, previewURL: URL, seePlans: @escaping () -> Void) {
+    init(
+        model: CardsViewModel, editing: Card?, initialDraft: BuilderDraft, tier: Tier, previewURL: URL,
+        orgName: String? = nil, logoUrl: String? = nil, seePlans: @escaping () -> Void
+    ) {
         self.model = model
         self.editing = editing
         self.tier = tier
         self.previewURL = previewURL
+        self.orgName = orgName
+        self.logoUrl = logoUrl
         self.seePlans = seePlans
         _draft = State(initialValue: initialDraft)
         _initial = State(initialValue: initialDraft)
@@ -99,9 +106,12 @@ struct CardBuilderView: View {
                     title: draft.cardName,
                     cardType: draft.cardType,
                     pointsForReward: draft.pointsForReward,
-                    rewardDescription: draft.rewardDescription
+                    rewardDescription: draft.rewardDescription,
+                    orgName: orgName,
+                    logoUrl: logoUrl
                 )
-                .frame(height: proxy.size.height * 0.4)
+                // El selector Tarjeta/Wallet va aparte: la vista previa conserva el 40 % del alto.
+                .frame(height: proxy.size.height * 0.4 + CardPreview.pickerHeight)
 
                 Picker("Paso", selection: $step) {
                     Text("Básico").tag(BuilderStep.basic)

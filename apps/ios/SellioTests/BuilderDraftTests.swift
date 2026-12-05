@@ -216,9 +216,12 @@ extension BuilderDraft {
     @Test func walletViewSendsTheRewardDataTheEmbedNeeds() throws {
         let payload = PreviewPayload(
             design: ["cardType": .string("stamps")], primaryColor: "#E8341A", side: .front, view: .wallet,
-            pointsForReward: 10, rewardDescription: "Un café gratis"
+            pointsForReward: 10, rewardDescription: "Un café gratis",
+            orgName: "Café Aurora", logoUrl: "https://proj.supabase.co/storage/v1/object/public/logos/aurora.png"
         )
         let object = try json(payload)
+        #expect(object["orgName"] as? String == "Café Aurora")
+        #expect(object["logoUrl"] as? String == "https://proj.supabase.co/storage/v1/object/public/logos/aurora.png")
         #expect(object["view"] as? String == "wallet")
         #expect(object["pointsForReward"] as? Int == 10)
         #expect(object["rewardDescription"] as? String == "Un café gratis")
@@ -229,5 +232,7 @@ extension BuilderDraft {
         let object = try json(PreviewPayload(design: [:], primaryColor: "#E8341A", side: .back))
         #expect(object["view"] as? String == "card")
         #expect(object["pointsForReward"] == nil)
+        #expect(object["orgName"] == nil)
+        #expect(object["logoUrl"] == nil)
     }
 }
