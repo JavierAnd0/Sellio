@@ -12,14 +12,16 @@ describe('findLockedDesignChoice', () => {
   it('allows options within the tier', () => {
     expect(findLockedDesignChoice({ template: 'bold', font: 'montserrat' }, null, 'basic')).toBeNull();
   });
-  it('checks fonts, points styles, stamp shapes and stamp icons', () => {
-    expect(findLockedDesignChoice({ font: 'cinzel' }, null, 'basic')).toBe('Cinzel + Lato');
+  it('ignores the font: the pass always uses the system font', () => {
+    expect(findLockedDesignChoice({ font: 'cinzel' }, null, 'free')).toBeNull();
+  });
+  it('checks points styles, stamp shapes and stamp icons', () => {
     expect(findLockedDesignChoice({ pointsStyle: 'stars' }, null, 'basic')).toBe('Estrellas');
     expect(findLockedDesignChoice({ stampShape: 'hexagon' }, null, 'basic')).toBe('Hexágono');
     expect(findLockedDesignChoice({ stampIcon: 'custom' }, null, 'basic')).toBe('Imagen propia');
   });
   it('returns the first locked change and skips unchanged ones', () => {
-    expect(findLockedDesignChoice({ template: 'luxury', font: 'cinzel' }, { template: 'luxury' }, 'basic')).toBe('Cinzel + Lato');
+    expect(findLockedDesignChoice({ template: 'luxury', pointsStyle: 'stars' }, { template: 'luxury' }, 'basic')).toBe('Estrellas');
   });
   it('allows everything on elite and ignores unknown ids', () => {
     expect(findLockedDesignChoice({ template: 'luxury', font: 'cinzel' }, null, 'elite')).toBeNull();

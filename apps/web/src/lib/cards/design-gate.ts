@@ -1,5 +1,4 @@
 import {
-  FONTS,
   POINTS_STYLES,
   STAMP_ICON_CATALOG,
   STAMP_SHAPES,
@@ -16,7 +15,6 @@ interface GatedOption {
 // Por cada clave del diseño, id -> etiqueta y plan mínimo.
 const GATES: Array<{ key: string; options: Map<string, GatedOption> }> = [
   { key: 'template', options: new Map(TEMPLATES.map((o) => [o.id, { label: o.name, tier: o.tier }])) },
-  { key: 'font', options: new Map(FONTS.map((o) => [o.id, { label: o.name, tier: o.tier }])) },
   { key: 'pointsStyle', options: new Map(POINTS_STYLES.map((o) => [o.id, { label: o.label, tier: o.tier }])) },
   { key: 'stampShape', options: new Map(STAMP_SHAPES.map((o) => [o.id, { label: o.label, tier: o.tier }])) },
   { key: 'stampIcon', options: new Map(STAMP_ICON_CATALOG.map((o) => [o.id, { label: o.label, tier: o.tier }])) },

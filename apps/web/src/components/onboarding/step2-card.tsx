@@ -6,6 +6,7 @@ import { Alert, Button } from '@sellio/ui';
 
 import { createFirstCardAction } from '@/actions/onboarding/onboarding.actions';
 import type { Palette } from './palettes';
+import { WALLET_FONT } from '@/components/cards/builder-catalog';
 
 interface Step2CardProps {
   palette: Palette;
@@ -27,14 +28,6 @@ interface BuilderPalette {
   primary: string;
   bg: string;
   name: string;
-}
-
-interface FontOption {
-  id: string;
-  display: string;
-  body: string;
-  name: string;
-  tier: Tier;
 }
 
 interface BuilderState {
@@ -115,13 +108,6 @@ const PATTERNS = [
   },
 ];
 
-const FONTS: FontOption[] = [
-  { id: 'syne', display: 'Syne', body: 'Space Grotesk', name: 'Syne + Space Grotesk', tier: 'free' },
-  { id: 'playfair', display: 'Playfair Display', body: 'DM Sans', name: 'Playfair + DM Sans', tier: 'basic' },
-  { id: 'cabinet', display: 'Cabinet Grotesk', body: 'Space Grotesk', name: 'Cabinet + Grotesk', tier: 'basic' },
-  { id: 'mono', display: 'Space Grotesk', body: 'Space Grotesk', name: 'Monoespaciado', tier: 'elite' },
-];
-
 const TEMPLATES: Array<{ id: TemplateId; name: string; tier: Tier }> = [
   { id: 'classic', name: 'Classic', tier: 'free' },
   { id: 'bold', name: 'Bold', tier: 'basic' },
@@ -164,7 +150,6 @@ const tabs: Array<{ id: TabId; label: string }> = [
   { id: 'templates', label: 'Plantillas' },
   { id: 'background', label: 'Fondo' },
   { id: 'colors', label: 'Colores' },
-  { id: 'typography', label: 'Tipo' },
   { id: 'elements', label: 'Elementos' },
 ];
 
@@ -198,7 +183,6 @@ export function Step2Card({
 
   const palettes = useMemo(() => BASE_PALETTES, []);
   const selectedPalette = (palettes.find((p) => p.id === s.palette) ?? palettes[0])!;
-  const selectedFont = (FONTS.find((f) => f.id === s.font) ?? FONTS[0])!;
   const selectedPattern = (PATTERNS.find((p) => p.id === s.pattern) ?? PATTERNS[0])!;
 
   const setBuilderState = <K extends keyof BuilderState>(key: K, value: BuilderState[K]) =>
@@ -250,10 +234,10 @@ export function Step2Card({
     <div className="mx-auto w-full max-w-[1400px] overflow-hidden rounded-2xl border border-white/10 bg-[#0D0B09] text-[#F5F0EB] shadow-2xl">
       <style jsx>{`
         .font-display-custom {
-          font-family: '${selectedFont.display}', var(--font-display), sans-serif;
+          font-family: ${WALLET_FONT};
         }
         .font-body-custom {
-          font-family: '${selectedFont.body}', var(--font-sans), sans-serif;
+          font-family: ${WALLET_FONT};
         }
       `}</style>
 
@@ -388,32 +372,6 @@ export function Step2Card({
               </>
             )}
 
-            {activeTab === 'typography' && (
-              <>
-                <p className="mb-3 text-[10px] uppercase tracking-[0.12em] text-white/45">Tipografia</p>
-                <div className="space-y-2">
-                  {FONTS.map((font) => {
-                    const locked = !canUse(tier, font.tier);
-                    return (
-                      <button
-                        key={font.id}
-                        type="button"
-                        onClick={() => (locked ? handleUpgrade(font.tier) : setBuilderState('font', font.id))}
-                        className={`w-full rounded-md border p-2 text-left ${
-                          s.font === font.id ? 'border-[#E8341A] bg-white/10' : 'border-white/10'
-                        } ${locked ? 'opacity-45' : ''}`}
-                      >
-                        <p className="text-[10px] uppercase tracking-[0.1em] text-white/50">{font.name}</p>
-                        <p className="mt-1 text-lg font-bold" style={{ fontFamily: `'${font.display}', sans-serif` }}>
-                          Aa Bb 123
-                        </p>
-                      </button>
-                    );
-                  })}
-                </div>
-              </>
-            )}
-
             {activeTab === 'elements' && (
               <>
                 <p className="mb-3 text-[10px] uppercase tracking-[0.12em] text-white/45">Display de puntos</p>
@@ -487,7 +445,7 @@ export function Step2Card({
             <CardRenderer
               s={s}
               palette={selectedPalette}
-              font={selectedFont}
+             
               pattern={selectedPattern}
               pointsForReward={pointsForReward}
               rewardDescription={rewardDescription}
@@ -536,32 +494,6 @@ export function Step2Card({
               type="number"
               placeholder="Sin limite"
             />
-          </div>
-
-          <div className="border-b border-white/10 p-4">
-            <p className="mb-3 text-[10px] uppercase tracking-[0.12em] text-white/45">Exportar</p>
-            {[
-              ['PNG', 'Imagen de alta resolucion', 'free'],
-              ['PDF', 'Para impresion (85x54mm)', 'free'],
-              ['SVG', 'Vectorial editable', 'basic'],
-              ['Lote 50u', 'Para imprenta profesional', 'elite'],
-            ].map(([format, desc, req]) => {
-              const locked = !canUse(tier, req as Tier);
-              return (
-                <button
-                  key={format}
-                  type="button"
-                  onClick={() => (locked ? handleUpgrade(req as Tier) : undefined)}
-                  className={`flex w-full items-center justify-between border-b border-white/10 py-2 text-left ${locked ? 'opacity-50' : ''}`}
-                >
-                  <div>
-                    <p className="text-xs font-semibold">{format}</p>
-                    <p className="text-[10px] text-white/45">{desc}</p>
-                  </div>
-                  <span className="text-xs">{locked ? '🔒' : '↓'}</span>
-                </button>
-              );
-            })}
           </div>
 
           <div className="p-4">
@@ -659,14 +591,12 @@ function MiniTemplatePreview({ template, palette }: { template: TemplateId; pale
 function CardRenderer({
   s,
   palette,
-  font,
   pattern,
   pointsForReward,
   rewardDescription,
 }: {
   s: BuilderState;
   palette: BuilderPalette;
-  font: FontOption;
   pattern: { id: string; css: string; size?: string };
   pointsForReward: number;
   rewardDescription: string;
@@ -679,7 +609,7 @@ function CardRenderer({
           <div>
             <p
               className="text-4xl font-extrabold leading-none"
-              style={{ fontFamily: `'${font.display}', sans-serif` }}
+              style={{ fontFamily: WALLET_FONT }}
             >
               847
             </p>
@@ -688,7 +618,7 @@ function CardRenderer({
         </div>
         <div className="flex flex-1 flex-col justify-between bg-[#0D0B09] p-5">
           <div>
-            <p className="text-sm font-extrabold" style={{ fontFamily: `'${font.display}', sans-serif` }}>
+            <p className="text-sm font-extrabold" style={{ fontFamily: WALLET_FONT }}>
               {s.businessName}
             </p>
             <p className="text-[8px] uppercase tracking-[0.16em] text-white/40">{s.cardName}</p>
@@ -709,7 +639,7 @@ function CardRenderer({
           <div>
             <p
               className="text-[15px] font-extrabold"
-              style={{ fontFamily: `'${font.display}', sans-serif` }}
+              style={{ fontFamily: WALLET_FONT }}
             >
               {s.businessName}
             </p>
@@ -722,7 +652,7 @@ function CardRenderer({
             S
           </div>
         </div>
-        <p className="mt-7 text-5xl font-extrabold leading-none" style={{ fontFamily: `'${font.display}', sans-serif` }}>
+        <p className="mt-7 text-5xl font-extrabold leading-none" style={{ fontFamily: WALLET_FONT }}>
           847
         </p>
         <p className="mt-1 text-[9px] uppercase tracking-[0.15em] text-black/45">
@@ -759,7 +689,7 @@ function CardRenderer({
           <div>
             <p
               className="text-[15px] font-extrabold"
-              style={{ color: palette.primary, fontFamily: `'${font.display}', sans-serif` }}
+              style={{ color: palette.primary, fontFamily: WALLET_FONT }}
             >
               {s.businessName}
             </p>
@@ -792,7 +722,7 @@ function CardRenderer({
             <>
               <p
                 className="text-[44px] font-extrabold leading-none"
-                style={{ fontFamily: `'${font.display}', sans-serif` }}
+                style={{ fontFamily: WALLET_FONT }}
               >
                 847
               </p>
@@ -803,7 +733,7 @@ function CardRenderer({
             <>
               <p
                 className="text-[32px] font-extrabold leading-none"
-                style={{ fontFamily: `'${font.display}', sans-serif` }}
+                style={{ fontFamily: WALLET_FONT }}
               >
                 847 pts
               </p>
