@@ -28,6 +28,7 @@
   },
   "dependencies": {
     "@sellio/domain": "workspace:*",
+    "@sellio/wallet-render": "workspace:*",
     "@supabase/ssr": "^0.10.2",
     "@supabase/supabase-js": "^2.103.3",
     "node-forge": "^1.4.0"

@@ -257,6 +257,9 @@ importers:
       '@sellio/domain':
         specifier: workspace:*
         version: link:../domain
+      '@sellio/wallet-render':
+        specifier: workspace:*
+        version: link:../wallet-render
       '@supabase/ssr':
         specifier: ^0.10.2
         version: 0.10.2(@supabase/supabase-js@2.103.3)

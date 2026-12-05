@@ -10,6 +10,7 @@ import {
   hexToRgbString,
   resolveWalletDesign,
   walletBusinessName,
+  walletExtras,
   type WalletDesign,
 } from '@sellio/wallet-render';
 
@@ -65,6 +66,8 @@ export interface PassData {
   logoUrl: string | null;
   orgSlug: string | null;
   customerName: string | null;
+  /** memberships.member_number (secuencial por tarjeta). */
+  memberNumber: number | null;
   campaign: CampaignMessage | null;
   /** Reverso "Hecho con Sellio": solo en el plan Gratis (sin prueba vigente). */
   showSellioBrand: boolean;
@@ -75,7 +78,7 @@ export async function loadPassData(slug: string): Promise<PassData | null> {
   const { data: membership } = await db
     .from('memberships')
     .select(
-      `slug, points,
+      `slug, points, member_number,
        cards ( id, org_id, name, points_for_reward, reward_description, design,
          organizations ( name, slug, primary_color, logo_url, plan, trial_ends_at ) ),
        customers ( name )`,
@@ -118,6 +121,7 @@ export async function loadPassData(slug: string): Promise<PassData | null> {
     logoUrl: org?.logo_url ?? null,
     orgSlug: org?.slug ?? null,
     customerName: customer?.name ?? null,
+    memberNumber: membership.member_number ?? null,
     campaign: card ? await getLatestCampaignForCard(card.org_id, card.id) : null,
     showSellioBrand:
       !!org &&
@@ -139,12 +143,15 @@ export function buildPassJson(data: PassData, env: Pick<AppleWalletEnv, 'passTyp
   const cardUrl = `${cardsBase}/${data.slug}`;
   const checkInUrl = data.orgSlug ? `${cardsBase}/check-in/${data.orgSlug}` : cardUrl;
   const design = passDesign(data);
+  const extras = walletExtras(data.design);
   const front = buildFrontFields({
     cardType: design.cardType,
     points: data.points,
     pointsForReward: data.pointsForReward ?? 1,
     rewardDescription: data.rewardDescription,
     customerName: data.customerName,
+    memberNumber: extras.showMemberNumber ? data.memberNumber : null,
+    badge: extras.badge,
   });
 
   const backFields: Array<Record<string, string>> = [];

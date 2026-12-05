@@ -1,8 +1,9 @@
 import { NextResponse } from 'next/server';
 
 import { createAdminClient } from '@sellio/db/admin';
-import { getGoogleWalletConfig, googleObjectId, signGoogleJwt } from '@sellio/db/google-wallet';
+import { cardsBaseUrl, getGoogleWalletConfig, googleObjectId, signGoogleJwt } from '@sellio/db/google-wallet';
 import { SELLIO_BRAND_TEXT, SELLIO_LANDING_URL, effectiveTier, showsSellioBrand, type PlanId } from '@sellio/domain';
+import { buildGoogleFront, isAllowedLogoUrl, resolveWalletDesign, walletBusinessName, walletExtras } from '@sellio/wallet-render';
 
 export async function GET(_req: Request, { params }: { params: Promise<{ slug: string }> }) {
   const config = getGoogleWalletConfig();
@@ -19,9 +20,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
   const { data: membership } = await db
     .from('memberships')
     .select(
-      `id, slug, points,
+      `id, slug, points, member_number,
        cards ( name, points_for_reward, reward_description, design,
-         organizations ( name, slug, primary_color, plan, trial_ends_at ) ),
+         organizations ( name, slug, primary_color, logo_url, plan, trial_ends_at ) ),
        customers ( name )`,
     )
     .eq('slug', slug)
@@ -40,6 +41,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
       name: string;
       slug: string;
       primary_color: string;
+      logo_url?: string | null;
       plan: PlanId;
       trial_ends_at: string | null;
     } | null;
@@ -48,22 +50,34 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
   const org = card?.organizations;
   const customer = membership.customers as { name: string | null } | null;
 
-  const primaryColor =
-    (card?.design && 'primaryColor' in card.design ? String(card.design.primaryColor) : null) ??
-    org?.primary_color ??
-    '#E8341A';
+  const design = resolveWalletDesign(card?.design, org?.primary_color ?? '#E8341A');
 
   // "Hecho con Sellio" solo en el plan Gratis (sin prueba vigente).
   const showBrand =
     !!org &&
     showsSellioBrand(effectiveTier({ plan: org.plan, trialEndsAt: org.trial_ends_at ? new Date(org.trial_ends_at) : null }));
 
-  const cardsBase = process.env.NEXT_PUBLIC_CARDS_URL ?? 'https://cards.sellio.app';
+  const cardsBase = cardsBaseUrl();
   const cardUrl = `${cardsBase}/${slug}`;
   const checkInUrl = org?.slug ? `${cardsBase}/check-in/${org.slug}` : cardUrl;
 
   const classId = `${config.issuerId}.${process.env.GOOGLE_WALLET_CLASS_ID ?? 'sellio_loyalty'}`;
   const objectId = googleObjectId(config.issuerId, slug);
+  const extras = walletExtras(card?.design);
+  // Mismo frente que el pase de Apple y la vista "Así se ve en Wallet".
+  const { barcodeAltText, ...front } = buildGoogleFront({
+    slug,
+    design,
+    points: membership.points,
+    pointsForReward: card?.points_for_reward ?? 1,
+    rewardDescription: card?.reward_description ?? null,
+    customerName: customer?.name ?? null,
+    businessName: walletBusinessName(card?.design, org?.name ?? null),
+    cardsBase,
+    hasLogo: isAllowedLogoUrl(org?.logo_url, process.env.NEXT_PUBLIC_SUPABASE_URL),
+    memberNumber: extras.showMemberNumber ? (membership.member_number ?? null) : null,
+    badge: extras.badge,
+  });
 
   const jwtPayload = {
     iss: config.saEmail,
@@ -83,39 +97,11 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
           id: objectId,
           classId,
           state: 'ACTIVE',
-          cardTitle: {
-            defaultValue: { language: 'es', value: org?.name ?? 'Sellio' },
-          },
-          subheader: {
-            defaultValue: { language: 'es', value: card?.name ?? 'Tarjeta de puntos' },
-          },
-          header: {
-            defaultValue: {
-              language: 'es',
-              value: `${membership.points} / ${card?.points_for_reward ?? '?'} pts`,
-            },
-          },
-          ...(customer?.name
-            ? {
-                textModulesData: [
-                  { id: 'holder', header: 'Titular', body: customer.name },
-                  { id: 'reward', header: 'Premio', body: card?.reward_description ?? '' },
-                ],
-              }
-            : {
-                textModulesData: [
-                  { id: 'reward', header: 'Premio', body: card?.reward_description ?? '' },
-                ],
-              }),
+          ...front,
           barcode: {
             type: 'QR_CODE',
             value: checkInUrl,
-            alternateText: 'Escanea para sumar puntos',
-          },
-          hexBackgroundColor: primaryColor,
-          logo: {
-            sourceUri: { uri: 'https://sellio.app/icon-192.png' },
-            contentDescription: { defaultValue: { language: 'es', value: 'Sellio' } },
+            alternateText: barcodeAltText,
           },
           linksModuleData: {
             uris: [
