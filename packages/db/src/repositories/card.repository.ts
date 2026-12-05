@@ -111,8 +111,8 @@ export class SupabaseCardRepository implements ICardRepository {
    * Returns true if the card has ever had member activity
    * (scans or point transactions), meaning it has been "live".
    */
-  async hasMemberActivity(id: string): Promise<boolean> {
-    const db = await createClient();
+  async hasMemberActivity(id: string, client?: SupabaseClient<Database>): Promise<boolean> {
+    const db = client ?? (await createClient());
     const { count } = await db
       .from('memberships')
       .select('id', { count: 'exact', head: true })
@@ -124,9 +124,9 @@ export class SupabaseCardRepository implements ICardRepository {
    * Hard-deletes cards that were never used (no scans / transactions).
    * Soft-deletes cards that have member history to preserve referential integrity.
    */
-  async delete(id: string): Promise<void> {
-    const db = await createClient();
-    const hasActivity = await this.hasMemberActivity(id);
+  async delete(id: string, client?: SupabaseClient<Database>): Promise<void> {
+    const db = client ?? (await createClient());
+    const hasActivity = await this.hasMemberActivity(id, db);
 
     if (hasActivity) {
       // Preserve history — just deactivate

@@ -21,32 +21,24 @@ import {
   type CustomGradient, type FontOption, type SpecialEffectId,
   TIER_ORDER, canUse, BASE_PALETTES, GRADIENT_STYLES, SPECIAL_EFFECTS, FONTS, TEMPLATES,
   POINTS_STYLES, STAMP_SHAPES, WALLET_FONT,
+  BADGE_OPTIONS, DEFAULT_DESIGN, defaultFreeElems, defaultFreeElemsBack,
+  type CardType, type CustomLayoutId, type FreeLayoutElem,
 } from './builder-catalog';
 
 export type {
   Tier, TemplateId, GradientStyleId, PointsStyleId, StampShapeId,
-  CustomGradient, FontOption, SpecialEffectId,
+  CustomGradient, FontOption, SpecialEffectId, CardType, CustomLayoutId, FreeLayoutElem,
 };
 export type { Palette } from './builder-catalog';
 export {
   TIER_ORDER, canUse, BASE_PALETTES, GRADIENT_STYLES, SPECIAL_EFFECTS, FONTS, TEMPLATES,
-  POINTS_STYLES, STAMP_SHAPES, WALLET_FONT,
+  POINTS_STYLES, STAMP_SHAPES, WALLET_FONT, BADGE_OPTIONS, defaultFreeElems, defaultFreeElemsBack,
 };
 
 // ── Types ──────────────────────────────────────────────────────
 
 
 // ── Free Layout ───────────────────────────────────────────────
-
-export interface FreeLayoutElem {
-  id: 'biz' | 'cardname' | 'points' | 'member' | 'qr' | 'logo';
-  x: number;   // px in 380-wide card coordinate space
-  y: number;   // px in 230-tall card coordinate space
-  visible: boolean;
-  fontSize: number;
-  color: string;
-  fontWeight: number;
-}
 
 /** 16 snap points arranged in TL / TR / CENTER / BL / BR zones */
 export const SNAP_POINTS = [
@@ -60,23 +52,6 @@ export const SNAP_POINTS = [
   { id: 'tc',  x: 148, y: 22  }, { id: 'bc',  x: 148, y: 196 },
 ] as const;
 
-export function defaultFreeElems(pal: { primary: string }): FreeLayoutElem[] {
-  return [
-    { id: 'biz',      x: 22,  y: 22,  visible: true, fontSize: 15, color: pal.primary,               fontWeight: 800 },
-    { id: 'cardname', x: 22,  y: 42,  visible: true, fontSize: 9,  color: 'rgba(255,255,255,0.35)',  fontWeight: 400 },
-    { id: 'logo',     x: 326, y: 20,  visible: true, fontSize: 32, color: pal.primary,               fontWeight: 800 },
-    { id: 'points',   x: 22,  y: 105, visible: true, fontSize: 52, color: '#fff',                    fontWeight: 900 },
-    { id: 'member',   x: 22,  y: 182, visible: true, fontSize: 12, color: 'rgba(255,255,255,0.65)', fontWeight: 500 },
-    { id: 'qr',       x: 316, y: 174, visible: true, fontSize: 42, color: 'rgba(255,255,255,0.55)', fontWeight: 400 },
-  ];
-}
-export function defaultFreeElemsBack(pal: { primary: string }): FreeLayoutElem[] {
-  return [
-    { id: 'biz',    x: 18, y: 14, visible: true, fontSize: 10, color: pal.primary,               fontWeight: 800 },
-    { id: 'points', x: 18, y: 50, visible: true, fontSize: 44, color: pal.primary,               fontWeight: 900 },
-  ];
-}
-export type CustomLayoutId = 'stack' | 'centered' | 'split';
 export type TabId = 'templates' | 'colors' | 'typography' | 'elements';
 export type StampIconId =
   | 'check' | 'star' | 'heart' | 'gift' | 'crown' | 'gem' | 'shield' | 'flame' | 'zap'
@@ -95,7 +70,6 @@ export type StampIconId =
   | 'trees' | 'apple' | 'wine' | 'beer' | 'candy' | 'lollipop' | 'wheat' | 'dices'
   | 'custom';
 
-export type CardType = 'points' | 'stamps';
 
 export interface BuilderState {
   cardType: CardType;
@@ -201,7 +175,6 @@ export const PATTERNS = [
 
 
 
-export const BADGE_OPTIONS = ['Cliente VIP', 'Cliente frecuente', 'Miembro fundador', 'Miembro oro', 'Miembro plata', 'Miembro bronce'];
 
 
 /** Returns the CSS needed to render a stamp cell in the given shape */
@@ -397,36 +370,14 @@ export const STAMP_ICONS_EXTENDED: Array<{ id: StampIconId | string; label: stri
 const STAMP_SLOTS = Array.from({ length: 10 }, (_, i) => i);
 
 export const DEFAULT_BUILDER: BuilderState = {
-  cardType: 'stamps',
-  template: 'classic',
-  palette: 'coral',
+  ...DEFAULT_DESIGN,
   customGradient: null,
   font: 'syne',
   customFontUrl: undefined,
   customFontFamily: undefined,
-  businessName: 'Tu Negocio',
-  cardName: 'Tarjeta de Fidelidad',
-  pattern: 'none',
-  pointsStyle: 'number',
-  showBadge: false,
-  badgeText: 'Cliente VIP',
-  showMemberNum: false,
-  qrStyle: 'simple',
-  stampIcon: 'check',
-  stampShape: 'square',
-  gradientStyle: 'diagonal',
   customGradDark: undefined,
-  freeLayout: false,
   freeElems: [],
   freeElemsBack: [],
-  customLayout: 'stack',
-  customElemBiz: true,
-  customElemCardName: true,
-  customElemPoints: true,
-  customElemMember: true,
-  customElemQr: true,
-  customElemLogo: true,
-  specialEffect: 'none',
 };
 
 // ── QR placeholder SVG ────────────────────────────────────────

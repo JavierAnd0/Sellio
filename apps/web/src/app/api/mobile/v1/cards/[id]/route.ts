@@ -1,12 +1,7 @@
 import { SupabaseCardRepository } from '@sellio/db/repositories';
 
-import { updateCardForUser } from '@/lib/cards/card-service';
-import {
-  cashierResponse,
-  loadCardDTO,
-  lockedDesignResponse,
-  serviceErrorResponse,
-} from '@/lib/cards/mobile-cards';
+import { deleteCardOfOrg, updateCardForUser } from '@/lib/cards/card-service';
+import { cashierResponse, loadCardDTO, serviceErrorResponse } from '@/lib/cards/mobile-cards';
 import { getMobileContext } from '@/lib/mobile/context';
 import { mobileError, mobileJson } from '@/lib/mobile/http';
 
@@ -49,9 +44,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     const stored = await new SupabaseCardRepository().findById(id, ctx.db);
     if (!stored || stored.orgId !== ctx.org.id) return mobileError('not_found', NOT_FOUND, 404);
 
-    const locked = lockedDesignResponse(ctx, body.design, stored.design);
-    if (locked) return locked;
-
+    // card-service revisa el candado del plan y que el tipo no cambie (igual que en la web).
     const updated = await updateCardForUser(ctx.db, ctx.user.id, id, body, {
       mergeDesign: true,
       surface: 'app',
@@ -64,5 +57,25 @@ export async function PATCH(request: Request, { params }: RouteContext) {
   } catch (err) {
     console.error('[mobile PATCH /cards/[id]]', err);
     return mobileError('server_error', 'No pudimos guardar los cambios. Intenta de nuevo.', 500);
+  }
+}
+
+/** Igual que "Eliminar tarjeta" en la web: owner o admin; con historial de clientes se desactiva. */
+export async function DELETE(request: Request, { params }: RouteContext) {
+  try {
+    const result = await getMobileContext(request);
+    if (!result.ok) return result.response;
+    const { ctx } = result;
+    const { id } = await params;
+
+    const denied = cashierResponse(ctx);
+    if (denied) return denied;
+
+    const deleted = await deleteCardOfOrg(ctx.db, ctx.org.id, id);
+    if (!deleted.ok) return mobileError('not_found', NOT_FOUND, 404);
+    return new Response(null, { status: 204 });
+  } catch (err) {
+    console.error('[mobile DELETE /cards/[id]]', err);
+    return mobileError('server_error', 'No pudimos eliminar la tarjeta. Intenta de nuevo.', 500);
   }
 }

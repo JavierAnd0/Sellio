@@ -47,3 +47,38 @@ export function builderStateFromSaved(design: unknown, cardName?: string | null)
     specialEffect:      (savedDesign?.specialEffect as BuilderState['specialEffect']) ?? 'none',
   };
 }
+
+/**
+ * Diseño que guarda el builder web (reemplaza el guardado). Lleva `primaryColor`:
+ * sin él, el primer autosave borraba el color del comercio y la app y el pase
+ * caían a otro color.
+ */
+export function designPayloadFrom(s: BuilderState, primaryColor: string) {
+  return {
+    primaryColor,
+    template: s.template, palette: s.palette, customGradient: s.customGradient, customPrimary: s.customPrimary,
+    font: s.font, customFontUrl: s.customFontUrl, customFontFamily: s.customFontFamily,
+    pattern: s.pattern, pointsStyle: s.pointsStyle,
+    showBadge: s.showBadge, badgeText: s.badgeText,
+    showMemberNum: s.showMemberNum, qrStyle: s.qrStyle,
+    stampIcon: s.stampIcon, customStampUrl: s.customStampUrl,
+    stampShape: s.stampShape,
+    customGradDark: s.customGradDark,
+    cardName: s.cardName, businessName: s.businessName,
+    customLayout: s.customLayout,
+    customElemBiz: s.customElemBiz, customElemCardName: s.customElemCardName,
+    customElemPoints: s.customElemPoints, customElemMember: s.customElemMember,
+    customElemQr: s.customElemQr, customElemLogo: s.customElemLogo,
+    cardType: s.cardType,
+    gradientStyle: s.gradientStyle,
+    specialEffect: s.specialEffect,
+    freeLayout: s.freeLayout,
+    freeElems: s.freeElems,
+    freeElemsBack: s.freeElemsBack,
+  };
+}
+
+/** "Simular tier" (probar los candados de otro plan) solo existe en desarrollo. */
+export function canSimulateTier(nodeEnv: string | undefined = process.env.NODE_ENV): boolean {
+  return nodeEnv === 'development';
+}

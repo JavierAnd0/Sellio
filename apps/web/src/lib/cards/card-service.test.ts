@@ -49,6 +49,73 @@ describe('mergeDesign', () => {
   it('lets incoming win and keeps the rest', () => {
     expect(mergeDesign({ a: 1, b: 2 }, { b: 3, c: 4 })).toEqual({ a: 1, b: 3, c: 4 });
   });
+
+  it('removes the keys sent as null (the app clears a custom color this way)', () => {
+    expect(mergeDesign({ customPrimary: '#111111', customGradient: { id: 'custom' }, template: 'bold' }, { customPrimary: null, customGradient: null }))
+      .toEqual({ template: 'bold' });
+  });
+});
+
+describe('design gate on the web (same rule as the app)', () => {
+  it('rejects a web autosave that switches to an option above the plan', async () => {
+    stored = { template: 'classic' };
+    const res = await updateCardForUser(db, 'u1', 'c1', { ...base, design: { template: 'luxury' } }, { mergeDesign: false, surface: 'web' });
+    expect(res).toEqual({ ok: false, code: 'locked_option', field: 'design', error: '«Luxury» es del plan Elite.' });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('only checks the keys that changed: an elite option already on the card stays', async () => {
+    stored = { template: 'luxury', pattern: 'dots' };
+    const res = await updateCardForUser(db, 'u1', 'c1', { ...base, design: { template: 'luxury', pattern: 'dots', businessName: 'X' } }, { mergeDesign: false, surface: 'web' });
+    expect(res).toEqual({ ok: true });
+  });
+
+  it('gates the pattern on the web too', async () => {
+    stored = { pattern: 'none' };
+    const res = await updateCardForUser(db, 'u1', 'c1', { ...base, design: { pattern: 'grid' } }, { mergeDesign: false, surface: 'web' });
+    expect(res).toMatchObject({ ok: false, code: 'locked_option' });
+  });
+
+  it('uses the effective tier: an expired trial is free, not basic', async () => {
+    findManagedBy.mockResolvedValue({ ...org, plan: 'free', trialEndsAt: new Date('2020-01-01') });
+    stored = { template: 'classic' };
+    const res = await updateCardForUser(db, 'u1', 'c1', { ...base, design: { template: 'bold' } }, { mergeDesign: false, surface: 'web' });
+    expect(res).toMatchObject({ ok: false, code: 'locked_option', error: '«Bold» es del plan Basic.' });
+  });
+
+  it('lets the trial use elite options', async () => {
+    findManagedBy.mockResolvedValue({ ...org, plan: 'free', trialEndsAt: new Date(Date.now() + 86_400_000) });
+    const res = await updateCardForUser(db, 'u1', 'c1', { ...base, design: { template: 'luxury' } }, { mergeDesign: false, surface: 'web' });
+    expect(res).toEqual({ ok: true });
+  });
+
+  it('gates the design of a new web card', async () => {
+    const res = await createCardForUser(db, 'u1', { ...base, design: { template: 'carbon' } }, { surface: 'web' });
+    expect(res).toMatchObject({ ok: false, code: 'locked_option' });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('lets a free org create the default stamps card of the web wizard', async () => {
+    findManagedBy.mockResolvedValue({ ...org, plan: 'free', trialEndsAt: new Date('2020-01-01') });
+    const design = { cardType: 'stamps', template: 'classic', pattern: 'none', pointsStyle: 'stamps', stampIcon: 'check' };
+    const res = await createCardForUser(db, 'u1', { ...base, design }, { surface: 'web' });
+    expect(res).toEqual({ ok: true, cardId: 'c1' });
+  });
+});
+
+describe('card type is fixed after creation', () => {
+  it('rejects changing the type with 422 on cardType', async () => {
+    stored = { cardType: 'stamps' };
+    const res = await updateCardForUser(db, 'u1', 'c1', { ...base, design: { cardType: 'points' } }, { mergeDesign: true, surface: 'app' });
+    expect(res).toMatchObject({ ok: false, code: 'invalid_input', field: 'cardType' });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('treats a card without cardType as stamps and accepts sending the same type', async () => {
+    stored = {};
+    expect(await updateCardForUser(db, 'u1', 'c1', { ...base, design: { cardType: 'stamps' } }, { mergeDesign: false, surface: 'web' })).toEqual({ ok: true });
+    expect(await updateCardForUser(db, 'u1', 'c1', { ...base, design: { cardType: 'points' } }, { mergeDesign: false, surface: 'web' })).toMatchObject({ field: 'cardType' });
+  });
 });
 
 describe('updateCardForUser', () => {

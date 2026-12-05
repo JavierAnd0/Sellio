@@ -1,13 +1,8 @@
-import { SupabaseCardRepository, SupabaseMembershipRepository } from '@sellio/db/repositories';
+import { SupabaseCardRepository } from '@sellio/db/repositories';
 
 import { createCardForUser } from '@/lib/cards/card-service';
 import { toCardDTO } from '@/lib/cards/card-dto';
-import {
-  cashierResponse,
-  loadCardDTO,
-  lockedDesignResponse,
-  serviceErrorResponse,
-} from '@/lib/cards/mobile-cards';
+import { cashierResponse, loadCardDTO, loadCardStats, serviceErrorResponse } from '@/lib/cards/mobile-cards';
 import { getMobileContext } from '@/lib/mobile/context';
 import { mobileError, mobileJson } from '@/lib/mobile/http';
 
@@ -18,11 +13,8 @@ export async function GET(request: Request) {
     const { ctx } = result;
 
     const cards = await new SupabaseCardRepository().findByOrg(ctx.org.id, ctx.db);
-    const memberships = new SupabaseMembershipRepository();
     const dtos = await Promise.all(
-      cards.map(async (card) =>
-        toCardDTO(card, ctx.org.slug, await memberships.countByCard(card.id, ctx.db)),
-      ),
+      cards.map(async (card) => toCardDTO(card, ctx.org.slug, await loadCardStats(card.id, ctx.db))),
     );
     return mobileJson({ cards: dtos });
   } catch (err) {
@@ -45,9 +37,7 @@ export async function POST(request: Request) {
       return mobileError('invalid_input', 'Los datos de la tarjeta no son válidos.', 422);
     }
 
-    const locked = lockedDesignResponse(ctx, body.design, null);
-    if (locked) return locked;
-
+    // El candado del plan (`locked_option`) lo aplica card-service, igual que en la web.
     const created = await createCardForUser(ctx.db, ctx.user.id, body, { surface: 'app' });
     if (!created.ok) return serviceErrorResponse(created);
 

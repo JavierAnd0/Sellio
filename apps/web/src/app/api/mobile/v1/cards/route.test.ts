@@ -10,12 +10,15 @@ const findById = vi.fn();
 const findByOrg = vi.fn();
 const update = vi.fn();
 const countByCard = vi.fn();
+const sumPointsByCard = vi.fn();
+const countScansByCard = vi.fn();
+const remove = vi.fn();
 
 vi.mock('@/lib/mobile/context', () => ({ getMobileContext }));
 vi.mock('@sellio/db/repositories', () => ({
   SupabaseOrganizationRepository: class { findManagedBy = findManagedBy; },
-  SupabaseCardRepository: class { create = create; findById = findById; findByOrg = findByOrg; update = update; },
-  SupabaseMembershipRepository: class { countByCard = countByCard; },
+  SupabaseCardRepository: class { create = create; findById = findById; findByOrg = findByOrg; update = update; delete = remove; },
+  SupabaseMembershipRepository: class { countByCard = countByCard; sumPointsByCard = sumPointsByCard; countScansByCard = countScansByCard; },
 }));
 
 const org = {
@@ -53,6 +56,9 @@ beforeEach(() => {
   create.mockResolvedValue(card);
   update.mockResolvedValue(card);
   countByCard.mockResolvedValue(4);
+  sumPointsByCard.mockResolvedValue(37);
+  countScansByCard.mockResolvedValue(51);
+  remove.mockResolvedValue(undefined);
 });
 
 describe('GET /cards', () => {
@@ -64,6 +70,14 @@ describe('GET /cards', () => {
     expect(Object.keys(json)).toEqual(Object.keys(cardsFixture));
     expect(Object.keys(json.cards[0]).sort()).toEqual(Object.keys(cardsFixture.cards[0]!).sort());
     expect(json.cards[0]).toMatchObject({ id: 'c1', activeMembers: 4, publicUrl: 'https://cards.sellio.co/check-in/cafe-aurora' });
+  });
+
+  it('includes the same stats as the web list (clientes, puntos, scans) and the active flag', async () => {
+    const { GET } = await import('./route');
+    const json = await (await GET(req('GET'))).json();
+    expect(json.cards[0]).toMatchObject({ activeMembers: 4, totalPoints: 37, totalScans: 51, active: true });
+    expect(sumPointsByCard).toHaveBeenCalledWith('c1', dbStub);
+    expect(countScansByCard).toHaveBeenCalledWith('c1', dbStub);
   });
 
   it('passes the bearer client to the repositories', async () => {
@@ -225,5 +239,67 @@ describe('PATCH /cards/[id]', () => {
     const res = await PATCH(req('PATCH', { ...body, pointsForReward: 12 }), params());
     expect(res.status).toBe(422);
     expect((await res.json()).error.field).toBe('pointsForReward');
+  });
+});
+
+describe('PATCH /cards/[id] card type', () => {
+  it('rejects changing the type of an existing card with 422 on cardType', async () => {
+    findById.mockResolvedValue({ ...card, design: { cardType: 'stamps' } });
+    const { PATCH } = await import('./[id]/route');
+    const res = await PATCH(req('PATCH', { ...body, design: { cardType: 'points' } }), params());
+    expect(res.status).toBe(422);
+    expect((await res.json()).error).toMatchObject({ code: 'invalid_input', field: 'cardType' });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('returns 403 locked_option for a pattern above the plan', async () => {
+    const { PATCH } = await import('./[id]/route');
+    const res = await PATCH(req('PATCH', { ...body, design: { pattern: 'dots' } }), params());
+    expect(res.status).toBe(403);
+    expect((await res.json()).error).toMatchObject({ code: 'locked_option', field: 'design' });
+  });
+});
+
+describe('DELETE /cards/[id]', () => {
+  it('deletes the card of the org for an owner (204), with the bearer client', async () => {
+    const { DELETE } = await import('./[id]/route');
+    const res = await DELETE(req('DELETE'), params());
+    expect(res.status).toBe(204);
+    expect(remove).toHaveBeenCalledWith('c1', dbStub);
+  });
+
+  it('allows an admin', async () => {
+    getMobileContext.mockResolvedValue(ctx({ role: 'admin' }));
+    const { DELETE } = await import('./[id]/route');
+    expect((await DELETE(req('DELETE'), params())).status).toBe(204);
+  });
+
+  it('returns 403 for a cashier and deletes nothing', async () => {
+    getMobileContext.mockResolvedValue(ctx({ role: 'cashier' }));
+    const { DELETE } = await import('./[id]/route');
+    const res = await DELETE(req('DELETE'), params());
+    expect(res.status).toBe(403);
+    expect((await res.json()).error.code).toBe('forbidden');
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  it('returns 404 for a card of another org', async () => {
+    findById.mockResolvedValue({ ...card, orgId: 'other' });
+    const { DELETE } = await import('./[id]/route');
+    const res = await DELETE(req('DELETE'), params());
+    expect(res.status).toBe(404);
+    expect(remove).not.toHaveBeenCalled();
+  });
+
+  it('returns 404 for a card that does not exist', async () => {
+    findById.mockResolvedValue(null);
+    const { DELETE } = await import('./[id]/route');
+    expect((await DELETE(req('DELETE'), params())).status).toBe(404);
+  });
+
+  it('returns the auth failure as-is', async () => {
+    getMobileContext.mockResolvedValue({ ok: false, response: Response.json({}, { status: 401 }) });
+    const { DELETE } = await import('./[id]/route');
+    expect((await DELETE(req('DELETE'), params())).status).toBe(401);
   });
 });

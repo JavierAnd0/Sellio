@@ -59,8 +59,8 @@ export class SupabaseMembershipRepository implements IMembershipRepository {
     return count ?? 0;
   }
 
-  async sumPointsByCard(cardId: string): Promise<number> {
-    const db = await createClient();
+  async sumPointsByCard(cardId: string, client?: SupabaseClient<Database>): Promise<number> {
+    const db = client ?? (await createClient());
     const { data, error } = await db
       .from('memberships')
       .select('points')
@@ -69,8 +69,8 @@ export class SupabaseMembershipRepository implements IMembershipRepository {
     return (data ?? []).reduce((sum, row) => sum + (row.points ?? 0), 0);
   }
 
-  async countScansByCard(cardId: string): Promise<number> {
-    const db = await createClient();
+  async countScansByCard(cardId: string, client?: SupabaseClient<Database>): Promise<number> {
+    const db = client ?? (await createClient());
     const { count, error } = await db
       .from('point_transactions')
       .select('id, memberships!inner(card_id)', { count: 'exact', head: true })
