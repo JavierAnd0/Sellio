@@ -1,3 +1,4 @@
+import { DATA_CONSENT_VERSION } from '@sellio/domain';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const createAdminClient = vi.fn();
@@ -70,10 +71,12 @@ function fakeDb(state: FakeState) {
   };
 }
 
-function form(phone = '+57 300 000 0000', token?: string) {
+function form(phone = '+57 300 000 0000', token?: string, consent = true) {
   const f = new FormData();
   f.set('name', 'Ana García');
   f.set('phone', phone);
+  // Casilla marcada: el navegador manda 'on'.
+  if (consent) f.set('consent', 'on');
   if (token) f.set('cf-turnstile-response', token);
   return f;
 }
@@ -106,6 +109,45 @@ describe('checkInAction', () => {
 
     expect(result).toEqual({ ok: false, error: 'Ingresa un número de teléfono válido.' });
     expect(createAdminClient).not.toHaveBeenCalled();
+  });
+
+  it('rejects the check-in without the data authorization, before using the database', async () => {
+    const { checkInAction } = await import('./actions');
+
+    const result = await checkInAction('cafe', form(undefined, undefined, false));
+
+    expect(result).toEqual({ ok: false, error: 'Para inscribirte, autoriza el tratamiento de tus datos personales.' });
+    expect(createAdminClient).not.toHaveBeenCalled();
+  });
+
+  it('rejects a consent field that is not the checked checkbox', async () => {
+    const { checkInAction } = await import('./actions');
+    const f = form(undefined, undefined, false);
+    f.set('consent', '');
+
+    expect(await checkInAction('cafe', f)).toMatchObject({ ok: false });
+    expect(createAdminClient).not.toHaveBeenCalled();
+  });
+
+  it('sends the accepted text version to the RPC, which stores the proof of authorization', async () => {
+    const db = fakeDb({ plan: 'free', enroll: { status: 'created' } });
+    createAdminClient.mockReturnValue(db);
+    const { checkInAction } = await import('./actions');
+
+    expect(await checkInAction('cafe', form())).toMatchObject({ ok: true });
+    expect(db.rpc.mock.calls[0]![1]).toMatchObject({ p_consent_version: DATA_CONSENT_VERSION });
+    expect(DATA_CONSENT_VERSION).toMatch(/\S/);
+  });
+
+  it('an existing customer (e.g. imported) also sends it: the RPC stores it on their first check-in', async () => {
+    const db = fakeDb({ plan: 'free', enroll: { status: 'existing' } });
+    createAdminClient.mockReturnValue(db);
+    const { checkInAction } = await import('./actions');
+
+    expect(await checkInAction('cafe', form())).toMatchObject({ ok: true });
+    expect(db.rpc.mock.calls[0]![1]).toMatchObject({ p_consent_version: DATA_CONSENT_VERSION });
+    // Nunca escribe la autorización directo en customers: solo por la RPC.
+    expect(db.calls.some((c) => c.table === 'customers')).toBe(false);
   });
 
   it('enrolls through the RPC with the normalized phone, the hard cut and the throttles', async () => {

@@ -13,7 +13,7 @@ import type { Database } from './types';
 
 /**
  * Integración contra un Supabase LOCAL con la migración
- * 20261204000010_customer_enrollment.sql y 20261204000011 aplicadas. Se omite si no hay
+ * 20261204000010_customer_enrollment.sql a 20261205000001 aplicadas. Se omite si no hay
  * SELLIO_LOCAL_SUPABASE_URL / SELLIO_LOCAL_SERVICE_KEY / SELLIO_LOCAL_ANON_KEY.
  * Crea su propio negocio y usuario y los borra al final.
  */
@@ -161,6 +161,42 @@ describe.skipIf(!url || !serviceKey || !anonKey)('enroll_customer (local Supabas
     expect(await run('+573150000002', 'ip-x')).toBe('throttled'); // por IP
     expect(await run('+573150000003', 'ip-y')).toBe('created'); // el negocio aún tiene cupo de freno
     expect(await run('+573150000004', 'ip-z')).toBe('throttled'); // ahora sí, por negocio
+  });
+
+  it('stores the data authorization on sign-up, on the first check-in of an imported customer, and never overwrites it', async () => {
+    await admin.from('customers').delete().eq('org_id', orgId);
+    const consentOf = async (id: string | null | undefined) =>
+      (await admin.from('customers').select('data_consent_at, data_consent_version').eq('id', id!).single()).data;
+
+    // Alta nueva con autorización: queda guardada en la misma transacción.
+    const created = await enroll('+573160000001', { p_max_customers: null, p_consent_version: 'v1' });
+    expect(created.data?.[0]).toMatchObject({ status: 'created' });
+    const first = await consentOf(created.data?.[0]?.customer_id);
+    expect(first).toMatchObject({ data_consent_version: 'v1' });
+    expect(first?.data_consent_at).not.toBeNull();
+
+    // Otro check-in, con otra versión: la prueba original no cambia.
+    await enroll('+573160000001', { p_max_customers: null, p_consent_version: 'v2' });
+    expect(await consentOf(created.data?.[0]?.customer_id)).toEqual(first);
+
+    // Cliente importado por el negocio (sin autorización): la guarda su primer check-in.
+    const { data: imported } = await admin
+      .from('customers')
+      .insert({ org_id: orgId, phone: '+573160000002', name: 'Importado' })
+      .select('id')
+      .single();
+    expect(await consentOf(imported?.id)).toEqual({ data_consent_at: null, data_consent_version: null });
+    const checkIn = await enroll('+573160000002', { p_max_customers: null, p_consent_version: 'v2' });
+    expect(checkIn.data?.[0]).toMatchObject({ status: 'existing', customer_id: imported?.id });
+    expect(await consentOf(imported?.id)).toMatchObject({ data_consent_version: 'v2' });
+
+    // Sin versión (p. ej. la importación): no se inventa una autorización.
+    const noConsent = await enroll('+573160000003', { p_max_customers: null });
+    expect(await consentOf(noConsent.data?.[0]?.customer_id)).toEqual({ data_consent_at: null, data_consent_version: null });
+
+    // Fecha y versión van juntas.
+    const half = await admin.from('customers').update({ data_consent_at: new Date().toISOString() }).eq('id', noConsent.data![0]!.customer_id!);
+    expect(half.error).not.toBeNull();
   });
 
   it('members cannot insert customers directly through PostgREST, and cannot call the RPC', async () => {
