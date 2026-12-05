@@ -26,6 +26,8 @@ export interface FieldsInput {
 export const DEFAULT_HOLDER = 'Cliente Sellio';
 export const READY_LABEL = '¡PREMIO LISTO!';
 export const READY_VALUE = 'Reclámalo en tu próxima visita';
+/** Texto bajo el QR (altText del código de barras). */
+export const BARCODE_ALT_TEXT = 'Escanea para sumar puntos';
 
 function unit(cardType: WalletCardType, n: number): string {
   if (cardType === 'stamps') return n === 1 ? 'sello' : 'sellos';

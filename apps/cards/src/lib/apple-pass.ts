@@ -5,6 +5,7 @@ import { SELLIO_BRAND_TEXT, SELLIO_LANDING_URL, effectiveTier, showsSellioBrand,
 import { extractPemFromP12 } from '@sellio/db/apple-wallet';
 import { getLatestCampaignForCard, type CampaignMessage } from '@sellio/db/wallet-campaigns';
 import {
+  BARCODE_ALT_TEXT,
   buildFrontFields,
   hexToRgbString,
   resolveWalletDesign,
@@ -188,7 +189,7 @@ export function buildPassJson(data: PassData, env: Pick<AppleWalletEnv, 'passTyp
         format: 'PKBarcodeFormatQR',
         message: checkInUrl,
         messageEncoding: 'iso-8859-1',
-        altText: 'Escanea para sumar puntos',
+        altText: BARCODE_ALT_TEXT,
       },
     ],
     storeCard: { ...front, backFields },
