@@ -11,6 +11,7 @@ import {
   type CardActionResult,
   type CreateCardResult,
 } from '@/lib/cards/card-service';
+import { uploadStampImage, type StampImageResult } from '@/lib/cards/stamp-image';
 
 function parseDesign(raw: FormDataEntryValue | null): Record<string, unknown> {
   if (typeof raw !== 'string' || !raw) return {};
@@ -87,4 +88,20 @@ export async function deleteCardAction(id: string): Promise<never> {
   // La misma regla que la API móvil: con historial de clientes se desactiva; si no, se borra.
   await deleteCardOfOrg(db, org.id, id);
   redirect('/app/cards');
+}
+
+/** Sello propio (Elite) desde el builder web: la misma subida que la app, a Storage. */
+export async function uploadStampImageAction(formData: FormData): Promise<StampImageResult> {
+  const db = await createClient();
+  const {
+    data: { user },
+  } = await db.auth.getUser();
+  if (!user) return { ok: false, code: 'invalid_input', error: 'Sesión expirada. Vuelve a iniciar sesión.' };
+
+  const org = await new SupabaseOrganizationRepository().findManagedBy(user.id, db);
+  if (!org) return { ok: false, code: 'invalid_input', error: 'Organización no encontrada.' };
+
+  const file = formData.get('image');
+  if (!file || typeof file === 'string') return { ok: false, code: 'invalid_input', error: 'Elige una imagen.', field: 'image' };
+  return uploadStampImage(db, org, new Uint8Array(await file.arrayBuffer()));
 }

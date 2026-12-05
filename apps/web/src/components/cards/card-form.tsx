@@ -9,7 +9,7 @@ import { type LucideIcon, Lock, ChevronLeft, Download as DownloadIcon, Printer a
 import { Alert, Button } from '@sellio/ui';
 import type { Card } from '@sellio/domain';
 
-import { createCardAction, updateCardAction } from '@/actions/cards/card.actions';
+import { createCardAction, updateCardAction, uploadStampImageAction } from '@/actions/cards/card.actions';
 import type { CreateCardResult } from '@/actions/cards/card.actions';
 import {
   type Tier, type TabId, type CardType, type StampShapeId,
@@ -213,6 +213,7 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
   const [isDragging, setIsDragging] = useState(false);
   const [iconSearch, setIconSearch] = useState('');
   const [showIconPicker, setShowIconPicker] = useState(false);
+  const [stampUploading, setStampUploading] = useState(false);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
   const [isFlipped, setIsFlipped] = useState(false);
   const [cardAnimating, setCardAnimating] = useState(false);
@@ -782,21 +783,28 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                                       }
                                       <div>
                                         <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--cb-fg)', marginBottom: 2 }}>
-                                          {s.customStampUrl ? 'Cambiar imagen' : 'Subir icono personalizado'}
+                                          {stampUploading ? 'Subiendo…' : s.customStampUrl ? 'Cambiar imagen' : 'Subir icono personalizado'}
                                         </div>
-                                        <div style={{ fontSize: 9, color: 'var(--cb-muted)' }}>PNG, SVG o WebP · fondo transparente</div>
+                                        <div style={{ fontSize: 9, color: 'var(--cb-muted)' }}>PNG, JPG o WebP · máx. 1 MB · fondo transparente</div>
                                       </div>
                                     </div>
-                                    <input type="file" accept="image/png,image/svg+xml,image/webp,image/jpeg" style={{ display: 'none' }}
-                                      onChange={(e) => {
+                                    <input type="file" accept="image/png,image/webp,image/jpeg" style={{ display: 'none' }}
+                                      onChange={async (e) => {
                                         const file = e.target.files?.[0];
+                                        e.target.value = '';
                                         if (!file) return;
-                                        const reader = new FileReader();
-                                        reader.onload = (ev) => {
-                                          const result = ev.target?.result;
-                                          if (typeof result === 'string') set('customStampUrl', result);
-                                        };
-                                        reader.readAsDataURL(file);
+                                        // A Storage, como en la app: el pase de Wallet solo acepta imágenes de ahí.
+                                        const fd = new FormData();
+                                        fd.set('image', file);
+                                        setStampUploading(true);
+                                        const result = await uploadStampImageAction(fd);
+                                        setStampUploading(false);
+                                        if (result.ok) {
+                                          setError(null);
+                                          setS(prev => ({ ...prev, stampIcon: 'custom', customStampUrl: result.url }));
+                                        } else {
+                                          setError(result.error);
+                                        }
                                       }}
                                     />
                                   </label>

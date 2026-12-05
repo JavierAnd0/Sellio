@@ -18,18 +18,23 @@ const SCALES = [
 ] as const;
 
 /** PNG de la franja, por escala. null si la tarjeta no lleva franja (puntos). */
-export async function renderStripPngs(input: {
-  design: WalletDesign;
-  points: number;
-  pointsForReward: number;
-}): Promise<Record<string, Buffer> | null> {
+export async function renderStripPngs(
+  input: {
+    design: WalletDesign;
+    points: number;
+    pointsForReward: number;
+  },
+  logoOpts: FetchLogoOptions = {},
+): Promise<Record<string, Buffer> | null> {
   const key = JSON.stringify([input.design, input.points, input.pointsForReward]);
   const hit = stripCache.get(key);
   if (hit) return hit;
 
+  // Sello propio (Elite): con las mismas reglas que el logo (Storage del proyecto, raster, tope de tamaño).
+  const stampImageHref = await loadStampImage(input.design.stampImageUrl ?? null, logoOpts);
   const out: Record<string, Buffer> = {};
   for (const [suffix, scale] of SCALES) {
-    const svg = buildStripSvg(input, scale);
+    const svg = buildStripSvg({ ...input, stampImageHref }, scale);
     if (!svg) return null;
     out[`strip${suffix}.png`] = await sharp(Buffer.from(svg)).png({ compressionLevel: 9 }).toBuffer();
   }
@@ -56,7 +61,7 @@ export interface PassImages {
 }
 
 export async function buildPassImages(input: PassImagesInput, logoOpts: FetchLogoOptions = {}): Promise<PassImages> {
-  const [logo, strip] = await Promise.all([loadLogo(input.logoUrl, logoOpts), renderStripPngs(input)]);
+  const [logo, strip] = await Promise.all([loadLogo(input.logoUrl, logoOpts), renderStripPngs(input, logoOpts)]);
   const files: Record<string, Buffer> = {
     ...(logo?.icon ?? sellioIcon()),
     ...(logo?.logo ?? {}),
@@ -88,8 +93,33 @@ async function loadLogo(url: string | null, opts: FetchLogoOptions) {
   return images;
 }
 
+const stampImageCache = new Map<string, { at: number; href: string | null }>();
+
+/** El sello subido como PNG cuadrado de 96 px en data: URI (lo dibuja la franja), o null. */
+async function loadStampImage(url: string | null, opts: FetchLogoOptions): Promise<string | null> {
+  if (!url) return null;
+  const cached = stampImageCache.get(url);
+  if (cached && Date.now() - cached.at < (cached.href ? LOGO_TTL_MS : LOGO_FAIL_TTL_MS)) return cached.href;
+  const raw = await fetchLogo(url, opts);
+  let href: string | null = null;
+  if (raw) {
+    try {
+      const png = await sharp(raw, { limitInputPixels: 16_000_000 })
+        .resize(96, 96, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
+        .png()
+        .toBuffer();
+      href = `data:image/png;base64,${png.toString('base64')}`;
+    } catch {
+      href = null;
+    }
+  }
+  remember(stampImageCache, url, { at: Date.now(), href }, 100);
+  return href;
+}
+
 /** Solo para tests. */
 export function clearPassImageCaches() {
   stripCache.clear();
   logoCache.clear();
+  stampImageCache.clear();
 }

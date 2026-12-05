@@ -133,7 +133,9 @@ export function WalletPassPreview({
     memberNumber: extras.showMemberNumber ? SAMPLE_MEMBER_NUMBER : null,
     badge: extras.badge,
   });
-  const stripSvg = buildStripSvg({ design: wallet, points: earned, pointsForReward: total }, 2);
+  // El sello propio se ve solo si el pase lo llevaría (Storage del proyecto, como el logo).
+  const stampImageHref = isAllowedLogoUrl(wallet.stampImageUrl, process.env.NEXT_PUBLIC_SUPABASE_URL) ? wallet.stampImageUrl : null;
+  const stripSvg = buildStripSvg({ design: wallet, points: earned, pointsForReward: total, stampImageHref }, 2);
   const name = walletBusinessName(design, orgName);
   const qr = useMemo(() => qrPath(qrMessage), [qrMessage]);
   const { foreground: fg, label } = wallet;
