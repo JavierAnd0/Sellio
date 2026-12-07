@@ -31,6 +31,16 @@ struct CardsListView: View {
             .navigationDestination(for: CardsRoute.self, destination: destination)
         }
         .task { await model.load() }
+        // Avisos de la lista (p. ej. "Tarjeta desactivada"); con el editor abierto los muestra el editor.
+        .alert(
+            model.alert?.title ?? "",
+            isPresented: Binding(get: { path.isEmpty && model.alert != nil }, set: { if !$0 { model.alert = nil } }),
+            presenting: model.alert
+        ) { _ in
+            Button("Entendido", role: .cancel) {}
+        } message: { alert in
+            Text(alert.message)
+        }
     }
 
     @ViewBuilder private func destination(_ route: CardsRoute) -> some View {

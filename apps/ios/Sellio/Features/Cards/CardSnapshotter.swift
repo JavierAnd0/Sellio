@@ -17,11 +17,16 @@ final class CardSnapshotter: NSObject {
     private static let renderTimeout: Duration = .seconds(6)
     private static let mountTimeout: Duration = .seconds(15)
 
+    /// Disco: se borran las de más de 30 días y, si pasan de 40 MB, las más viejas.
+    nonisolated private static let diskMaxAge: TimeInterval = 30 * 86_400
+    nonisolated private static let diskMaxBytes = 40 * 1024 * 1024
+
     private let memory = NSCache<NSString, UIImage>()
     private var webView: WKWebView?
     private var loadedURL: URL?
     private var mounted = false
-    private var mountWaiters: [CheckedContinuation<Bool, Never>] = []
+    /// Cada espera tiene su id: el tope de tiempo de una espera vieja no falla a las de una carga nueva.
+    private var mountWaiters: [UUID: CheckedContinuation<Bool, Never>] = [:]
     private var renderWaiters: [String: CheckedContinuation<Bool, Never>] = [:]
     private var inFlight: [String: Task<UIImage?, Never>] = [:]
     /// Una página, un diseño a la vez.
@@ -30,34 +35,50 @@ final class CardSnapshotter: NSObject {
     private override init() {
         super.init()
         memory.countLimit = 120
+        // Con costo en bytes: unas 20 miniaturas @3x, no cientos de MB antes de que el sistema avise.
+        memory.totalCostLimit = 64 * 1024 * 1024
+        Task.detached(priority: .utility) { Self.pruneDisk() }
     }
 
-    /// Clave de caché del payload (sin `renderId`).
-    static func cacheKey(for payload: PreviewPayload) -> String {
+    /// Clave de caché: el payload (sin `renderId`), el servidor que pinta y la versión de la app. Cambiar de
+    /// servidor (dev/prod) o actualizar la app no reutiliza imágenes pintadas por otra versión de las plantillas.
+    static func cacheKey(for payload: PreviewPayload, pageURL: URL) -> String {
         var copy = payload
         copy.renderId = nil
         let encoder = JSONEncoder()
         encoder.outputFormatting = .sortedKeys
-        let data = (try? encoder.encode(copy)) ?? Data()
+        var data = (try? encoder.encode(copy)) ?? Data()
+        data.append(Data(pageURL.absoluteString.utf8))
+        data.append(Data(appVersion.utf8))
         return SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
     }
 
+    private static let appVersion: String = {
+        let info = Bundle.main.infoDictionary
+        return "\(info?["CFBundleShortVersionString"] as? String ?? "")+\(info?["CFBundleVersion"] as? String ?? "")"
+    }()
+
     /// Imagen ya pintada (memoria o disco), sin pintar nada.
-    func cachedImage(for payload: PreviewPayload) -> UIImage? {
-        let key = Self.cacheKey(for: payload)
+    func cachedImage(for payload: PreviewPayload, pageURL: URL) -> UIImage? {
+        let key = Self.cacheKey(for: payload, pageURL: pageURL)
         if let image = memory.object(forKey: key as NSString) { return image }
         if let data = try? Data(contentsOf: Self.diskURL(key)), let image = UIImage(data: data, scale: UITraitCollection.current.displayScale) {
-            memory.setObject(image, forKey: key as NSString)
+            remember(image, key: key)
             return image
         }
         return nil
     }
 
+    private func remember(_ image: UIImage, key: String) {
+        let pixels = image.size.width * image.scale * image.size.height * image.scale
+        memory.setObject(image, forKey: key as NSString, cost: Int(pixels) * 4)
+    }
+
     /// Miniatura de la tarjeta (frente o reverso; nunca la vista Wallet). `nil` sin red o si la página falla:
     /// quien la pide muestra su placeholder.
     func image(for payload: PreviewPayload, pageURL: URL) async -> UIImage? {
-        if let cached = cachedImage(for: payload) { return cached }
-        let key = Self.cacheKey(for: payload)
+        if let cached = cachedImage(for: payload, pageURL: pageURL) { return cached }
+        let key = Self.cacheKey(for: payload, pageURL: pageURL)
         if let running = inFlight[key] { return await running.value }
 
         let previous = chain
@@ -97,7 +118,7 @@ final class CardSnapshotter: NSObject {
         config.rect = rect
         config.afterScreenUpdates = true
         guard let image = try? await webView.takeSnapshot(configuration: config) else { return nil }
-        memory.setObject(image, forKey: key as NSString)
+        remember(image, key: key)
         if let png = image.pngData() {
             try? FileManager.default.createDirectory(at: Self.diskFolder, withIntermediateDirectories: true)
             try? png.write(to: Self.diskURL(key), options: .atomic)
@@ -124,15 +145,18 @@ final class CardSnapshotter: NSObject {
     private func ensureMounted(_ url: URL) async -> Bool {
         if mounted, loadedURL == url, webView?.window != nil { return true }
         if webView == nil || loadedURL != url || webView?.window == nil { load(url) }
+        // Sin ventana no hay página: no tiene sentido esperar el tope.
+        guard webView != nil else { return false }
+        let waiter = UUID()
         return await withCheckedContinuation { continuation in
             if mounted {
                 continuation.resume(returning: true)
                 return
             }
-            mountWaiters.append(continuation)
+            mountWaiters[waiter] = continuation
             Task { [weak self] in
                 try? await Task.sleep(for: Self.mountTimeout)
-                self?.resolveMount(ok: false)
+                self?.mountWaiters.removeValue(forKey: waiter)?.resume(returning: false)
             }
         }
     }
@@ -184,8 +208,8 @@ final class CardSnapshotter: NSObject {
 
     private func resolveMount(ok: Bool) {
         if ok { mounted = true }
-        let waiters = mountWaiters
-        mountWaiters = []
+        let waiters = mountWaiters.values
+        mountWaiters = [:]
         waiters.forEach { $0.resume(returning: ok) }
     }
 
@@ -200,6 +224,28 @@ final class CardSnapshotter: NSObject {
     }
 
     private static func diskURL(_ key: String) -> URL { diskFolder.appendingPathComponent("\(key).png") }
+
+    /// Limpia el disco: fuera lo de más de 30 días y, si aún pasa del tope, lo más viejo primero.
+    nonisolated static func pruneDisk(now: Date = Date()) {
+        let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("card-thumbnails-v2")
+        let keys: [URLResourceKey] = [.contentModificationDateKey, .fileSizeKey]
+        guard let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys) else { return }
+        var kept: [(url: URL, date: Date, size: Int)] = []
+        for file in files {
+            let values = try? file.resourceValues(forKeys: Set(keys))
+            let date = values?.contentModificationDate ?? .distantPast
+            if now.timeIntervalSince(date) > diskMaxAge {
+                try? FileManager.default.removeItem(at: file)
+            } else {
+                kept.append((file, date, values?.fileSize ?? 0))
+            }
+        }
+        var total = kept.reduce(0) { $0 + $1.size }
+        for file in kept.sorted(by: { $0.date < $1.date }) where total > diskMaxBytes {
+            try? FileManager.default.removeItem(at: file.url)
+            total -= file.size
+        }
+    }
 }
 
 extension CardSnapshotter: WKNavigationDelegate {
@@ -258,9 +304,9 @@ struct CardThumbnail: View {
         .aspectRatio(1 / CardSwatch.ratio, contentMode: .fit)
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
         .accessibilityHidden(true)
-        .task(id: CardSnapshotter.cacheKey(for: payload)) {
+        .task(id: CardSnapshotter.cacheKey(for: payload, pageURL: pageURL)) {
             let snapshotter = CardSnapshotter.shared
-            if let cached = snapshotter.cachedImage(for: payload) {
+            if let cached = snapshotter.cachedImage(for: payload, pageURL: pageURL) {
                 image = cached
                 return
             }

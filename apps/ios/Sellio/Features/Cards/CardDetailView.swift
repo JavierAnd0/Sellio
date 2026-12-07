@@ -273,6 +273,8 @@ struct DeleteCardSheet: View {
                 }
                 .padding(20)
             }
+            // Con el teclado arriba el botón queda tapado: al deslizar se baja el teclado.
+            .scrollDismissesKeyboard(.interactively)
             .background(Theme.bg.ignoresSafeArea())
             .navigationTitle("Advertencia")
             .navigationBarTitleDisplayMode(.inline)

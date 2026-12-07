@@ -132,7 +132,8 @@ struct Card: Codable, Equatable, Identifiable, Sendable {
     let pointsForReward: Int
     let rewardDescription: String
     let maxMembers: Int?
-    let active: Bool
+    /// `var`: al eliminar una tarjeta con clientes el servidor solo la desactiva y la lista la marca inactiva.
+    var active: Bool
     /// JSON libre: incluye claves de la web (modo libre, fuente propia…) que la app debe conservar.
     let design: JSONValue
     let activeMembers: Int

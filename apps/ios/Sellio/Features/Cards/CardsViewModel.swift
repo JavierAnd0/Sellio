@@ -28,8 +28,13 @@ final class CardsViewModel {
 
     @ObservationIgnored private let api: APIClientProtocol
     @ObservationIgnored private var isLoading = false
+    /// Vuelve a pedir `/me` (límites y uso del plan) cuando cambia el número de tarjetas.
+    @ObservationIgnored private let refreshMe: @MainActor () async -> Void
 
-    init(api: APIClientProtocol) { self.api = api }
+    init(api: APIClientProtocol, refreshMe: @escaping @MainActor () async -> Void = {}) {
+        self.api = api
+        self.refreshMe = refreshMe
+    }
 
     /// Tarjetas y catálogo del builder, en paralelo. Sin catálogo la lista igual se muestra.
     func load() async {
@@ -92,20 +97,41 @@ final class CardsViewModel {
 
     // MARK: Eliminar
 
-    /// "Eliminar tarjeta": el servidor la desactiva si ya tuvo clientes o la borra si no. Se saca de la lista
-    /// (como la web) y la lista se vuelve a pedir para reflejar lo que quedó.
-    func delete(_ card: Card) async -> Result<Void, APIError> {
+    /// Aviso cuando "Eliminar tarjeta" solo desactivó la tarjeta (ya tenía clientes).
+    static let deactivatedAlert = Alert(
+        title: "Tarjeta desactivada",
+        message: "Si la tarjeta ya tiene clientes, se desactiva para conservar su historial. Queda en tu lista como inactiva y sigue contando para el límite de tarjetas de tu plan.",
+        showsPlansButton: false
+    )
+
+    /// "Eliminar tarjeta": el servidor la desactiva si ya tuvo clientes o la borra si no. La lista se ajusta
+    /// al instante (fuera, o marcada inactiva) y después se vuelven a pedir la lista y `/me`, para que el límite
+    /// del plan cuente lo mismo que el servidor.
+    func delete(_ card: Card) async -> Result<DeleteCardResponse.Result, APIError> {
         guard !isDeleting else { return .failure(Self.busy) }
         isDeleting = true
-        defer { isDeleting = false }
+        let outcome: DeleteCardResponse.Result
         do {
-            _ = try await api.send(.deleteCard(id: card.id))
-            if case .loaded(let cards) = phase { phase = .loaded(cards.filter { $0.id != card.id }) }
-            return .success(())
+            outcome = try await api.send(.deleteCard(id: card.id)).result
         } catch {
-            if isCancellation(error) { return .failure(Self.busy) }
+            isDeleting = false
+            if isCancellation(error) { return .failure(Self.cancelled) }
             return .failure((error as? APIError) ?? APIError.server)
         }
+        if case .loaded(var cards) = phase {
+            switch outcome {
+            case .deleted:
+                cards.removeAll { $0.id == card.id }
+            case .deactivated:
+                if let index = cards.firstIndex(where: { $0.id == card.id }) { cards[index].active = false }
+            }
+            phase = .loaded(cards)
+        }
+        isDeleting = false
+        if outcome == .deactivated { alert = Self.deactivatedAlert }
+        await load()
+        await refreshMe()
+        return .success(outcome)
     }
 
     /// Sube el sello propio (Elite) y devuelve su URL pública.
@@ -175,6 +201,8 @@ final class CardsViewModel {
 
     /// Un guardado ya en curso (o cancelado): no es una falla que haya que mostrar.
     private static let busy = APIError(code: "busy", message: "")
+    /// La tarea se canceló (p. ej. se cerró la pantalla): no hubo respuesta del servidor.
+    static let cancelled = APIError(code: "cancelled", message: "")
 }
 
 private extension BuilderDraft.Field {

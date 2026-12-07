@@ -74,6 +74,12 @@ extension Endpoint where Response == Card {
     }
 }
 
+extension Endpoint where Response == DeleteCardResponse {
+    static func deleteCard(id: String) -> Endpoint<DeleteCardResponse> {
+        Endpoint(method: "DELETE", path: "/cards/\(id)")
+    }
+}
+
 extension Endpoint where Response == StampImageUpload {
     /// Sello propio (Elite): PNG, JPEG o WebP de máximo 1 MB.
     static func uploadStampImage(_ data: Data, mimeType: String, filename: String) -> Endpoint<StampImageUpload> {
@@ -101,10 +107,6 @@ extension Endpoint where Response == BillingSummary {
 
 extension Endpoint where Response == EmptyResponse {
     /// Igual que "Eliminar tarjeta" de la web: si ya tuvo clientes se desactiva; si no, se borra. 204.
-    static func deleteCard(id: String) -> Endpoint<EmptyResponse> {
-        Endpoint(method: "DELETE", path: "/cards/\(id)")
-    }
-
     static func deleteAccount(confirmName: String) -> Endpoint<EmptyResponse> {
         Endpoint(method: "DELETE", path: "/account", body: ConfirmNameBody(confirmName: confirmName))
     }
@@ -112,6 +114,12 @@ extension Endpoint where Response == EmptyResponse {
 
 /// Respuesta de `POST /cards/stamp-image`.
 struct StampImageUpload: Decodable, Equatable, Sendable { let url: String }
+
+/// Respuesta de `DELETE /cards/{id}`: con clientes la tarjeta solo se desactiva.
+struct DeleteCardResponse: Decodable, Equatable, Sendable {
+    enum Result: String, Decodable, Sendable { case deleted, deactivated }
+    let result: Result
+}
 
 private struct SignedTransactionBody: Encodable { let signedTransaction: String }
 private struct ConfirmNameBody: Encodable { let confirmName: String }

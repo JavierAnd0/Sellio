@@ -29,7 +29,7 @@ struct MainTabView: View {
         _selection = State(initialValue: Self.initialTab(trialExpired: trialExpired))
         _home = State(initialValue: HomeViewModel(api: api))
         _stats = State(initialValue: StatsViewModel(api: api))
-        _cards = State(initialValue: CardsViewModel(api: api))
+        _cards = State(initialValue: CardsViewModel(api: api, refreshMe: { [session] in await session.refreshMe() }))
         _plan = State(initialValue: PlanViewModel(store: store, refresh: { [session] in await session.refreshMe() }))
     }
 

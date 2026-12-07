@@ -47,9 +47,14 @@ final class DeleteCardModel {
         switch await cards.delete(card) {
         case .success:
             phase = .deleted
+        case .failure(let error) where error.code == "busy":
+            // Un toque doble mientras borra no es una falla; si ya no está borrando, vuelve a poder intentarse.
+            phase = cards.isDeleting ? .deleting : .idle
+        case .failure(let error) where error.code == CardsViewModel.cancelled.code:
+            // Cancelado sin respuesta: la hoja no se queda trabada en "Eliminando".
+            phase = .idle
         case .failure(let error):
-            // Un toque doble mientras borra: no es una falla.
-            phase = error.code == "busy" ? .deleting : .failed(error.message)
+            phase = .failed(error.message)
         }
     }
 }

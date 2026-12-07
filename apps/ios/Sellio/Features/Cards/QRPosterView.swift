@@ -145,9 +145,11 @@ final class PosterController: NSObject, WKNavigationDelegate {
     private(set) var status: Status = .loading
     /// PDF del póster listo para compartir (se arma cuando la página termina de cargar).
     private(set) var pdf: PosterPDF?
-    @ObservationIgnored let webView: WKWebView = {
+    /// `lazy`: SwiftUI puede crear el controlador varias veces al armar la vista (`@State` inicial) y solo usa
+    /// el primero; así los descartados no crean un `WKWebView` cada uno.
+    @ObservationIgnored lazy var webView: WKWebView = {
         // El póster tiene proporción A4 y se diseñó a 576 px: en un teléfono angosto el QR queda cortado.
-        // Con `zoom` la página se arma a 620 px de ancho y se ve entera, como la hoja impresa.
+        // Con `zoom` la página se arma a 620 px de ancho y cabe casi entera (la hoja impresa y el PDF salen completos).
         let fit = """
         (() => { const z = Math.min(1, window.innerWidth / 620);
         const root = document.documentElement;
@@ -162,13 +164,9 @@ final class PosterController: NSObject, WKNavigationDelegate {
         webView.isOpaque = false
         webView.backgroundColor = .clear
         webView.scrollView.backgroundColor = .clear
+        webView.navigationDelegate = self
         return webView
     }()
-
-    override init() {
-        super.init()
-        webView.navigationDelegate = self
-    }
 
     /// Solo el pedido del documento lleva el token: la página no hace otros pedidos con sesión.
     func load(url: URL, token: @Sendable () async throws -> String) async {
