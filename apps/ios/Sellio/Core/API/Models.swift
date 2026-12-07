@@ -132,11 +132,15 @@ struct Card: Codable, Equatable, Identifiable, Sendable {
     let pointsForReward: Int
     let rewardDescription: String
     let maxMembers: Int?
-    let active: Bool
+    /// `var`: al eliminar una tarjeta con clientes el servidor solo la desactiva y la lista la marca inactiva.
+    var active: Bool
     /// JSON libre: incluye claves de la web (modo libre, fuente propia…) que la app debe conservar.
     let design: JSONValue
     let activeMembers: Int
     let publicUrl: URL
+    /// Suma de puntos (o sellos) de los clientes y movimientos registrados. Opcionales: servidores anteriores no los mandan.
+    var totalPoints: Int? = nil
+    var totalScans: Int? = nil
 }
 
 struct CardList: Decodable, Equatable, Sendable {
@@ -171,8 +175,11 @@ struct CardInput: Encodable, Equatable, Sendable {
 
 // MARK: - Catálogo del builder
 
+/// `GET /catalog`: todas las opciones del builder, las mismas de la web (`builder-catalog.ts`).
+/// Todo lo que se agregó después del primer catálogo es opcional para tolerar servidores anteriores.
 struct Catalog: Decodable, Equatable, Sendable {
     struct Template: Decodable, Equatable, Sendable { let id: String; let name: String; let tier: Tier }
+    /// Obsoleto: la tarjeta usa la letra del sistema. Se decodifica solo para no romper con servidores que lo manden.
     struct Font: Decodable, Equatable, Sendable {
         let id: String; let display: String; let body: String; let name: String; let tier: Tier
     }
@@ -182,17 +189,81 @@ struct Catalog: Decodable, Equatable, Sendable {
     struct Option: Decodable, Equatable, Sendable { let id: String; let label: String }
     struct TieredOption: Decodable, Equatable, Sendable { let id: String; let label: String; let tier: Tier }
     struct StampIcon: Decodable, Equatable, Sendable {
-        let id: String; let label: String; let tier: Tier; let category: String
+        let id: String
+        let label: String
+        let tier: Tier
+        let category: String
+        /// Palabras para buscar (en inglés, como lucide).
+        var keywords: String? = nil
+        /// Trazos de lucide (24×24, trazo 2). Vacío para `custom` y en servidores anteriores.
+        var nodes: [IconNode]? = nil
+    }
+    struct GradientCombo: Decodable, Equatable, Sendable { let id: String; let name: String; let start: String; let end: String }
+    struct CustomElement: Decodable, Equatable, Sendable { let key: String; let label: String }
+    struct FreeElement: Decodable, Equatable, Sendable {
+        let id: String
+        let label: String
+        var stampsLabel: String? = nil
+        /// `nil` = sin control de tamaño.
+        let minSize: Int?
+        let maxSize: Int?
+        let colorEditable: Bool
+    }
+    struct FreeElements: Decodable, Equatable, Sendable { let front: [FreeElement]; let back: [FreeElement] }
+    struct BusinessPreset: Decodable, Equatable, Sendable, Identifiable {
+        let id: String
+        let name: String
+        let description: String
+        /// Nombre del ícono de lucide (también está en `stampIcons` casi siempre).
+        let icon: String
+        let cardType: String
+        let tier: Tier
+        let design: [String: JSONValue]
     }
 
     let templates: [Template]
-    let fonts: [Font]
+    var fonts: [Font]? = nil
     let palettes: [Palette]
     let gradientStyles: [Option]
     let pointsStyles: [TieredOption]
     let stampShapes: [TieredOption]
     let specialEffects: [Option]
     let stampIcons: [StampIcon]
+    var patterns: [TieredOption]? = nil
+    var gradientCombos: [GradientCombo]? = nil
+    var badgeOptions: [String]? = nil
+    var badgeMaxLength: Int? = nil
+    var qrStyles: [Option]? = nil
+    var customLayouts: [Option]? = nil
+    var customElements: [CustomElement]? = nil
+    var freeElements: FreeElements? = nil
+    var businessPresets: [BusinessPreset]? = nil
+    /// Valor que se pinta cuando el diseño no trae la clave.
+    var defaults: [String: JSONValue]? = nil
+}
+
+/// Un trazo de un ícono de lucide: `[tag, attrs]` en el JSON.
+struct IconNode: Decodable, Equatable, Sendable {
+    let tag: String
+    let attrs: [String: String]
+
+    init(tag: String, attrs: [String: String]) {
+        self.tag = tag
+        self.attrs = attrs
+    }
+
+    init(from decoder: Decoder) throws {
+        var c = try decoder.unkeyedContainer()
+        tag = try c.decode(String.self)
+        let raw = try c.decode([String: JSONValue].self)
+        attrs = raw.compactMapValues { value in
+            switch value {
+            case .string(let s): s
+            case .number(let n): String(n)
+            default: nil
+            }
+        }
+    }
 }
 
 // MARK: - /home

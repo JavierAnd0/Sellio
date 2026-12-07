@@ -5,14 +5,34 @@ struct Endpoint<Response: Decodable> {
     let method: String
     let path: String
     let body: (any Encodable)?
+    /// Cuerpo ya armado (p. ej. multipart). Si está, se manda tal cual en vez de `body`.
+    let rawBody: RawBody?
     /// `false` solo para rutas públicas (registro): no se pide ni se envía token.
     let authenticated: Bool
 
-    init(method: String, path: String, body: (any Encodable)? = nil, authenticated: Bool = true) {
+    init(method: String, path: String, body: (any Encodable)? = nil, rawBody: RawBody? = nil, authenticated: Bool = true) {
         self.method = method
         self.path = path
         self.body = body
+        self.rawBody = rawBody
         self.authenticated = authenticated
+    }
+}
+
+/// Bytes y `Content-Type` de un cuerpo que no es JSON.
+struct RawBody: Sendable, Equatable {
+    let data: Data
+    let contentType: String
+
+    /// `multipart/form-data` con un solo archivo.
+    static func multipart(field: String, filename: String, mimeType: String, data: Data, boundary: String = "sellio-\(UUID().uuidString)") -> RawBody {
+        var body = Data()
+        body.append(Data("--\(boundary)\r\n".utf8))
+        body.append(Data("Content-Disposition: form-data; name=\"\(field)\"; filename=\"\(filename)\"\r\n".utf8))
+        body.append(Data("Content-Type: \(mimeType)\r\n\r\n".utf8))
+        body.append(data)
+        body.append(Data("\r\n--\(boundary)--\r\n".utf8))
+        return RawBody(data: body, contentType: "multipart/form-data; boundary=\(boundary)")
     }
 }
 
@@ -54,6 +74,22 @@ extension Endpoint where Response == Card {
     }
 }
 
+extension Endpoint where Response == DeleteCardResponse {
+    static func deleteCard(id: String) -> Endpoint<DeleteCardResponse> {
+        Endpoint(method: "DELETE", path: "/cards/\(id)")
+    }
+}
+
+extension Endpoint where Response == StampImageUpload {
+    /// Sello propio (Elite): PNG, JPEG o WebP de máximo 1 MB.
+    static func uploadStampImage(_ data: Data, mimeType: String, filename: String) -> Endpoint<StampImageUpload> {
+        Endpoint(
+            method: "POST", path: "/cards/stamp-image",
+            rawBody: .multipart(field: "image", filename: filename, mimeType: mimeType, data: data)
+        )
+    }
+}
+
 extension Endpoint where Response == HomeData {
     static var home: Endpoint<HomeData> { Endpoint(method: "GET", path: "/home") }
 }
@@ -70,9 +106,19 @@ extension Endpoint where Response == BillingSummary {
 }
 
 extension Endpoint where Response == EmptyResponse {
+    /// Igual que "Eliminar tarjeta" de la web: si ya tuvo clientes se desactiva; si no, se borra. 204.
     static func deleteAccount(confirmName: String) -> Endpoint<EmptyResponse> {
         Endpoint(method: "DELETE", path: "/account", body: ConfirmNameBody(confirmName: confirmName))
     }
+}
+
+/// Respuesta de `POST /cards/stamp-image`.
+struct StampImageUpload: Decodable, Equatable, Sendable { let url: String }
+
+/// Respuesta de `DELETE /cards/{id}`: con clientes la tarjeta solo se desactiva.
+struct DeleteCardResponse: Decodable, Equatable, Sendable {
+    enum Result: String, Decodable, Sendable { case deleted, deactivated }
+    let result: Result
 }
 
 private struct SignedTransactionBody: Encodable { let signedTransaction: String }

@@ -6,6 +6,7 @@ import { SupabaseCardRepository, SupabaseOrganizationRepository, SupabaseMembers
 
 import { CardForm } from '@/components/cards/card-form';
 import { BuilderNav } from '@/components/cards/builder-nav';
+import { buildCheckInUrl } from '@/lib/cards/public-url';
 import { getEffectiveTier } from '@/lib/trial';
 
 export const metadata: Metadata = { title: 'Card Builder' };
@@ -54,6 +55,7 @@ export default async function CardBuilderPage({ params }: CardBuilderPageProps) 
           cardActiveUserCount={activeUserCount}
           orgName={org.name}
           logoUrl={org.logoUrl}
+          publicUrl={buildCheckInUrl(org.slug)}
         />
       </div>
     </>

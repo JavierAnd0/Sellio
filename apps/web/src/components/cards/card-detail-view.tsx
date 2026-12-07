@@ -57,16 +57,10 @@ export function CardDetailView({ card, primaryColor, memberCount, orgSlug }: Car
             </div>
 
             <div className="flex gap-3">
-              <button 
-                type="button"
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-[14px] bg-[#E8341A] px-4 py-3.5 text-sm font-bold text-white transition-all hover:bg-[#D02B13]"
-              >
-                <Download size={15} /> Descargar PNG
-              </button>
               <Link 
                 href={`/app/cards/${card.id}/qr-poster`}
                 target="_blank"
-                className="flex flex-1 items-center justify-center gap-1.5 rounded-[14px] border border-border/40 bg-surface-2 px-4 py-3.5 text-sm font-bold text-fg transition-all hover:bg-[#E1DED5]/80 dark:bg-surface"
+                className="flex flex-1 items-center justify-center gap-1.5 rounded-[14px] bg-[#E8341A] px-4 py-3.5 text-sm font-bold text-white transition-all hover:bg-[#D02B13]"
               >
                 <Printer size={15} /> Imprimir Flyer
               </Link>

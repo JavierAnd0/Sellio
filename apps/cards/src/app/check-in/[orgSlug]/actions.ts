@@ -175,7 +175,7 @@ export async function checkInAction(orgSlug: string, formData: FormData): Promis
     const minsLeft = Math.max(1, Math.ceil((txTime + 30 * 60 * 1000 - Date.now()) / 60_000));
     return {
       ok: false,
-      error: `Ya sumaste puntos hace poco. Vuelve en ${minsLeft} minuto${minsLeft !== 1 ? 's' : ''}.`,
+      error: `Ya registraste tu visita hace poco. Vuelve en ${minsLeft} minuto${minsLeft !== 1 ? 's' : ''}.`,
       retryAfterMinutes: minsLeft,
     };
   }
@@ -191,7 +191,7 @@ export async function checkInAction(orgSlug: string, formData: FormData): Promis
     idempotency_key: crypto.randomUUID(),
   });
 
-  if (txError) return { ok: false, error: 'Error al sumar el punto. Intenta de nuevo.' };
+  if (txError) return { ok: false, error: 'No pudimos registrar tu visita. Intenta de nuevo.' };
 
   await db
     .from('memberships')

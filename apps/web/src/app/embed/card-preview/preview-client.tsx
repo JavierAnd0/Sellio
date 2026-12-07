@@ -19,6 +19,11 @@ export interface PreviewPayload {
   orgName?: string | null;
   /** organizations.logo_url; el pase solo lo usa si es del Storage del proyecto, y la vista previa igual. */
   logoUrl?: string | null;
+  /**
+   * Si viene, la página avisa `rendered:<renderId>` cuando ese payload ya está
+   * pintado (la app toma miniaturas con `takeSnapshot`). Apps viejas no lo mandan.
+   */
+  renderId?: string;
 }
 
 declare global {
@@ -76,6 +81,35 @@ export function PreviewClient() {
     const id = requestAnimationFrame(() => window.webkit?.messageHandlers?.sellioPreview?.postMessage('ready'));
     return () => cancelAnimationFrame(id);
   }, [hasPayload]);
+
+  // Cada payload con renderId: cuando las imágenes (sello propio, logo) y las fuentes ya cargaron, y dos frames
+  // después de pintarlo. Así la miniatura de la app no se toma con una imagen a medio cargar.
+  const renderId = payload?.renderId;
+  useEffect(() => {
+    if (!renderId) return;
+    let cancelled = false;
+    let first = 0;
+    let second = 0;
+    const assetsReady = Promise.race([
+      Promise.all([
+        ...Array.from(document.images, (img) => img.decode().catch(() => {})),
+        document.fonts?.ready.catch(() => {}),
+      ]),
+      // Tope: una imagen que no carga no frena la miniatura (la app espera 6 s).
+      new Promise((resolve) => setTimeout(resolve, 3000)),
+    ]);
+    void assetsReady.then(() => {
+      if (cancelled) return;
+      first = requestAnimationFrame(() => {
+        second = requestAnimationFrame(() => window.webkit?.messageHandlers?.sellioPreview?.postMessage(`rendered:${renderId}`));
+      });
+    });
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+    };
+  }, [payload, renderId]);
 
   return (
     <>

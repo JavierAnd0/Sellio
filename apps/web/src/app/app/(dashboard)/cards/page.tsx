@@ -1,13 +1,14 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { Plus, Printer, Download, Lock } from 'lucide-react';
+import { Plus, Lock } from 'lucide-react';
 
 import { createClient } from '@sellio/db/server';
 import { SupabaseCardRepository, SupabaseMembershipRepository, SupabaseOrganizationRepository } from '@sellio/db/repositories';
 import { Button } from '@sellio/ui';
 
 import { CardListItem } from '@/components/cards/card-list-item';
+import { buildCheckInUrl } from '@/lib/cards/public-url';
 import { PLAN_LABEL, cardLimit } from '@/lib/plans';
 
 export const metadata: Metadata = { title: 'Tarjetas de lealtad' };
@@ -25,19 +26,14 @@ export default async function CardsPage() {
 
   const cards = await new SupabaseCardRepository().findByOrg(org.id);
 
-  const membershipRepo = new SupabaseMembershipRepository();
-  const cardStats = await Promise.all(
-    cards.map(async (card) => {
-      const [memberCount, totalPoints, totalScans] = await Promise.all([
-        membershipRepo.countByCard(card.id),
-        membershipRepo.sumPointsByCard(card.id),
-        membershipRepo.countScansByCard(card.id),
-      ]);
-      return { cardId: card.id, memberCount, totalPoints, totalScans };
+  // Una sola consulta agregada en la base para todas las tarjetas.
+  const stats = await new SupabaseMembershipRepository().statsByCards(cards.map((card) => card.id));
+  const statsMap = Object.fromEntries(
+    cards.map((card) => {
+      const row = stats.get(card.id);
+      return [card.id, { memberCount: row?.members ?? 0, totalPoints: row?.totalPoints ?? 0, totalScans: row?.totalScans ?? 0 }];
     }),
   );
-
-  const statsMap = Object.fromEntries(cardStats.map((s) => [s.cardId, s]));
   // Se rige por el plan (la prueba Elite también tiene 1). null = sin límite.
   const limit = cardLimit(org.plan);
   const atLimit = limit !== null && cards.length >= limit;
@@ -130,32 +126,10 @@ export default async function CardsPage() {
               memberCount={statsMap[card.id]?.memberCount}
               totalPoints={statsMap[card.id]?.totalPoints}
               totalScans={statsMap[card.id]?.totalScans}
+              checkInUrl={buildCheckInUrl(org.slug)}
+              orgSlug={org.slug}
             />
           ))}
-        </div>
-      )}
-
-      {/* Impresión física section */}
-      {cards.length > 0 && (
-        <div className="mt-10 rounded-[24px] border border-border/60 bg-[#EAE7DF]/40 p-8 dark:bg-surface-2">
-          <div className="flex flex-col items-start justify-between gap-6 md:flex-row md:items-center">
-            <div className="max-w-xl">
-              <h3 className="mb-2 flex items-center gap-2 font-display text-2xl font-black text-fg">
-                <Printer size={22} /> Impresión física
-              </h3>
-              <p className="text-base font-medium leading-relaxed text-muted">
-                Descarga tu tarjeta en formato estándar ISO (85×54mm) para imprimir en casa o imprenta. Gratis en todos los planes.
-              </p>
-            </div>
-            <div className="flex w-full shrink-0 flex-col gap-3 md:w-auto md:flex-row">
-              <button className="flex items-center gap-2 rounded-xl border border-border/40 bg-surface-2 px-5 py-3 text-sm font-bold text-fg transition-colors hover:bg-[#E1DED5]/80 dark:bg-surface">
-                <Download size={15} /> PDF anverso
-              </button>
-              <button className="flex items-center gap-2 rounded-xl border border-border/40 bg-surface-2 px-5 py-3 text-sm font-bold text-fg transition-colors hover:bg-[#E1DED5]/80 dark:bg-surface">
-                <Download size={15} /> PDF doble cara
-              </button>
-            </div>
-          </div>
         </div>
       )}
     </div>

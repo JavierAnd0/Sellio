@@ -311,3 +311,25 @@ describe('barcodeAltText', () => {
     expect(barcodeAltText('points')).toBe('Escanea para sumar puntos');
   });
 });
+
+describe('custom stamp image (Elite)', () => {
+  const url = 'https://proj.supabase.co/storage/v1/object/public/card-assets/org1/stamps/a.png';
+
+  it('carries the uploaded image URL only for the custom icon', () => {
+    expect(resolveWalletDesign({ stampIcon: 'custom', customStampUrl: url }, '#E8341A').stampImageUrl).toBe(url);
+    expect(resolveWalletDesign({ stampIcon: 'coffee', customStampUrl: url }, '#E8341A').stampImageUrl).toBeNull();
+    // Las data: URL que guardaba la web no van al pase.
+    expect(resolveWalletDesign({ stampIcon: 'custom', customStampUrl: 'data:image/png;base64,AAA' }, '#E8341A').stampImageUrl).toBeNull();
+    // Con estrellas manda la estrella.
+    expect(resolveWalletDesign({ stampIcon: 'custom', customStampUrl: url, pointsStyle: 'stars' }, '#E8341A').stampImageUrl).toBeNull();
+  });
+
+  it('draws the image instead of the icon when the strip gets a validated href', () => {
+    const design = resolveWalletDesign({ stampIcon: 'custom', customStampUrl: url, cardType: 'stamps' }, '#E8341A');
+    const svg = buildStripSvg({ design, points: 2, pointsForReward: 5, stampImageHref: 'data:image/png;base64,QUJD' })!;
+    expect(svg.match(/<image /g)).toHaveLength(5);
+    expect(svg).toContain('href="data:image/png;base64,QUJD"');
+    // Sin la imagen validada, el sello cae al check.
+    expect(buildStripSvg({ design, points: 2, pointsForReward: 5 })).not.toContain('<image ');
+  });
+});
