@@ -12,6 +12,11 @@ struct AppConfig: Sendable {
     /// Página de la web que pinta la vista previa de la tarjeta para el builder (`/embed/card-preview`).
     var cardPreviewURL: URL { apiBaseURL.appendingPathComponent("embed/card-preview") }
 
+    /// Póster QR imprimible de una tarjeta (`/embed/qr-poster/{id}`); se pide con el token de la sesión.
+    func qrPosterURL(cardId: String) -> URL {
+        apiBaseURL.appendingPathComponent("embed/qr-poster").appendingPathComponent(cardId)
+    }
+
     init(apiBaseURL: URL, supabaseURL: URL, supabaseAnonKey: String) {
         self.apiBaseURL = apiBaseURL
         self.supabaseURL = supabaseURL

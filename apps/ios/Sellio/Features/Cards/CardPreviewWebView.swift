@@ -17,6 +17,8 @@ struct PreviewPayload: Encodable, Equatable {
     /// Lo que el pase usa para logoText y logo.png: sin esto la vista Wallet mostraría "Tu Negocio" y sin logo.
     var orgName: String?
     var logoUrl: String?
+    /// Si viene, la página avisa `rendered:<renderId>` cuando lo pintó (miniaturas, ver `CardSnapshotter`).
+    var renderId: String?
 }
 
 /// La vista previa real de la tarjeta: la misma que pinta la web, en un `WKWebView` transparente.
@@ -169,6 +171,8 @@ struct CardPreview: View {
     let url: URL
     let design: [String: JSONValue]
     let primaryColor: String
+    /// Color del placeholder mientras carga (el propio de la tarjeta si lo tiene).
+    var placeholderColor: String?
     let title: String
     let cardType: BuilderDraft.CardType
     var pointsForReward: Int?
@@ -212,7 +216,7 @@ struct CardPreview: View {
         GeometryReader { proxy in
             let width = min(max(proxy.size.width - 32, 120), 380)
             ZStack {
-                CardSwatch(colorHex: primaryColor, title: title)
+                CardSwatch(colorHex: placeholderColor ?? primaryColor, title: title)
                     .frame(width: width, height: width * CardSwatch.ratio)
                     .opacity(status == .ready ? 0 : 1)
                     .overlay {
@@ -263,7 +267,7 @@ struct CardPreview: View {
 }
 
 /// Tarjeta nativa sencilla: color primario de la tarjeta y su nombre. Es el placeholder de la vista previa
-/// y la miniatura de la lista.
+/// y de las miniaturas mientras llega la imagen real.
 struct CardSwatch: View {
     static let ratio: CGFloat = 230 / 380
 

@@ -49,7 +49,8 @@ struct RootView: View {
                 let businessName = signedInName
                 MainTabView(
                     trialExpired: trialExpired, businessName: businessName,
-                    session: session, api: api, store: store
+                    session: session, api: api, store: store,
+                    token: { [auth] in try await auth.accessToken() }
                 )
             }
         }

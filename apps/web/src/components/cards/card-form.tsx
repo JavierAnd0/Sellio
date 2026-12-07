@@ -9,7 +9,7 @@ import { type LucideIcon, Lock, ChevronLeft, Download as DownloadIcon, Printer a
 import { Alert, Button } from '@sellio/ui';
 import type { Card } from '@sellio/domain';
 
-import { createCardAction, updateCardAction } from '@/actions/cards/card.actions';
+import { createCardAction, updateCardAction, uploadStampImageAction } from '@/actions/cards/card.actions';
 import type { CreateCardResult } from '@/lib/cards/card-service';
 import {
   type Tier, type TabId, type CardType, type StampShapeId,
@@ -19,10 +19,18 @@ import {
   stampShapeStyle, buildGradientBg, GRADIENT_STYLES, SPECIAL_EFFECTS, SpecialEffectOverlay, effectWrapperStyle,
   type FreeLayoutElem, defaultFreeElems, defaultFreeElemsBack, FreeLayoutOverlay, SNAP_POINTS, CardBackFace,
 } from './card-renderer';
-import { builderStateFromSaved } from './builder-initial-state';
+import { builderStateFromSaved, canSimulateTier, designPayloadFrom } from './builder-initial-state';
+import { BUSINESS_PRESETS, GRADIENT_COMBOS, PATTERN_OPTIONS, QR_STYLES, CUSTOM_LAYOUTS, gradientComboDesign } from './builder-catalog';
 import { RewardTiersField, completeTiers, type RewardTierDraft } from './reward-tiers-field';
 import { WalletPassPreview, WalletPhoneMock, sampleProgress } from './wallet-pass-preview';
 import { askToUpgrade } from '@/lib/plans';
+
+// Ícono de cada plantilla por rubro (`BusinessPreset.icon` es el nombre de lucide).
+const PRESET_ICONS: Record<string, LucideIcon> = {
+  coffee: Coffee, scissors: Scissors, dumbbell: Dumbbell, beer: Beer, croissant: Croissant,
+  'utensils-crossed': UtensilsCrossed, leaf: Leaf, home: Home, 'shopping-bag': ShoppingBag,
+  'book-open': BookOpen, monitor: Monitor, music: Music, gem: Gem,
+};
 
 // ── Types ──────────────────────────────────────────────────────
 
@@ -36,6 +44,8 @@ interface CardFormProps {
   /** Para la vista "Así se ve en Wallet": nombre y logo del comercio. */
   orgName?: string | null;
   logoUrl?: string | null;
+  /** Link público de la tarjeta (`buildCheckInUrl`), el mismo que comparte la app. */
+  publicUrl?: string | null;
 }
 
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
@@ -179,7 +189,7 @@ function CtrlInput({ label, value, onChange, type = 'text', placeholder, maxLeng
 
 // ── CardForm ──────────────────────────────────────────────────
 
-export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exitHref, orgTier = 'elite', cardActiveUserCount = 0, orgName = null, logoUrl = null }: CardFormProps) {
+export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exitHref, orgTier = 'elite', cardActiveUserCount = 0, orgName = null, logoUrl = null, publicUrl = null }: CardFormProps) {
   const isEdit = !!card;
   const router = useRouter();
 
@@ -189,8 +199,8 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
     initialBuilderRef.current = builderStateFromSaved(card?.design, card?.name);
   }
 
-  // 'free' is only the expired-trial state — for builder feature access it behaves as 'basic'
-  const [tier, setTier] = useState<Tier>(orgTier === 'free' ? 'basic' : orgTier);
+  // Misma regla que el servidor y la app: el tier efectivo (Elite en la prueba; Gratis después, si no paga).
+  const [tier, setTier] = useState<Tier>(orgTier);
   const [activeTab, setActiveTab] = useState<TabId>('templates');
   const [saved, setSaved] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -204,6 +214,7 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
   const [isDragging, setIsDragging] = useState(false);
   const [iconSearch, setIconSearch] = useState('');
   const [showIconPicker, setShowIconPicker] = useState(false);
+  const [stampUploading, setStampUploading] = useState(false);
   const [tilt, setTilt] = useState({ x: 0, y: 0 });
   const [isFlipped, setIsFlipped] = useState(false);
   const [cardAnimating, setCardAnimating] = useState(false);
@@ -338,27 +349,7 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
   }, []);
 
   // Single source of truth for design payload — used by both hidden form input and auto-save
-  const designPayload = useMemo(() => ({
-    template: s.template, palette: s.palette, customGradient: s.customGradient, customPrimary: s.customPrimary,
-    font: s.font, customFontUrl: s.customFontUrl, customFontFamily: s.customFontFamily,
-    pattern: s.pattern, pointsStyle: s.pointsStyle,
-    showBadge: s.showBadge, badgeText: s.badgeText,
-    showMemberNum: s.showMemberNum, qrStyle: s.qrStyle,
-    stampIcon: s.stampIcon, customStampUrl: s.customStampUrl,
-    stampShape: s.stampShape,
-    customGradDark: s.customGradDark,
-    cardName: s.cardName, businessName: s.businessName,
-    customLayout: s.customLayout,
-    customElemBiz: s.customElemBiz, customElemCardName: s.customElemCardName,
-    customElemPoints: s.customElemPoints, customElemMember: s.customElemMember,
-    customElemQr: s.customElemQr, customElemLogo: s.customElemLogo,
-    cardType: s.cardType,
-    gradientStyle: s.gradientStyle,
-    specialEffect: s.specialEffect,
-    freeLayout: s.freeLayout,
-    freeElems: s.freeElems,
-    freeElemsBack: s.freeElemsBack,
-  }), [s]);
+  const designPayload = useMemo(() => designPayloadFrom(s, primaryColor), [s, primaryColor]);
 
   const designPayloadJSON = useMemo(() => JSON.stringify(designPayload), [designPayload]);
 
@@ -419,10 +410,12 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
       const result = await updateCardAction(card.id, fd);
       if (result.ok) {
         setSaveStatus('saved');
+        setError(null);
         setTimeout(() => setSaveStatus('idle'), 2000);
       } else {
         setSaveStatus('error');
         if (result.field) setFieldErrors({ [result.field]: result.error });
+        else setError(result.error);
       }
     }, 1500);
     return () => clearTimeout(timer);
@@ -450,7 +443,7 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
     { id: 'elements',  label: 'Elementos'  },
   ];
 
-  const cardSlug = card ? `sellio.app/c/${card.id.slice(0, 8)}` : null;
+  const shareUrl = card ? publicUrl : null;
 
   return (
     <div className="sellio-builder" style={{ display: 'flex', flexDirection: 'column', background: 'var(--cb-bg)', color: 'var(--cb-fg)', borderRadius: exitHref ? 0 : 16, border: exitHref ? 'none' : '1px solid rgba(var(--cb-fg-rgb),0.07)', overflow: 'hidden', boxShadow: exitHref ? 'none' : '0 20px 60px rgba(0,0,0,0.5)', fontFamily: 'Space Grotesk,sans-serif', height: exitHref ? '100vh' : undefined }}>
@@ -799,21 +792,28 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                                       }
                                       <div>
                                         <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--cb-fg)', marginBottom: 2 }}>
-                                          {s.customStampUrl ? 'Cambiar imagen' : 'Subir icono personalizado'}
+                                          {stampUploading ? 'Subiendo…' : s.customStampUrl ? 'Cambiar imagen' : 'Subir icono personalizado'}
                                         </div>
-                                        <div style={{ fontSize: 9, color: 'var(--cb-muted)' }}>PNG, SVG o WebP · fondo transparente</div>
+                                        <div style={{ fontSize: 9, color: 'var(--cb-muted)' }}>PNG, JPG o WebP · máx. 1 MB · fondo transparente</div>
                                       </div>
                                     </div>
-                                    <input type="file" accept="image/png,image/svg+xml,image/webp,image/jpeg" style={{ display: 'none' }}
-                                      onChange={(e) => {
+                                    <input type="file" accept="image/png,image/webp,image/jpeg" style={{ display: 'none' }}
+                                      onChange={async (e) => {
                                         const file = e.target.files?.[0];
+                                        e.target.value = '';
                                         if (!file) return;
-                                        const reader = new FileReader();
-                                        reader.onload = (ev) => {
-                                          const result = ev.target?.result;
-                                          if (typeof result === 'string') set('customStampUrl', result);
-                                        };
-                                        reader.readAsDataURL(file);
+                                        // A Storage, como en la app: el pase de Wallet solo acepta imágenes de ahí.
+                                        const fd = new FormData();
+                                        fd.set('image', file);
+                                        setStampUploading(true);
+                                        const result = await uploadStampImageAction(fd);
+                                        setStampUploading(false);
+                                        if (result.ok) {
+                                          setError(null);
+                                          setS(prev => ({ ...prev, stampIcon: 'custom', customStampUrl: result.url }));
+                                        } else {
+                                          setError(result.error);
+                                        }
                                       }}
                                     />
                                   </label>
@@ -909,11 +909,7 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
               const DESIGN_LAYOUTS = TEMPLATES.filter(t => t.id !== 'custom' && t.id !== 'stamp');
 
               // ── Custom layout distribution options
-              const CUSTOM_DISTRIBUTIONS = [
-                { id: 'stack'    as const, label: 'Vertical'  },
-                { id: 'centered' as const, label: 'Centrado'  },
-                { id: 'split'    as const, label: 'Acento'    },
-              ] as const;
+              const CUSTOM_DISTRIBUTIONS = CUSTOM_LAYOUTS;
 
               // ── Element chips for custom template
               const ELEMS: Array<{ key: 'customElemBiz' | 'customElemCardName' | 'customElemPoints' | 'customElemMember' | 'customElemQr' | 'customElemLogo'; label: string; Icon: LucideIcon }> = [
@@ -925,41 +921,10 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                 { key: 'customElemLogo',     label: 'Logo / badge',       Icon: Badge     },
               ];
 
-              // ── Business template presets filtered by confirmed cardType
-              type BizPreset = Partial<BuilderState>;
-              const ALL_BUSINESS_TEMPLATES: Array<{ id: string; name: string; desc: string; icon: LucideIcon; preset: BizPreset; forType: CardType }> = [
-                // ── STAMPS ────────────────────────────────────────────────
-                { id: 'cafe',    name: 'Cafetería',      desc: 'Warm & clásico',      icon: Coffee,          forType: 'stamps',
-                  preset: { template: 'classic', palette: 'amber',   font: 'syne',      businessName: 'Café Aroma',      cardName: 'Stamp Card',      pointsStyle: 'stamps', stampIcon: 'coffee'   } },
-                { id: 'salon',   name: 'Salón de Belleza', desc: 'Editorial & elegante', icon: Scissors,      forType: 'stamps',
-                  preset: { template: 'paper',   palette: 'teal',    font: 'playfair',  businessName: 'Studio Belle',    cardName: 'Beauty Pass',     pointsStyle: 'stamps', stampIcon: 'scissors' } },
-                { id: 'gym',     name: 'Gym / Fitness',  desc: 'Dark & potente',       icon: Dumbbell,       forType: 'stamps',
-                  preset: { template: 'carbon',  palette: 'coral',   font: 'bebas',     businessName: 'Power Gym',       cardName: 'Fitness Card',    pointsStyle: 'stamps', stampIcon: 'dumbbell' } },
-                { id: 'bar',     name: 'Bar / Drinks',   desc: 'Neon & nocturno',      icon: Beer,           forType: 'stamps',
-                  preset: { template: 'neon',    palette: 'violet',  font: 'syne',      businessName: 'Night Lounge',    cardName: 'Night Pass',      pointsStyle: 'stamps', stampIcon: 'cup-soda' } },
-                { id: 'bakery',  name: 'Panadería',      desc: 'Minimal & artesanal',  icon: Croissant,      forType: 'stamps',
-                  preset: { template: 'minimal', palette: 'amber',   font: 'outfit',    businessName: 'La Boulangerie',  cardName: 'Bread Lover',     pointsStyle: 'stamps', stampIcon: 'croissant'} },
-                { id: 'food',    name: 'Restaurante',    desc: 'Bold & energético',    icon: UtensilsCrossed, forType: 'stamps',
-                  preset: { template: 'bold',    palette: 'emerald', font: 'syne',      businessName: 'Sabor & Co.',     cardName: 'Foodie Card',     pointsStyle: 'stamps', stampIcon: 'utensils' } },
-                // ── POINTS ────────────────────────────────────────────────
-                { id: 'restaurant-pts', name: 'Restaurante',   desc: 'Luxury & gourmet',   icon: UtensilsCrossed, forType: 'points',
-                  preset: { template: 'luxury',  palette: 'emerald', font: 'playfair',  businessName: 'Casa Gourmet',    cardName: 'Club Gastronómico', pointsStyle: 'number' } },
-                { id: 'spa',     name: 'Spa & Wellness', desc: 'Marble & premium',     icon: Leaf,           forType: 'points',
-                  preset: { template: 'marble',  palette: 'violet',  font: 'cormorant', businessName: 'Zen Spa',         cardName: 'Wellness Club',   pointsStyle: 'number' } },
-                { id: 'hotel',   name: 'Hotel',          desc: 'Carbon & exclusivo',   icon: Home,           forType: 'points',
-                  preset: { template: 'carbon',  palette: 'amber',   font: 'josefin',   businessName: 'Grand Hotel',     cardName: 'Loyalty Suite',   pointsStyle: 'number' } },
-                { id: 'retail',  name: 'Retail / Moda',  desc: 'Gold & aspiracional',  icon: ShoppingBag,    forType: 'points',
-                  preset: { template: 'gold',    palette: 'amber',   font: 'josefin',   businessName: 'Fashion Store',   cardName: 'VIP Member',      pointsStyle: 'number' } },
-                { id: 'classes', name: 'Academia',       desc: 'Glass & moderno',      icon: BookOpen,       forType: 'points',
-                  preset: { template: 'glass',   palette: 'indigo',  font: 'cabinet',   businessName: 'EduPlus',         cardName: 'Premium Pass',    pointsStyle: 'number' } },
-                { id: 'tech',    name: 'Tecnología',     desc: 'Night & digital',      icon: Monitor,        forType: 'points',
-                  preset: { template: 'night',   palette: 'indigo',  font: 'mono',      businessName: 'TechHub',         cardName: 'Tech Points',     pointsStyle: 'number' } },
-                { id: 'music',   name: 'Música / Arte',  desc: 'Neon & creativo',      icon: Music,          forType: 'points',
-                  preset: { template: 'neon',    palette: 'violet',  font: 'bebas',     businessName: 'Música Studio',   cardName: 'Artist Pass',     pointsStyle: 'number' } },
-                { id: 'jewelry', name: 'Joyería',        desc: 'Marble & lujoso',      icon: Gem,            forType: 'points',
-                  preset: { template: 'marble',  palette: 'amber',   font: 'cormorant', businessName: 'Joyería Élite',   cardName: 'Gold Member',     pointsStyle: 'number' } },
-              ];
-              const BUSINESS_TEMPLATES = ALL_BUSINESS_TEMPLATES.filter(t => t.forType === s.cardType);
+              // ── Plantillas por rubro (builder-catalog: las mismas que ve la app), del tipo de la tarjeta
+              const BUSINESS_TEMPLATES = BUSINESS_PRESETS.filter(t => t.cardType === s.cardType).map((t) => ({
+                id: t.id, name: t.name, desc: t.description, icon: PRESET_ICONS[t.icon] ?? Star, preset: t.design as Partial<BuilderState>, tier: t.tier,
+              }));
 
               return (
                 <div style={{ display: 'flex', flexDirection: 'column' }}>
@@ -1213,8 +1178,9 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                     {/* ── By business ── */}
                     <div style={{ fontSize: 9, color: 'var(--cb-subtle)', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', marginBottom: 8 }}>Por negocio</div>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8 }}>
-                      {BUSINESS_TEMPLATES.map(({ id, name, desc, icon: BizIcon, preset }) => {
+                      {BUSINESS_TEMPLATES.map(({ id, name, desc, icon: BizIcon, preset, tier: presetTier }) => {
                         const mergedState: BuilderState = { ...s, ...preset };
+                        const presetLocked = !canUse(tier, presetTier);
                         const TemplateComp = CARD_RENDERERS[preset.template ?? s.template] ?? ClassicCard;
                         const presetPalId = preset.palette ?? s.palette;
                         const presetPal = palettes.find(p => p.id === presetPalId) ?? palettes[0]!;
@@ -1223,8 +1189,8 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                           <button
                             key={id}
                             type="button"
-                            onClick={() => setS(prev => ({ ...prev, ...preset }))}
-                            style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 5, background: 'none', border: 'none', cursor: 'pointer', padding: 0, textAlign: 'left' }}
+                            onClick={() => presetLocked ? upgrade(presetTier) : setS(prev => ({ ...prev, ...preset }))}
+                            style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 5, background: 'none', border: 'none', cursor: presetLocked ? 'not-allowed' : 'pointer', padding: 0, textAlign: 'left', opacity: presetLocked ? 0.55 : 1 }}
                           >
                             <div style={{
                               position: 'relative', width: colW, height: colH,
@@ -1239,6 +1205,11 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                               <div style={{ position: 'absolute', top: 0, left: 0, width: 380, height: 230, transformOrigin: 'top left', transform: `scale(${colScale})`, pointerEvents: 'none' }}>
                                 <TemplateComp s={mergedState} pal={presetPal} pattern={pattern} W={380} H={230} noShadow hidePoints={s.cardType === 'stamps'} />
                               </div>
+                              {presetLocked && (
+                                <div style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.45)' }}>
+                                  <Lock size={10} color="#FFB347" />
+                                </div>
+                              )}
                               {isActivePreset && (
                                 <div style={{ position: 'absolute', top: 4, right: 4, width: 14, height: 14, borderRadius: '50%', background: '#E8341A', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                                   <span style={{ fontSize: 8, color: '#fff', fontWeight: 800 }}>✓</span>
@@ -1267,16 +1238,7 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
               <>
                 <Section label="Combinación de colores">
                   {(() => {
-                    const GRADIENT_PRESETS = [
-                      { name: 'Fuego',     a: '#1A0806', b: '#E8341A' },
-                      { name: 'Aurora',    a: '#0A1628', b: '#3B82F6' },
-                      { name: 'Esmeralda',a: '#021208', b: '#1A8C5B' },
-                      { name: 'Rosa',      a: '#1A0612', b: '#E84B8A' },
-                      { name: 'Violeta',   a: '#09061A', b: '#9B3FE8' },
-                      { name: 'Sunset',    a: '#6B0F1A', b: '#F5A623' },
-                      { name: 'Teal',      a: '#021010', b: '#00A8A0' },
-                      { name: 'Ámbar',     a: '#100B04', b: '#C17D3C' },
-                    ];
+                    const GRADIENT_PRESETS = GRADIENT_COMBOS.map((c) => ({ name: c.name, a: c.start, b: c.end }));
 
                     const currentA = s.customGradDark ?? '#0D0B09';
                     const currentB = s.customPrimary ?? (s.customGradient?.primary ?? primaryColor);
@@ -1284,15 +1246,7 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                     const previewGrad = `linear-gradient(135deg,${currentA} 0%,${currentA}CC 50%,${currentB} 100%)`;
 
                     const applyCombo = (a: string, b: string) => {
-                      const A = a.toUpperCase();
-                      const B = b.toUpperCase();
-                      const grad = `linear-gradient(135deg,${A} 0%,${A}CC 50%,${B} 100%)`;
-                      setS(prev => ({
-                        ...prev,
-                        customPrimary: B,
-                        customGradDark: A,
-                        customGradient: { id: 'custom', primary: B, bg: grad, name: 'Custom' },
-                      }));
+                      setS(prev => ({ ...prev, ...gradientComboDesign(a, b) }));
                     };
 
                     return (
@@ -1361,11 +1315,13 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                 <Section label="Patrón overlay" action={!canUse(tier, 'elite') ? <LockPill tier="elite" onUpgrade={() => upgrade('elite')} /> : undefined}>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                     {PATTERNS.map((p) => {
-                      const locked = p.id !== 'none' && !canUse(tier, 'elite');
+                      const patternTier = PATTERN_OPTIONS.find((o) => o.id === p.id)?.tier ?? 'elite';
+                      // Lo que la tarjeta ya tenía guardado sigue disponible (el servidor solo revisa lo que cambia).
+                      const locked = !canUse(tier, patternTier) && p.id !== initialBuilderRef.current?.pattern;
                       const isActive = s.pattern === p.id;
                       return (
                         <button type="button" className="cb-option" aria-pressed={isActive} key={p.id}
-                          onClick={() => locked ? upgrade('elite') : set('pattern', p.id)}
+                          onClick={() => locked ? upgrade(patternTier) : set('pattern', p.id)}
                           style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 10px', borderRadius: 7, cursor: 'pointer', background: isActive ? 'var(--cb-input)' : 'transparent', border: `1px solid ${isActive ? 'rgba(var(--cb-fg-rgb),0.12)' : 'transparent'}`, opacity: locked ? 0.4 : 1, transition: 'all 0.12s' }}
                         >
                           <div style={{ width: 24, height: 24, borderRadius: 5, background: '#0A0A0A', backgroundImage: p.css || undefined, backgroundSize: p.size || undefined, flexShrink: 0, border: '1px solid rgba(var(--cb-fg-rgb),0.12)' }} />
@@ -1382,7 +1338,7 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                     Se aplica al póster impreso. En Wallet el QR siempre sale negro sobre blanco.
                   </p>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                    {(['simple', 'colored', 'logo'] as const).map((qs) => {
+                    {QR_STYLES.map(({ id: qs, label: qsLabel }) => {
                       const isActive = s.qrStyle === qs;
                       return (
                         <button type="button" className="cb-option" aria-pressed={isActive} key={qs}
@@ -1390,7 +1346,7 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                           style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 10px', borderRadius: 7, cursor: 'pointer', background: isActive ? 'var(--cb-input)' : 'transparent', border: `1px solid ${isActive ? 'rgba(var(--cb-fg-rgb),0.12)' : 'transparent'}`, transition: 'background-color 0.12s, border-color 0.12s' }}
                         >
                           <QR size={28} color={qs === 'simple' ? 'rgba(255,255,255,0.6)' : pal.primary} />
-                          <span style={{ fontSize: 12, color: isActive ? 'var(--cb-fg)' : '#A39D98' }}>{qs === 'simple' ? 'Negro' : qs === 'colored' ? 'Color de la tarjeta' : 'Color y logo al centro'}</span>
+                          <span style={{ fontSize: 12, color: isActive ? 'var(--cb-fg)' : '#A39D98' }}>{qsLabel}</span>
                           {isActive && <span style={{ marginLeft: 'auto', color: '#E8341A', fontSize: 12 }}>✓</span>}
                         </button>
                       );
@@ -1459,10 +1415,11 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                   </div>
                 </Section>
 
-                {/* Dev-only tier switcher */}
+                {/* Solo en desarrollo: probar los candados de cada plan (el servidor igual revisa el plan real). */}
+                {canSimulateTier() && (
                 <Section label="Simular tier">
                   <div style={{ display: 'flex', gap: 6 }}>
-                    {(['basic', 'elite'] as Tier[]).map((t) => (
+                    {(['free', 'basic', 'elite'] as Tier[]).map((t) => (
                       <button
                         key={t}
                         type="button"
@@ -1474,6 +1431,7 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                     ))}
                   </div>
                 </Section>
+                )}
               </>
             )}
             {/* closes activeView === 'front' wrapper */}
@@ -1966,14 +1924,14 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
           )}
 
           {/* Compartir */}
-          {cardSlug && (
+          {shareUrl && (
             <RightSection title="Compartir">
               <div style={{ background: 'var(--cb-input)', borderRadius: 8, padding: 12 }}>
                 <div style={{ fontSize: 10, color: 'var(--cb-muted)', marginBottom: 6 }}>Link público de la tarjeta</div>
-                <div style={{ fontSize: 11, color: '#E8341A', wordBreak: 'break-all', marginBottom: 8 }}>{cardSlug}</div>
+                <div style={{ fontSize: 11, color: '#E8341A', wordBreak: 'break-all', marginBottom: 8 }}>{shareUrl}</div>
                 <button
                   type="button"
-                  onClick={() => navigator.clipboard.writeText(`https://${cardSlug}`)}
+                  onClick={() => navigator.clipboard.writeText(shareUrl)}
                   style={{ width: '100%', background: '#E8341A', color: '#fff', border: 'none', borderRadius: 6, padding: 7, fontSize: 11, cursor: 'pointer', fontWeight: 700, fontFamily: 'Syne,sans-serif' }}
                 >
                   Copiar link

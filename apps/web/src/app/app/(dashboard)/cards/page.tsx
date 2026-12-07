@@ -8,6 +8,7 @@ import { SupabaseCardRepository, SupabaseMembershipRepository, SupabaseOrganizat
 import { Button } from '@sellio/ui';
 
 import { CardListItem } from '@/components/cards/card-list-item';
+import { buildCheckInUrl } from '@/lib/cards/public-url';
 import { PLAN_LABEL, cardLimit } from '@/lib/plans';
 
 export const metadata: Metadata = { title: 'Tarjetas de lealtad' };
@@ -25,19 +26,14 @@ export default async function CardsPage() {
 
   const cards = await new SupabaseCardRepository().findByOrg(org.id);
 
-  const membershipRepo = new SupabaseMembershipRepository();
-  const cardStats = await Promise.all(
-    cards.map(async (card) => {
-      const [memberCount, totalPoints, totalScans] = await Promise.all([
-        membershipRepo.countByCard(card.id),
-        membershipRepo.sumPointsByCard(card.id),
-        membershipRepo.countScansByCard(card.id),
-      ]);
-      return { cardId: card.id, memberCount, totalPoints, totalScans };
+  // Una sola consulta agregada en la base para todas las tarjetas.
+  const stats = await new SupabaseMembershipRepository().statsByCards(cards.map((card) => card.id));
+  const statsMap = Object.fromEntries(
+    cards.map((card) => {
+      const row = stats.get(card.id);
+      return [card.id, { memberCount: row?.members ?? 0, totalPoints: row?.totalPoints ?? 0, totalScans: row?.totalScans ?? 0 }];
     }),
   );
-
-  const statsMap = Object.fromEntries(cardStats.map((s) => [s.cardId, s]));
   // Se rige por el plan (la prueba Elite también tiene 1). null = sin límite.
   const limit = cardLimit(org.plan);
   const atLimit = limit !== null && cards.length >= limit;
@@ -130,6 +126,8 @@ export default async function CardsPage() {
               memberCount={statsMap[card.id]?.memberCount}
               totalPoints={statsMap[card.id]?.totalPoints}
               totalScans={statsMap[card.id]?.totalScans}
+              checkInUrl={buildCheckInUrl(org.slug)}
+              orgSlug={org.slug}
             />
           ))}
         </div>

@@ -183,14 +183,15 @@ function shapeSvg(shape: WalletStampShape, cx: number, cy: number, size: number,
  * Un sello: ganado = forma sólida del color del texto con el ícono "calado" en
  * el color de fondo; pendiente = contorno e ícono al 30 % de opacidad.
  */
-export function stampSvg(design: WalletDesign, slot: StampSlot): string {
+export function stampSvg(design: WalletDesign, slot: StampSlot, stampImageHref?: string | null): string {
   const { cx, cy, size, earned } = slot;
   const iconSize = size * (design.stampShape === 'diamond' ? 0.46 : 0.54);
+  const icon = (color: string) =>
+    stampImageHref
+      ? stampImageSvg(stampImageHref, cx, cy, iconSize * 1.15)
+      : stampIconSvg(design.stampIcon, cx, cy, iconSize, color, design.filledIcon);
   if (earned) {
-    return (
-      shapeSvg(design.stampShape, cx, cy, size, `fill="${design.foreground}"`) +
-      stampIconSvg(design.stampIcon, cx, cy, iconSize, design.background, design.filledIcon)
-    );
+    return shapeSvg(design.stampShape, cx, cy, size, `fill="${design.foreground}"`) + icon(design.background);
   }
   const stroke = Math.max(1.5, size * 0.045);
   return (
@@ -202,8 +203,16 @@ export function stampSvg(design: WalletDesign, slot: StampSlot): string {
       size - stroke,
       `fill="none" stroke="${design.foreground}" stroke-width="${round(stroke)}"`,
     ) +
-    stampIconSvg(design.stampIcon, cx, cy, iconSize, design.foreground, design.filledIcon) +
+    icon(design.foreground) +
     `</g>`
+  );
+}
+
+/** El sello propio (imagen subida) centrado en (cx, cy), sin deformarlo. */
+export function stampImageSvg(href: string, cx: number, cy: number, size: number): string {
+  return (
+    `<image href="${escapeAttr(href)}" x="${round(cx - size / 2)}" y="${round(cy - size / 2)}" ` +
+    `width="${round(size)}" height="${round(size)}" preserveAspectRatio="xMidYMid meet"/>`
   );
 }
 
@@ -211,6 +220,11 @@ export interface StripInput {
   design: WalletDesign;
   points: number;
   pointsForReward: number;
+  /**
+   * Imagen del sello propio ya validada (data: URI en el servidor, la URL
+   * pública en la vista previa). Sin ella, el sello usa `design.stampIcon`.
+   */
+  stampImageHref?: string | null;
 }
 
 /**
@@ -218,7 +232,7 @@ export interface StripInput {
  * píxeles para `scale` (1, 2 o 3). null si la tarjeta no lleva franja.
  * Sin texto: así el PNG del servidor no depende de las fuentes instaladas.
  */
-export function buildStripSvg({ design, points, pointsForReward }: StripInput, scale = 1): string | null {
+export function buildStripSvg({ design, points, pointsForReward, stampImageHref }: StripInput, scale = 1): string | null {
   const layout = layoutStrip(design.cardType, points, pointsForReward, design.stampShape);
   if (layout.kind === 'none') return null;
 
@@ -229,12 +243,12 @@ export function buildStripSvg({ design, points, pointsForReward }: StripInput, s
   let body = '';
 
   if (layout.kind === 'stamps') {
-    body = layout.slots.map((slot) => stampSvg(design, slot)).join('');
+    body = layout.slots.map((slot) => stampSvg(design, slot, stampImageHref)).join('');
   } else {
     const { bar, icon, ratio } = layout;
     const fillW = ratio > 0 ? Math.max(bar.height, bar.width * ratio) : 0;
     body =
-      stampSvg(design, icon) +
+      stampSvg(design, icon, stampImageHref) +
       `<rect x="${round(bar.x)}" y="${round(bar.y)}" width="${round(bar.width)}" height="${bar.height}" rx="${bar.height / 2}" fill="${design.foreground}" opacity="${FADED_OPACITY}"/>` +
       (fillW > 0
         ? `<rect x="${round(bar.x)}" y="${round(bar.y)}" width="${round(fillW)}" height="${bar.height}" rx="${bar.height / 2}" fill="${design.foreground}"/>`

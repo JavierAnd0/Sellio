@@ -8,6 +8,8 @@ struct MainTabView: View {
     let businessName: String
     let session: SessionStore
     let api: APIClientProtocol
+    /// Token de la sesión: el póster QR lo manda en el primer pedido de la página.
+    let token: @Sendable () async throws -> String
     @State private var selection: Tab
     @State private var showingSettings = false
     @State private var home: HomeViewModel
@@ -15,7 +17,11 @@ struct MainTabView: View {
     @State private var cards: CardsViewModel
     @State private var plan: PlanViewModel
 
-    init(trialExpired: Bool, businessName: String, session: SessionStore, api: APIClientProtocol, store: StoreServiceProtocol) {
+    init(
+        trialExpired: Bool, businessName: String, session: SessionStore, api: APIClientProtocol, store: StoreServiceProtocol,
+        token: @escaping @Sendable () async throws -> String
+    ) {
+        self.token = token
         self.trialExpired = trialExpired
         self.businessName = businessName
         self.session = session
@@ -23,7 +29,7 @@ struct MainTabView: View {
         _selection = State(initialValue: Self.initialTab(trialExpired: trialExpired))
         _home = State(initialValue: HomeViewModel(api: api))
         _stats = State(initialValue: StatsViewModel(api: api))
-        _cards = State(initialValue: CardsViewModel(api: api))
+        _cards = State(initialValue: CardsViewModel(api: api, refreshMe: { [session] in await session.refreshMe() }))
         _plan = State(initialValue: PlanViewModel(store: store, refresh: { [session] in await session.refreshMe() }))
     }
 
@@ -41,8 +47,8 @@ struct MainTabView: View {
             .tabItem { Label("Inicio", systemImage: "house") }
 
             CardsListView(
-                model: cards, tier: tier, businessName: businessName, logoUrl: me?.org.logoUrl,
-                previewURL: Self.previewURL, seePlans: { selection = .plan }
+                model: cards, env: builderEnvironment, businessName: businessName,
+                cardLimit: me?.limits?.cards, posterURL: { Self.config.qrPosterURL(cardId: $0) }, token: token
             )
             .tag(Tab.cards)
             .tabItem { Label("Tarjetas", systemImage: "creditcard") }
@@ -83,7 +89,16 @@ struct MainTabView: View {
         return .unknown
     }
 
-    private static let previewURL = AppConfig.load().cardPreviewURL
+    private static let config = AppConfig.load()
+
+    /// Lo que el builder y el detalle necesitan de la sesión. El color es el del negocio (`/me`), nunca el coral
+    /// del catálogo: así la tarjeta se ve igual que en la web.
+    private var builderEnvironment: BuilderEnvironment {
+        BuilderEnvironment(
+            tier: tier, previewURL: Self.config.cardPreviewURL, orgName: me?.org.name, logoUrl: me?.org.logoUrl,
+            merchantColor: me?.org.primaryColor ?? BuilderEnvironment.fallbackColor, seePlans: { selection = .plan }
+        )
+    }
 
     /// La app siempre abre en Inicio: la prueba vencida ya no bloquea nada (el negocio sigue en Gratis).
     static func initialTab(trialExpired: Bool) -> Tab { .home }

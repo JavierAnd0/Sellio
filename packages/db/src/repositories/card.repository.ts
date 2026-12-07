@@ -65,6 +65,8 @@ export class SupabaseCardRepository implements ICardRepository {
       .eq('id', id)
       .maybeSingle();
 
+    // 22P02: el id no es un UUID (p. ej. /cards/abc); no existe, no es un error del servidor.
+    if (error?.code === '22P02') return null;
     if (error) throw new Error(error.message);
     if (!data) return null;
 
@@ -115,8 +117,8 @@ export class SupabaseCardRepository implements ICardRepository {
    * Returns true if the card has ever had member activity
    * (scans or point transactions), meaning it has been "live".
    */
-  async hasMemberActivity(id: string): Promise<boolean> {
-    const db = await createClient();
+  async hasMemberActivity(id: string, client?: SupabaseClient<Database>): Promise<boolean> {
+    const db = client ?? (await createClient());
     const { count } = await db
       .from('memberships')
       .select('id', { count: 'exact', head: true })
@@ -127,10 +129,11 @@ export class SupabaseCardRepository implements ICardRepository {
   /**
    * Hard-deletes cards that were never used (no scans / transactions).
    * Soft-deletes cards that have member history to preserve referential integrity.
+   * Returns which of the two happened.
    */
-  async delete(id: string): Promise<void> {
-    const db = await createClient();
-    const hasActivity = await this.hasMemberActivity(id);
+  async delete(id: string, client?: SupabaseClient<Database>): Promise<'deleted' | 'deactivated'> {
+    const db = client ?? (await createClient());
+    const hasActivity = await this.hasMemberActivity(id, db);
 
     if (hasActivity) {
       // Preserve history — just deactivate
@@ -139,6 +142,7 @@ export class SupabaseCardRepository implements ICardRepository {
         .update({ active: false })
         .eq('id', id);
       if (error) throw new Error(error.message);
+      return 'deactivated';
     } else {
       // Never used — wipe completely
       const { error } = await db
@@ -146,6 +150,7 @@ export class SupabaseCardRepository implements ICardRepository {
         .delete()
         .eq('id', id);
       if (error) throw new Error(error.message);
+      return 'deleted';
     }
   }
 }

@@ -2,6 +2,7 @@ import Foundation
 @testable import Sellio
 
 /// API falsa por ruta: devuelve el JSON (o el error) guardado para cada `path` y cuenta las llamadas.
+/// Una ruta guardada como "DELETE /cards/x" solo responde a ese método; "/cards/x" responde a todos.
 final class ScriptedAPI: APIClientProtocol, @unchecked Sendable {
     private let lock = NSLock()
     private var routes: [String: Result<Data, Error>] = [:]
@@ -20,11 +21,13 @@ final class ScriptedAPI: APIClientProtocol, @unchecked Sendable {
         let body = try e.body.map { try JSONEncoder.sellio.encode($0) }
         let route = lock.withLock { () -> Result<Data, Error>? in
             calls[e.path, default: 0] += 1
-            if let body { bodies[e.path] = body }
-            return routes[e.path]
+            calls["\(e.method) \(e.path)", default: 0] += 1
+            if let body { bodies[e.path] = body } else if let raw = e.rawBody?.data { bodies[e.path] = raw }
+            return routes["\(e.method) \(e.path)"] ?? routes[e.path]
         }
         if let delay { try await Task.sleep(for: delay) }
         guard let route else { throw APIError.server }
+        if R.self == EmptyResponse.self, let empty = EmptyResponse() as? R { _ = try route.get(); return empty }
         return try JSONDecoder.sellio.decode(R.self, from: route.get())
     }
 }

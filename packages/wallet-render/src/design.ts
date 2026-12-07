@@ -24,6 +24,12 @@ export interface WalletDesign {
   label: string;
   /** Tono oscuro de la paleta, para el degradado de la franja de sellos. */
   dark: string;
+  /**
+   * Sello propio (Elite): URL de la imagen subida, si el diseño usa 'custom'.
+   * Quien la descarga la valida con `isAllowedLogoUrl` (mismo Storage que el
+   * logo); si no se puede usar, el sello cae a `stampIcon`.
+   */
+  stampImageUrl?: string | null;
 }
 
 /**
@@ -159,7 +165,14 @@ export function resolveWalletDesign(
     // transparencia se mezcla con el fondo.
     label: mixHex(foreground, background, 0.25),
     dark,
+    stampImageUrl: !stars ? customStampUrl(d) : null,
   };
+}
+
+/** URL http(s) del sello propio, si el diseño lo usa (las data: URL viejas de la web no van al pase). */
+function customStampUrl(d: Record<string, unknown>): string | null {
+  if (d.stampIcon !== 'custom' || typeof d.customStampUrl !== 'string') return null;
+  return /^https?:\/\//i.test(d.customStampUrl) ? d.customStampUrl : null;
 }
 
 /** Extras del diseño que van al pase: número de miembro y distintivo. */

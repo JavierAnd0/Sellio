@@ -7,7 +7,15 @@
   "rewardDescription": "Un café gratis",
   "maxMembers": null,
   "active": true,
-  "design": { "template": "classic", "font": "syne", "primaryColor": "#E8341A", "cardType": "stamps", "stampShape": "circle", "stampIcon": "coffee" },
+  "design": {
+    "template": "classic",
+    "primaryColor": "#E8341A",
+    "cardType": "stamps",
+    "stampShape": "circle",
+    "stampIcon": "coffee"
+  },
   "activeMembers": 42,
+  "totalPoints": 318,
+  "totalScans": 405,
   "publicUrl": "https://cards.sellio.co/check-in/cafe-aurora"
 }
