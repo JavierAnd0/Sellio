@@ -23,6 +23,7 @@ final class CardsViewModel {
     private(set) var catalogError: String?
     private(set) var refreshError: String?
     private(set) var isSaving = false
+    private(set) var isDeleting = false
     var alert: Alert?
 
     @ObservationIgnored private let api: APIClientProtocol
@@ -73,7 +74,7 @@ final class CardsViewModel {
         defer { isSaving = false }
 
         do {
-            let input = draft.input()
+            let input = draft.input(catalog: catalog)
             let endpoint: Endpoint<Card> = editing.map { .updateCard(id: $0.id, input) } ?? .createCard(input)
             let saved = try await api.send(endpoint)
             upsert(saved)
@@ -87,6 +88,58 @@ final class CardsViewModel {
             }
             return .failure(apiError)
         }
+    }
+
+    // MARK: Eliminar
+
+    /// "Eliminar tarjeta": el servidor la desactiva si ya tuvo clientes o la borra si no. Se saca de la lista
+    /// (como la web) y la lista se vuelve a pedir para reflejar lo que quedó.
+    func delete(_ card: Card) async -> Result<Void, APIError> {
+        guard !isDeleting else { return .failure(Self.busy) }
+        isDeleting = true
+        defer { isDeleting = false }
+        do {
+            _ = try await api.send(.deleteCard(id: card.id))
+            if case .loaded(let cards) = phase { phase = .loaded(cards.filter { $0.id != card.id }) }
+            return .success(())
+        } catch {
+            if isCancellation(error) { return .failure(Self.busy) }
+            return .failure((error as? APIError) ?? APIError.server)
+        }
+    }
+
+    /// Sube el sello propio (Elite) y devuelve su URL pública.
+    func uploadStampImage(_ png: Data) async -> Result<String, APIError> {
+        do {
+            let upload = try await api.send(.uploadStampImage(png, mimeType: "image/png", filename: "sello.png"))
+            return .success(upload.url)
+        } catch {
+            return .failure((error as? APIError) ?? APIError.server)
+        }
+    }
+
+    /// La tarjeta actual de la lista (después de editarla, la del detalle cambia).
+    func card(id: String) -> Card? {
+        guard case .loaded(let cards) = phase else { return nil }
+        return cards.first { $0.id == id }
+    }
+
+    // MARK: Límite del plan
+
+    enum LimitState: Equatable {
+        case available
+        /// Llegó al máximo de tarjetas del plan (`/me.limits.cards`).
+        case reached(limit: Int)
+    }
+
+    /// `limit == nil` = sin límite. Cuenta las tarjetas de la lista: son las mismas que cuenta el servidor.
+    static func limitState(cardCount: Int, limit: Int?) -> LimitState {
+        guard let limit, cardCount >= limit else { return .available }
+        return .reached(limit: limit)
+    }
+
+    static func limitMessage(_ limit: Int) -> String {
+        "Llegaste al límite de \(limit) \(limit == 1 ? "tarjeta" : "tarjetas") de tu plan. Mejora tu plan para crear más."
     }
 
     private func upsert(_ card: Card) {

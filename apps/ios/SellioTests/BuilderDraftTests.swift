@@ -18,131 +18,266 @@ extension Card {
 }
 
 extension BuilderDraft {
-    static func stub(pointsPerCheckin: Int = 1, pointsForReward: Int = 10) -> BuilderDraft {
-        var draft = BuilderDraft(card: .stub())
-        draft.pointsPerCheckin = pointsPerCheckin
-        draft.pointsForReward = pointsForReward
-        return draft
+    static func stub() -> BuilderDraft { BuilderDraft(card: .stub()) }
+}
+
+extension JSONValue {
+    var arrayFirst: JSONValue? {
+        if case .array(let items) = self { return items.first }
+        return nil
     }
 }
 
 @Suite struct BuilderDraftTests {
-    @Test func designPatchOnlyContainsAppKeys() {
-        let d = BuilderDraft(card: .stub(design: ["template": "classic", "freeElems": [["id": "a"]]]))
-        #expect(d.designPatch()["freeElems"] == nil)
-        #expect(d.designPatch()["template"] == "classic")
-    }
+    private var catalog: Catalog { get throws { try JSONDecoder.sellio.decode(Catalog.self, from: fixture("catalog")) } }
 
-    @Test func designPatchNeverCarriesWebOnlyKeys() {
+    @Test func designPatchOnlyContainsAppKeys() throws {
         let d = BuilderDraft(card: .stub(design: [
-            "freeLayout": true, "freeElems": [["id": "a"]], "freeElemsBack": [["id": "b"]],
-            "customFontUrl": "https://fonts.example/x.css", "customStampUrl": "https://x/s.png",
-            "customLayout": "stack", "customGradient": ["id": "g"], "primaryColor": "#123456",
+            "template": "classic", "font": "cinzel", "customFontUrl": "https://fonts.example/x.css", "primaryColor": "#123456",
         ]))
-        let keys = Set(d.designPatch().keys)
-        #expect(keys.isSubset(of: BuilderDraft.designKeys))
-        #expect(keys.contains("template"))
-        #expect(d.isFreeLayout)
+        let patch = d.designPatch(catalog: try catalog)
+        #expect(Set(patch.keys).isSubset(of: BuilderDraft.designKeys))
+        #expect(patch["template"] == "classic")
+        // La letra ya no se edita ni se manda (la web la quitó).
+        #expect(patch["font"] == nil)
+        #expect(!BuilderDraft.designKeys.contains("font"))
     }
 
     @Test func readsDesignFromCard() {
         let d = BuilderDraft(card: .stub(design: [
-            "template": "luxury", "palette": "teal", "cardType": "points", "font": "cinzel",
-            "stampIcon": "coffee", "stampShape": "circle", "showBadge": true, "badgeText": "VIP",
-            "showMemberNum": true, "specialEffect": "foil", "gradientStyle": "radial",
-            "businessName": "Café Aurora", "cardName": "Club", "pointsStyle": "bar",
+            "template": "luxury", "palette": "teal", "cardType": "points", "pattern": "dots", "qrStyle": "logo",
+            "stampIcon": "coffee", "stampShape": "circle", "showBadge": true, "badgeText": "Miembro oro",
+            "showMemberNum": true, "specialEffect": "foil", "gradientStyle": "radial", "customLayout": "split",
+            "customElemQr": false, "businessName": "Café Aurora", "cardName": "Club", "pointsStyle": "bar",
+            "freeLayout": true, "freeElems": [["id": "biz", "x": 10, "y": 20, "visible": true, "fontSize": 15, "color": "#fff", "fontWeight": 800]],
         ]))
         #expect(d.template == "luxury")
-        #expect(d.palette == "teal")
         #expect(d.cardType == .points)
-        #expect(d.font == "cinzel")
-        #expect(d.stampIcon == "coffee")
+        #expect(d.pattern == "dots")
+        #expect(d.qrStyle == "logo")
         #expect(d.stampShape == "circle")
-        #expect(d.showBadge)
-        #expect(d.badgeText == "VIP")
-        #expect(d.showMemberNum)
-        #expect(d.specialEffect == "foil")
-        #expect(d.gradientStyle == "radial")
-        #expect(d.businessName == "Café Aurora")
-        #expect(d.cardName == "Club")
+        #expect(d.badgeText == "Miembro oro")
+        #expect(d.customLayout == "split")
+        #expect(d.customElements["customElemQr"] == false)
+        #expect(d.customElements["customElemBiz"] == true)
         #expect(d.pointsStyle == "bar")
-        #expect(d.name == "Tarjeta de cafés")
-        #expect(d.rewardDescription == "Un café gratis")
+        #expect(d.freeLayout)
+        #expect(d.freeElems.first?.id == "biz")
+        #expect(d.description == "Cada café suma un sello.")
     }
 
     @Test func newDraftUsesWebDefaults() {
         let d = BuilderDraft(card: nil)
+        #expect(d.isNew)
         #expect(d.pointsPerCheckin == 1)
         #expect(d.pointsForReward == 10)
         #expect(d.maxMembers == nil)
         #expect(d.cardType == .stamps)
         #expect(d.template == "classic")
-        #expect(d.palette == "coral")
-        #expect(d.font == "syne")
         #expect(d.stampIcon == "check")
-        #expect(d.stampShape == "square")
-        #expect(d.designPatch()["showBadge"] == false)
-        #expect(!d.isFreeLayout)
+        #expect(d.badgeText == "Cliente VIP")
+        #expect(d.pattern == "none")
+        #expect(d.qrStyle == "simple")
+        #expect(!d.freeLayout)
     }
 
-    /// El servidor revisa el plan de las opciones que cambian; en una tarjeta nueva todo "cambia". La forma por
-    /// defecto de la web (cuadrado) es de Basic, así que si nadie la tocó no se manda (la web pinta igual el cuadrado).
-    @Test func newDraftOmitsUntouchedGatedDefaults() {
+    /// Las tarjetas de sellos nuevas guardan `pointsStyle: 'stamps'`, como el asistente web.
+    @Test func newStampsCardSavesStampsStyle() throws {
+        let patch = BuilderDraft(card: nil).designPatch(catalog: try catalog)
+        #expect(patch["pointsStyle"] == "stamps")
+        var points = BuilderDraft(card: nil)
+        points.setCardType(.points)
+        #expect(points.designPatch(catalog: try catalog)["pointsStyle"] == "number")
+        points.setCardType(.stamps)
+        #expect(points.pointsStyle == "stamps")
+    }
+
+    @Test func stampsCardsSendOnePointPerVisit() throws {
+        var d = BuilderDraft(card: nil).filledForTest()
+        d.pointsPerCheckin = 7
+        #expect(d.input(catalog: try catalog).pointsPerCheckin == 1)
+        d.setCardType(.points)
+        d.pointsPerCheckin = 7
+        #expect(d.input(catalog: try catalog).pointsPerCheckin == 7)
+    }
+
+    @Test func stampCountMustBeBetweenTwoAndTwenty() {
+        var d = BuilderDraft(card: nil).filledForTest()
+        d.pointsForReward = 1
+        #expect(d.validationErrors()[.pointsForReward] == "Entre 2 y 20 sellos")
+        d.pointsForReward = 21
+        #expect(d.validationErrors()[.pointsForReward] == "Entre 2 y 20 sellos")
+        d.pointsForReward = 2
+        #expect(d.validationErrors()[.pointsForReward] == nil)
+        d.pointsForReward = 20
+        #expect(d.validationErrors().isEmpty)
+    }
+
+    @Test func pointsRangesMatchWeb() {
+        var d = BuilderDraft(card: nil).filledForTest()
+        d.setCardType(.points)
+        d.pointsPerCheckin = 0
+        d.pointsForReward = 10_000
+        #expect(d.validationErrors()[.pointsPerCheckin] == "Mínimo 1 punto por visita")
+        #expect(d.validationErrors()[.pointsForReward] == "Máximo 9999 puntos")
+        d.pointsPerCheckin = 9999
+        d.pointsForReward = 9999
+        #expect(d.validationErrors().isEmpty)
+    }
+
+    /// Al pasar a sellos, el premio queda dentro de 2–20 y cada visita suma 1.
+    @Test func switchingToStampsClampsTheGoal() {
         var d = BuilderDraft(card: nil)
-        #expect(d.designPatch()["stampShape"] == nil)
-        #expect(d.designPatch()["template"] == "classic")
-        d.stampShape = "circle"
-        #expect(d.designPatch()["stampShape"] == "circle")
-        let stored = BuilderDraft(card: .stub(design: ["stampShape": "square"]))
-        #expect(stored.designPatch()["stampShape"] == "square")
+        d.setCardType(.points)
+        d.pointsForReward = 500
+        d.pointsPerCheckin = 50
+        d.setCardType(.stamps)
+        #expect(d.pointsForReward == 20)
+        #expect(d.pointsPerCheckin == 1)
     }
 
-    @Test func rejectsZeroPointsPerVisit() {
-        #expect(BuilderDraft.stub(pointsPerCheckin: 0).validationErrors()[.pointsPerCheckin] == "Mínimo 1 punto por visita")
+    @Test func typeIsReadOnlyAfterCreation() throws {
+        var d = BuilderDraft(card: .stub(design: ["cardType": "stamps"]))
+        d.setCardType(.points)
+        #expect(d.cardType == .stamps)
+        #expect(d.designPatch(catalog: try catalog)["cardType"] == "stamps")
+    }
+
+    @Test func webLimitsForTexts() {
+        var d = BuilderDraft(card: nil).filledForTest()
+        d.name = String(repeating: "a", count: 26)
+        d.businessName = String(repeating: "b", count: 31)
+        d.description = String(repeating: "c", count: 201)
+        let errors = d.validationErrors()
+        #expect(errors[.name] == "Máximo 25 caracteres")
+        #expect(errors[.businessName] == "Máximo 30 caracteres")
+        #expect(errors[.description] == "Máximo 200 caracteres")
     }
 
     @Test func validationMessagesMatchServer() {
-        var d = BuilderDraft.stub(pointsForReward: 0)
+        var d = BuilderDraft(card: nil)
         d.name = "   "
-        d.rewardDescription = ""
-        let errors = d.validationErrors()
-        #expect(errors[.name] == "El nombre es obligatorio")
-        #expect(errors[.rewardDescription] == "La descripción de la recompensa es obligatoria")
-        #expect(errors[.pointsForReward] == "Mínimo 1 punto para recompensa")
-        d.name = String(repeating: "a", count: 61)
-        #expect(d.validationErrors()[.name] == "Máximo 60 caracteres")
+        #expect(d.validationErrors()[.name] == "El nombre es obligatorio")
+        #expect(d.validationErrors()[.rewardDescription] == "La descripción de la recompensa es obligatoria")
         #expect(BuilderDraft.stub().validationErrors().isEmpty)
     }
 
-    @Test func inputKeepsCardFieldsAndSendsPatch() {
-        let d = BuilderDraft(card: .stub(design: ["freeElems": [["id": "a"]]]))
-        let input = d.input()
-        #expect(input.description == "Cada café suma un sello.")
-        #expect(input.design?["freeElems"] == nil)
-        #expect(input.design?["template"] == "classic")
+    @Test func emptyDescriptionIsSentAsNull() throws {
+        var d = BuilderDraft(card: nil).filledForTest()
+        d.description = "  "
+        #expect(d.input(catalog: try catalog).description == nil)
+        d.description = "Un sello por café"
+        #expect(d.input(catalog: try catalog).description == "Un sello por café")
     }
 
-    @Test func previewDesignKeepsWebKeysAndAddsGoal() {
-        var d = BuilderDraft(card: .stub(pointsForReward: 8, design: ["freeLayout": true, "freeElems": [["id": "a"]]]))
-        d.template = "bold"
+    /// Lo que se omite sale del catálogo: opción con plan, igual a `defaults` y que la tarjeta no tenía guardada.
+    @Test func gatedDefaultsAreOmittedFromCatalog() throws {
+        let catalog = try catalog
+        var d = BuilderDraft(card: nil)
+        let patch = d.designPatch(catalog: catalog)
+        #expect(patch["stampShape"] == nil)       // "square" es Basic y es el default
+        #expect(patch["template"] == "classic")   // gratis: se manda
+        #expect(patch["pattern"] == "none")       // gratis: se manda
+        d.stampShape = "circle"
+        #expect(d.designPatch(catalog: catalog)["stampShape"] == "circle")
+        let stored = BuilderDraft(card: .stub(design: ["stampShape": "square"]))
+        #expect(stored.designPatch(catalog: catalog)["stampShape"] == "square")
+        // Sin catálogo no se sabe qué tiene plan: se manda todo.
+        #expect(BuilderDraft(card: nil).designPatch(catalog: nil)["stampShape"] == "square")
+    }
+
+    @Test func gradientComboMatchesWeb() throws {
+        var d = BuilderDraft(card: nil)
+        d.setGradient(start: "#1a0806", end: "#e8341a")
+        let patch = d.designPatch(catalog: try catalog)
+        #expect(patch["customPrimary"] == "#E8341A")
+        #expect(patch["customGradDark"] == "#1A0806")
+        #expect(patch["customGradient"] == [
+            "id": "custom", "primary": "#E8341A", "name": "Custom",
+            "bg": "linear-gradient(135deg,#1A0806 0%,#1A0806CC 50%,#E8341A 100%)",
+        ])
+    }
+
+    @Test func clearingColorSendsNulls() throws {
+        var d = BuilderDraft(card: .stub(design: [
+            "customPrimary": "#00FF00", "customGradDark": "#000000", "customGradient": ["id": "custom", "primary": "#00FF00"],
+        ]))
+        #expect(d.hasCustomColor)
+        d.clearCustomColor()
+        let patch = d.designPatch(catalog: try catalog)
+        #expect(patch["customPrimary"] == .null)
+        #expect(patch["customGradDark"] == .null)
+        #expect(patch["customGradient"] == .null)
+        #expect(d.previewDesign()["customPrimary"] == nil)
+        // Si nunca tuvo color propio no se manda nada.
+        #expect(BuilderDraft(card: nil).designPatch(catalog: try catalog)["customPrimary"] == nil)
+    }
+
+    @Test func freeLayoutEditsKeepPositions() throws {
+        var d = BuilderDraft(card: .stub(design: [
+            "freeElems": [["id": "biz", "x": 40, "y": 60, "visible": true, "fontSize": 15, "color": "#fff", "fontWeight": 800]],
+        ]))
+        d.updateFreeElem(back: false, id: "biz", primaryColor: "#E8341A") {
+            $0.fontSize = 20
+            $0.visible = false
+            $0.color = "#00FF00"
+        }
+        let elem = try #require(d.designPatch(catalog: try catalog)["freeElems"]?.arrayFirst)
+        #expect(elem["x"] == 40)
+        #expect(elem["y"] == 60)
+        #expect(elem["fontSize"] == 20)
+        #expect(elem["visible"] == false)
+        #expect(elem["color"] == "#00FF00")
+        #expect(elem["fontWeight"] == 800)
+    }
+
+    @Test func turningFreeLayoutOnSeedsWebDefaults() {
+        var d = BuilderDraft(card: nil)
+        d.setFreeLayout(true, primaryColor: "#123456")
+        #expect(d.freeElems.map(\.id) == ["biz", "cardname", "logo", "points", "member", "qr"])
+        #expect(d.freeElems.first?.color == "#123456")
+        // El reverso se arma al editarlo por primera vez.
+        d.updateFreeElem(back: true, id: "biz", primaryColor: "#123456") { $0.visible = false }
+        #expect(d.freeElemsBack.map(\.id) == ["biz", "points"])
+        #expect(d.freeElemsBack.first?.visible == false)
+    }
+
+    @Test func presetKeepsMerchantNames() throws {
+        let preset = try #require(try catalog.businessPresets?.first { $0.id == "cafe" })
+        var d = BuilderDraft(card: nil)
+        d.name = "Mis cafés"
+        d.cardName = "Mis cafés"
+        d.businessName = "Café Aurora"
+        d.apply(preset: preset)
+        #expect(d.stampIcon == "coffee")
+        #expect(d.palette == "amber")
+        #expect(d.businessName == "Café Aurora")
+        #expect(d.cardName == "Mis cafés")
+    }
+
+    @Test func rewardCountLockedWithActiveMembers() {
+        let locked = BuilderDraft(card: .stub())           // stub: 3 clientes
+        #expect(locked.isRewardCountLocked)
+        #expect(!locked.needsStampCountConfirmation(comparedTo: locked))
+        let fresh = BuilderDraft(card: nil)
+        #expect(fresh.needsStampCountConfirmation(comparedTo: fresh))
+    }
+
+    @Test func previewColorFallsBackToMerchantNotCoral() {
+        #expect(BuilderDraft(card: nil).previewPrimaryColor(merchantColor: "#3366FF") == "#3366FF")
+        let stored = BuilderDraft(card: .stub(design: ["primaryColor": "#123456"]))
+        #expect(stored.previewPrimaryColor(merchantColor: "#3366FF") == "#123456")
+        var custom = BuilderDraft(card: nil)
+        custom.setGradient(start: "#000000", end: "#00ff00")
+        #expect(custom.displayPrimaryColor(merchantColor: "#3366FF") == "#00FF00")
+    }
+
+    @Test func previewDesignAddsGoalAndDropsFont() {
+        let d = BuilderDraft(card: .stub(pointsForReward: 8, design: ["font": "cinzel", "customFontUrl": "x"]))
         let design = d.previewDesign()
-        #expect(design["freeElems"] == [["id": "a"]])
-        #expect(design["template"] == "bold")
         #expect(design["pointsForReward"] == 8)
-    }
-
-    @Test func previewPrimaryColorFollowsPalette() {
-        let palettes = [
-            Catalog.Palette(id: "coral", primary: "#E8341A", dark: "#0E0604", bg: "", name: "Coral"),
-            Catalog.Palette(id: "teal", primary: "#00A8A0", dark: "#020C0C", bg: "", name: "Teal"),
-        ]
-        var d = BuilderDraft(card: .stub(design: ["primaryColor": "#123456"]))
-        // Coral usa el color del comercio, igual que el builder web.
-        #expect(d.previewPrimaryColor(palettes: palettes) == "#123456")
-        d.palette = "teal"
-        #expect(d.previewPrimaryColor(palettes: palettes) == "#00A8A0")
-        #expect(BuilderDraft(card: nil).previewPrimaryColor(palettes: palettes) == "#E8341A")
-        #expect(BuilderDraft(card: nil).previewPrimaryColor(palettes: []) == "#E8341A")
+        #expect(design["font"] == nil)
+        #expect(design["customFontUrl"] == "x")
     }
 
     @Test func eliteTemplateLockedOnBasic() { #expect(isLocked(.elite, current: .basic)) }
@@ -170,40 +305,36 @@ extension BuilderDraft {
         #expect(tier == .enterprise)
     }
 
-    @Test func storedOptionStaysSelectableAbovePlan() {
-        // La tarjeta ya usa Luxury (Elite) y el plan es Basic: el servidor acepta lo que no cambia.
+    @Test func storedOptionStaysSelectableAbovePlan() throws {
+        let catalog = try catalog
         let draft = BuilderDraft(card: .stub(design: ["template": "luxury"]))
         #expect(draft.isStoredOption(key: "template", id: "luxury"))
         #expect(!draft.isStoredOption(key: "template", id: "glass"))
         #expect(!isLocked(.elite, current: .basic, alreadyOnCard: draft.isStoredOption(key: "template", id: "luxury")))
-        #expect(isLocked(.elite, current: .basic, alreadyOnCard: draft.isStoredOption(key: "template", id: "glass")))
-        // Tarjeta nueva: nada está guardado.
-        #expect(!BuilderDraft(card: nil).isStoredOption(key: "template", id: "classic"))
+        // Lo que falta vale su default: el estilo "stamps" de una tarjeta de sellos no es un cambio (como el servidor).
+        let fresh = BuilderDraft(card: nil)
+        #expect(fresh.isStoredOption(key: "pointsStyle", id: "stamps", catalog: catalog))
+        #expect(fresh.isStoredOption(key: "stampShape", id: "square", catalog: catalog))
+        #expect(!fresh.isStoredOption(key: "stampShape", id: "circle", catalog: catalog))
     }
 
     @Test func lockedChangeNamesTheHighestPlanOption() throws {
-        let catalog = try JSONDecoder.sellio.decode(Catalog.self, from: fixture("catalog"))
-        var draft = BuilderDraft(card: .stub(design: ["template": "luxury", "font": "syne"]))
+        let catalog = try catalog
+        var draft = BuilderDraft(card: .stub(design: ["template": "luxury"]))
         #expect(draft.lockedChange(in: catalog) == nil) // nada cambió
-        draft.font = "montserrat"   // basic
-        draft.template = "glass"    // elite
+        draft.pattern = "dots"      // elite
+        draft.stampShape = "circle" // basic
         let change = try #require(draft.lockedChange(in: catalog))
         #expect(change.tier == .elite)
-        #expect(change.label == "Glass")
+        #expect(change.label == "Puntos")
+        // Una tarjeta nueva con los valores por defecto no cambia nada con plan.
+        #expect(BuilderDraft(card: nil).lockedChange(in: catalog) == nil)
     }
 
     @Test func planNames() {
         #expect(planName(for: .basic) == "Basic")
         #expect(planName(for: .elite) == "Elite")
         #expect(planName(for: .enterprise) == "Enterprise")
-    }
-
-    @Test func stampSymbols() {
-        #expect(StampSymbols.symbol(for: "coffee") == "cup.and.saucer.fill")
-        #expect(StampSymbols.symbol(for: "star") == "star.fill")
-        #expect(StampSymbols.symbol(for: "heart") == "heart.fill")
-        #expect(StampSymbols.symbol(for: "gift") == "gift.fill")
-        #expect(StampSymbols.symbol(for: "no-existe") == "circle.fill")
     }
 }
 

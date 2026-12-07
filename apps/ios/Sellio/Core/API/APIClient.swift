@@ -48,7 +48,10 @@ final class APIClient: APIClientProtocol, @unchecked Sendable {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         }
 
-        if let body = e.body {
+        if let raw = e.rawBody {
+            request.httpBody = raw.data
+            request.setValue(raw.contentType, forHTTPHeaderField: "Content-Type")
+        } else if let body = e.body {
             request.httpBody = try JSONEncoder.sellio.encode(AnyEncodable(body))
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }

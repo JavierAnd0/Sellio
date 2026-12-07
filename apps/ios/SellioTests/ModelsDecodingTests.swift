@@ -107,11 +107,48 @@ import Testing
         #expect(c.templates.first(where: { $0.id == "luxury" })?.tier == .elite)
         #expect(c.palettes.first?.primary == "#E8341A")
         #expect(c.stampIcons.first(where: { $0.id == "coffee" })?.category == "Cafetería & Snacks")
-        #expect(c.fonts.first?.display == "Syne")
+        #expect(c.fonts?.first?.display == "Syne")
         #expect(c.gradientStyles.map(\.id).contains("sweep"))
         #expect(c.specialEffects.count == 4)
         #expect(c.pointsStyles.first?.tier == .free)
         #expect(c.stampShapes.count == 5)
+        // Claves nuevas del catálogo único.
+        #expect(c.patterns?.first(where: { $0.id == "dots" })?.tier == .elite)
+        #expect(c.gradientCombos?.count == 8)
+        #expect(c.badgeOptions?.first == "Cliente VIP")
+        #expect(c.badgeMaxLength == 24)
+        #expect(c.qrStyles?.map(\.id) == ["simple", "colored", "logo"])
+        #expect(c.customLayouts?.count == 3)
+        #expect(c.customElements?.count == 6)
+        #expect(c.freeElements?.front.first(where: { $0.id == "points" })?.stampsLabel == "Sellos")
+        #expect(c.freeElements?.back.first(where: { $0.id == "points" })?.minSize == nil)
+        #expect(c.businessPresets?.first(where: { $0.id == "cafe" })?.design["stampIcon"] == "coffee")
+        #expect(c.businessPresets?.allSatisfy { $0.design["font"] == nil } == true)
+        #expect(c.defaults?["stampShape"] == "square")
+        let check = try #require(c.stampIcons.first { $0.id == "check" })
+        #expect(check.nodes == [IconNode(tag: "path", attrs: ["d": "M20 6 9 17l-5-5"])])
+        #expect(check.keywords?.contains("tick") == true)
+        #expect(c.stampIcons.first { $0.id == "custom" }?.nodes == [])
+    }
+
+    /// Un servidor anterior (sin `fonts` en uno nuevo, o sin las claves agregadas) decodifica igual.
+    @Test func decodesCatalogWithoutOptionalKeys() throws {
+        let old = #"""
+        {"templates":[{"id":"classic","name":"Classic","tier":"free"}],
+         "fonts":[{"id":"syne","display":"Syne","body":"Space Grotesk","name":"Syne","tier":"free"}],
+         "palettes":[],"gradientStyles":[],"pointsStyles":[],"stampShapes":[],"specialEffects":[],
+         "stampIcons":[{"id":"check","label":"Check","tier":"free","category":"Genéricos"}]}
+        """#
+        let c = try JSONDecoder.sellio.decode(Catalog.self, from: Data(old.utf8))
+        #expect(c.fonts?.count == 1)
+        #expect(c.patterns == nil)
+        #expect(c.businessPresets == nil)
+        #expect(c.stampIcons.first?.nodes == nil)
+
+        let withoutFonts = old.replacingOccurrences(
+            of: #""fonts":[{"id":"syne","display":"Syne","body":"Space Grotesk","name":"Syne","tier":"free"}],"#, with: ""
+        )
+        #expect(try JSONDecoder.sellio.decode(Catalog.self, from: Data(withoutFonts.utf8)).fonts == nil)
     }
 
     @Test func decodesCardAndKeepsDesignUntouched() throws {
@@ -133,6 +170,17 @@ import Testing
     @Test func decodesCardList() throws {
         let list = try JSONDecoder.sellio.decode(CardList.self, from: fixture("cards"))
         #expect(list.cards.count == 1)
+        #expect(list.cards.first?.totalPoints == 318)
+        #expect(list.cards.first?.totalScans == 405)
+    }
+
+    @Test func cardStatsAreOptionalForOlderServers() throws {
+        var object = try #require(try JSONSerialization.jsonObject(with: fixture("card")) as? [String: Any])
+        object["totalPoints"] = nil
+        object["totalScans"] = nil
+        let card = try JSONDecoder.sellio.decode(Card.self, from: JSONSerialization.data(withJSONObject: object))
+        #expect(card.totalPoints == nil)
+        #expect(card.totalScans == nil)
     }
 
     @Test func jsonValueRoundTripsNestedStructures() throws {

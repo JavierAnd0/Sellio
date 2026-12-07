@@ -62,6 +62,7 @@ targets:
           - SpaceGrotesk.ttf
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+        NSLocalNetworkUsageDescription: Sellio se conecta a tu servidor local de desarrollo para cargar tus datos.
         API_BASE_URL: $(API_BASE_URL)
         SUPABASE_URL: $(SUPABASE_URL)
         SUPABASE_ANON_KEY: $(SUPABASE_ANON_KEY)
