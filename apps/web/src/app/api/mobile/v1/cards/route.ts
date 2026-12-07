@@ -2,7 +2,7 @@ import { SupabaseCardRepository } from '@sellio/db/repositories';
 
 import { createCardForUser } from '@/lib/cards/card-service';
 import { toCardDTO } from '@/lib/cards/card-dto';
-import { cashierResponse, loadCardDTO, loadCardStats, serviceErrorResponse } from '@/lib/cards/mobile-cards';
+import { cashierResponse, loadCardDTO, loadCardStatsMap, serviceErrorResponse } from '@/lib/cards/mobile-cards';
 import { getMobileContext } from '@/lib/mobile/context';
 import { mobileError, mobileJson } from '@/lib/mobile/http';
 
@@ -13,9 +13,8 @@ export async function GET(request: Request) {
     const { ctx } = result;
 
     const cards = await new SupabaseCardRepository().findByOrg(ctx.org.id, ctx.db);
-    const dtos = await Promise.all(
-      cards.map(async (card) => toCardDTO(card, ctx.org.slug, await loadCardStats(card.id, ctx.db))),
-    );
+    const stats = await loadCardStatsMap(cards.map((card) => card.id), ctx.db);
+    const dtos = cards.map((card) => toCardDTO(card, ctx.org.slug, stats.get(card.id)!));
     return mobileJson({ cards: dtos });
   } catch (err) {
     console.error('[mobile GET /cards]', err);

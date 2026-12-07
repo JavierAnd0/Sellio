@@ -10,15 +10,14 @@ const findById = vi.fn();
 const findByOrg = vi.fn();
 const update = vi.fn();
 const countByCard = vi.fn();
-const sumPointsByCard = vi.fn();
-const countScansByCard = vi.fn();
+const statsByCards = vi.fn();
 const remove = vi.fn();
 
 vi.mock('@/lib/mobile/context', () => ({ getMobileContext }));
 vi.mock('@sellio/db/repositories', () => ({
   SupabaseOrganizationRepository: class { findManagedBy = findManagedBy; },
   SupabaseCardRepository: class { create = create; findById = findById; findByOrg = findByOrg; update = update; delete = remove; },
-  SupabaseMembershipRepository: class { countByCard = countByCard; sumPointsByCard = sumPointsByCard; countScansByCard = countScansByCard; },
+  SupabaseMembershipRepository: class { countByCard = countByCard; statsByCards = statsByCards; },
 }));
 
 const org = {
@@ -56,9 +55,9 @@ beforeEach(() => {
   create.mockResolvedValue(card);
   update.mockResolvedValue(card);
   countByCard.mockResolvedValue(4);
-  sumPointsByCard.mockResolvedValue(37);
-  countScansByCard.mockResolvedValue(51);
-  remove.mockResolvedValue(undefined);
+  statsByCards.mockImplementation(async (ids: string[]) =>
+    new Map(ids.map((id) => [id, { members: 4, totalPoints: 37, totalScans: 51 }])));
+  remove.mockResolvedValue('deleted');
 });
 
 describe('GET /cards', () => {
@@ -76,8 +75,18 @@ describe('GET /cards', () => {
     const { GET } = await import('./route');
     const json = await (await GET(req('GET'))).json();
     expect(json.cards[0]).toMatchObject({ activeMembers: 4, totalPoints: 37, totalScans: 51, active: true });
-    expect(sumPointsByCard).toHaveBeenCalledWith('c1', dbStub);
-    expect(countScansByCard).toHaveBeenCalledWith('c1', dbStub);
+    expect(statsByCards).toHaveBeenCalledWith(['c1'], dbStub);
+  });
+
+  it('loads the stats of every card in one aggregate call (no per-card queries)', async () => {
+    findByOrg.mockResolvedValue([card, { ...card, id: 'c2' }, { ...card, id: 'c3' }]);
+    statsByCards.mockResolvedValue(new Map([['c1', { members: 2000, totalPoints: 150000, totalScans: 9000 }]]));
+    const { GET } = await import('./route');
+    const json = await (await GET(req('GET'))).json();
+    expect(statsByCards).toHaveBeenCalledTimes(1);
+    expect(statsByCards).toHaveBeenCalledWith(['c1', 'c2', 'c3'], dbStub);
+    expect(json.cards[0]).toMatchObject({ activeMembers: 2000, totalPoints: 150000, totalScans: 9000 });
+    expect(json.cards[1]).toMatchObject({ activeMembers: 0, totalPoints: 0, totalScans: 0 });
   });
 
   it('passes the bearer client to the repositories', async () => {
@@ -261,17 +270,26 @@ describe('PATCH /cards/[id] card type', () => {
 });
 
 describe('DELETE /cards/[id]', () => {
-  it('deletes the card of the org for an owner (204), with the bearer client', async () => {
+  it('deletes the card of the org for an owner, with the bearer client, and says it was deleted', async () => {
     const { DELETE } = await import('./[id]/route');
     const res = await DELETE(req('DELETE'), params());
-    expect(res.status).toBe(204);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ result: 'deleted' });
     expect(remove).toHaveBeenCalledWith('c1', dbStub);
+  });
+
+  it('says when the card was only deactivated because it had customers', async () => {
+    remove.mockResolvedValue('deactivated');
+    const { DELETE } = await import('./[id]/route');
+    const res = await DELETE(req('DELETE'), params());
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ result: 'deactivated' });
   });
 
   it('allows an admin', async () => {
     getMobileContext.mockResolvedValue(ctx({ role: 'admin' }));
     const { DELETE } = await import('./[id]/route');
-    expect((await DELETE(req('DELETE'), params())).status).toBe(204);
+    expect((await DELETE(req('DELETE'), params())).status).toBe(200);
   });
 
   it('returns 403 for a cashier and deletes nothing', async () => {

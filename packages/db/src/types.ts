@@ -751,6 +751,11 @@ export interface Database {
           membership_points: number | null;
         }[];
       };
+      /** Totales por tarjeta en una consulta. Ver migración 20261206000001. */
+      card_stats: {
+        Args: { p_card_ids: string[] };
+        Returns: { card_id: string; members: number; total_points: number; total_scans: number }[];
+      };
       delete_customer: {
         Args: { p_customer_id: string };
         Returns: 'deleted' | 'anonymized';

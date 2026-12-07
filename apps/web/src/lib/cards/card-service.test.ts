@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const findManagedBy = vi.fn();
 const create = vi.fn();
@@ -223,5 +223,81 @@ describe('createCardForUser', () => {
     expect(create.mock.calls[0]![0].maxMembers).toBe(50);
     await createCardForUser(db, 'u1', { ...base, maxMembers: '40' }, { surface: 'web' });
     expect(create.mock.calls[1]![0].maxMembers).toBe(40);
+  });
+});
+
+describe('stamps rules on the server (web and app share them)', () => {
+  it('rejects a new stamps card outside 2..20 on pointsForReward', async () => {
+    for (const pointsForReward of [1, 21, 500]) {
+      const res = await createCardForUser(db, 'u1', { ...base, pointsForReward, design: { cardType: 'stamps' } }, { surface: 'app' });
+      expect(res).toMatchObject({ ok: false, code: 'invalid_input', field: 'pointsForReward', error: 'La tarjeta puede tener de 2 a 20 sellos.' });
+    }
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('treats a new card without cardType as stamps', async () => {
+    const res = await createCardForUser(db, 'u1', { ...base, pointsForReward: 100 }, { surface: 'web' });
+    expect(res).toMatchObject({ ok: false, field: 'pointsForReward' });
+  });
+
+  it('forces one stamp per visit on create, whatever the client sends', async () => {
+    await createCardForUser(db, 'u1', { ...base, pointsPerCheckin: 5, design: { cardType: 'stamps' } }, { surface: 'app' });
+    expect(create.mock.calls[0]![0].pointsPerCheckin).toBe(1);
+  });
+
+  it('leaves points cards free: any goal and points per visit', async () => {
+    await createCardForUser(db, 'u1', { ...base, pointsPerCheckin: 5, pointsForReward: 500, design: { cardType: 'points' } }, { surface: 'web' });
+    expect(create.mock.calls[0]![0]).toMatchObject({ pointsPerCheckin: 5, pointsForReward: 500 });
+  });
+
+  it('rejects changing a stamps goal to outside 2..20 on update', async () => {
+    stored = { cardType: 'stamps' };
+    const res = await updateCardForUser(db, 'u1', 'c1', { ...base, pointsForReward: 30 }, { mergeDesign: true, surface: 'app' });
+    expect(res).toMatchObject({ ok: false, code: 'invalid_input', field: 'pointsForReward' });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('keeps an old out-of-range stamps card editable when the goal does not change', async () => {
+    findById.mockResolvedValue({ id: 'c1', orgId: 'org1', pointsForReward: 25, design: {} });
+    const res = await updateCardForUser(db, 'u1', 'c1', { ...base, pointsForReward: 25 }, { mergeDesign: false, surface: 'web' });
+    expect(res).toEqual({ ok: true });
+  });
+
+  it('forces one stamp per visit on update and keeps it free for points', async () => {
+    await updateCardForUser(db, 'u1', 'c1', { ...base, pointsPerCheckin: 4 }, { mergeDesign: true, surface: 'app' });
+    expect(update.mock.calls[0]![1].pointsPerCheckin).toBe(1);
+    stored = { cardType: 'points' };
+    await updateCardForUser(db, 'u1', 'c1', { ...base, pointsPerCheckin: 4 }, { mergeDesign: true, surface: 'app' });
+    expect(update.mock.calls[1]![1].pointsPerCheckin).toBe(4);
+  });
+});
+
+describe('custom stamp image must be an upload of this org', () => {
+  const supabase = 'https://proj.supabase.co';
+  const own = `${supabase}/storage/v1/object/public/card-assets/org1/stamps/a.png`;
+  beforeEach(() => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', supabase);
+    findManagedBy.mockResolvedValue({ ...org, plan: 'elite' });
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it('accepts an image uploaded to the org folder', async () => {
+    const res = await createCardForUser(db, 'u1', { ...base, design: { stampIcon: 'custom', customStampUrl: own } }, { surface: 'app' });
+    expect(res).toEqual({ ok: true, cardId: 'c1' });
+  });
+
+  it('rejects a third-party URL or another org folder', async () => {
+    for (const url of ['https://evil.example/x.png', `${supabase}/storage/v1/object/public/card-assets/other/stamps/a.png`, `${supabase}/storage/v1/object/public/logos/org1/a.png`]) {
+      const res = await createCardForUser(db, 'u1', { ...base, design: { stampIcon: 'custom', customStampUrl: url } }, { surface: 'app' });
+      expect(res).toMatchObject({ ok: false, code: 'invalid_input', field: 'design' });
+    }
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('only checks it when it changes, and lets null clear it', async () => {
+    stored = { stampIcon: 'custom', customStampUrl: 'https://legacy.example/x.png' };
+    expect(await updateCardForUser(db, 'u1', 'c1', { ...base, design: { ...stored } }, { mergeDesign: false, surface: 'web' })).toEqual({ ok: true });
+    expect(await updateCardForUser(db, 'u1', 'c1', { ...base, design: { customStampUrl: null } }, { mergeDesign: true, surface: 'app' })).toEqual({ ok: true });
+    expect(await updateCardForUser(db, 'u1', 'c1', { ...base, design: { customStampUrl: 'https://evil.example/y.png' } }, { mergeDesign: true, surface: 'app' })).toMatchObject({ field: 'design' });
   });
 });

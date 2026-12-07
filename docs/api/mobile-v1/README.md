@@ -91,6 +91,8 @@ sellos y `number` en las de puntos). Lo que la tarjeta ya tiene sigue permitido 
 ### POST /cards
 
 - Respuesta 201: la `Card` creada. El servidor agrega `design.primaryColor` con el color del negocio.
+- Tarjetas de sellos (`design.cardType: "stamps"` o sin `cardType`): `pointsForReward` de 2 a 20 (si no, 422 con
+  `field: "pointsForReward"`), y `pointsPerCheckin` se guarda siempre en 1.
 - Errores: 402 `plan_limit` (límite de tarjetas del plan; ver `/me.limits.cards`), 403 `forbidden` (cajero),
   403 `locked_option`, 422 `invalid_input` con `field`.
 
@@ -104,7 +106,8 @@ sellos y `number` en las de puntos). Lo que la tarjeta ya tiene sigue permitido 
   en `null` se borran (así se quita un color propio: `customPrimary`, `customGradient`, `customGradDark`).
 - El tipo no se puede cambiar: un `design.cardType` distinto al guardado responde 422 `invalid_input` con
   `field: "cardType"`.
-- Cambiar `pointsForReward` con clientes activos responde 422 con `field: "pointsForReward"`.
+- Cambiar `pointsForReward` con clientes activos responde 422 con `field: "pointsForReward"`. En sellos, una meta nueva
+  fuera de 2..20 también responde 422; `pointsPerCheckin` se guarda en 1.
 - Errores: 403 `forbidden` (cajero), 403 `locked_option`, 404 `not_found`, 422 `invalid_input`.
 
 ### DELETE /cards/{id}
@@ -112,8 +115,8 @@ sellos y `number` en las de puntos). Lo que la tarjeta ya tiene sigue permitido 
 Igual que "Eliminar tarjeta" en la web. Solo owner o admin.
 
 - Si la tarjeta ya tuvo clientes se desactiva (`active: false`) para conservar el historial; si no, se borra.
-- Respuesta 204 sin cuerpo.
-- Errores: 403 `forbidden` (cajero), 404 `not_found` (no existe o es de otro negocio).
+- Respuesta 200 `{ "result": "deleted" | "deactivated" }`. Con `deactivated` la tarjeta sigue en `GET /cards` como inactiva y cuenta para el límite de tarjetas del plan.
+- Errores: 403 `forbidden` (cajero), 404 `not_found` (no existe, es de otro negocio o el id no es un UUID).
 
 ### POST /cards/stamp-image
 

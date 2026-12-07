@@ -34,15 +34,25 @@ export function cashierResponse(ctx: MobileContext): Response | null {
   return ctx.role === 'cashier' ? mobileError('forbidden', CASHIER_MESSAGE, 403) : null;
 }
 
-/** Clientes, puntos y scans de la tarjeta (lo mismo que muestra la lista de la web). */
+/**
+ * Clientes, puntos y scans de varias tarjetas (lo mismo que muestra la lista de
+ * la web), en una sola consulta agregada en la base.
+ */
+export async function loadCardStatsMap(
+  cardIds: string[],
+  db: SupabaseClient<Database>,
+): Promise<Map<string, CardStats>> {
+  const rows = await new SupabaseMembershipRepository().statsByCards(cardIds, db);
+  const out = new Map<string, CardStats>();
+  for (const id of cardIds) {
+    const row = rows.get(id);
+    out.set(id, { activeMembers: row?.members ?? 0, totalPoints: row?.totalPoints ?? 0, totalScans: row?.totalScans ?? 0 });
+  }
+  return out;
+}
+
 export async function loadCardStats(cardId: string, db: SupabaseClient<Database>): Promise<CardStats> {
-  const memberships = new SupabaseMembershipRepository();
-  const [activeMembers, totalPoints, totalScans] = await Promise.all([
-    memberships.countByCard(cardId, db),
-    memberships.sumPointsByCard(cardId, db),
-    memberships.countScansByCard(cardId, db),
-  ]);
-  return { activeMembers, totalPoints, totalScans };
+  return (await loadCardStatsMap([cardId], db)).get(cardId)!;
 }
 
 export async function loadCardDTO(ctx: MobileContext, cardId: string): Promise<CardDTO | null> {

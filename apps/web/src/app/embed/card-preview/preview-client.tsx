@@ -82,15 +82,30 @@ export function PreviewClient() {
     return () => cancelAnimationFrame(id);
   }, [hasPayload]);
 
-  // Cada payload con renderId: dos frames después de pintarlo (la imagen ya está en pantalla).
+  // Cada payload con renderId: cuando las imágenes (sello propio, logo) y las fuentes ya cargaron, y dos frames
+  // después de pintarlo. Así la miniatura de la app no se toma con una imagen a medio cargar.
   const renderId = payload?.renderId;
   useEffect(() => {
     if (!renderId) return;
+    let cancelled = false;
+    let first = 0;
     let second = 0;
-    const first = requestAnimationFrame(() => {
-      second = requestAnimationFrame(() => window.webkit?.messageHandlers?.sellioPreview?.postMessage(`rendered:${renderId}`));
+    const assetsReady = Promise.race([
+      Promise.all([
+        ...Array.from(document.images, (img) => img.decode().catch(() => {})),
+        document.fonts?.ready.catch(() => {}),
+      ]),
+      // Tope: una imagen que no carga no frena la miniatura (la app espera 6 s).
+      new Promise((resolve) => setTimeout(resolve, 3000)),
+    ]);
+    void assetsReady.then(() => {
+      if (cancelled) return;
+      first = requestAnimationFrame(() => {
+        second = requestAnimationFrame(() => window.webkit?.messageHandlers?.sellioPreview?.postMessage(`rendered:${renderId}`));
+      });
     });
     return () => {
+      cancelled = true;
       cancelAnimationFrame(first);
       cancelAnimationFrame(second);
     };

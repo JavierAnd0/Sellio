@@ -1,4 +1,4 @@
-import { cardInputSchema } from '@/lib/cards/card-service';
+import { cardInputSchema, stampsRangeFailure } from '@/lib/cards/card-service';
 
 export interface FirstCardInput {
   cardName: string;
@@ -18,9 +18,8 @@ export function parseFirstCard(input: FirstCardInput) {
   if (cardType !== 'stamps' && cardType !== 'points') {
     return { ok: false as const, error: 'Elige si la tarjeta es de sellos o de puntos.' };
   }
-  if (cardType === 'stamps' && (input.pointsForReward < 2 || input.pointsForReward > 20)) {
-    return { ok: false as const, error: 'La tarjeta puede tener de 2 a 20 sellos.' };
-  }
+  const outOfRange = stampsRangeFailure(cardType, input.pointsForReward);
+  if (outOfRange) return { ok: false as const, error: outOfRange.error };
   const parsed = cardInputSchema.safeParse({
     name: input.cardName.trim(),
     description: input.description?.trim() || null,

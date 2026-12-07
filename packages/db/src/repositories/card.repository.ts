@@ -62,6 +62,8 @@ export class SupabaseCardRepository implements ICardRepository {
       .eq('id', id)
       .maybeSingle();
 
+    // 22P02: el id no es un UUID (p. ej. /cards/abc); no existe, no es un error del servidor.
+    if (error?.code === '22P02') return null;
     if (error) throw new Error(error.message);
     if (!data) return null;
 
@@ -123,8 +125,9 @@ export class SupabaseCardRepository implements ICardRepository {
   /**
    * Hard-deletes cards that were never used (no scans / transactions).
    * Soft-deletes cards that have member history to preserve referential integrity.
+   * Returns which of the two happened.
    */
-  async delete(id: string, client?: SupabaseClient<Database>): Promise<void> {
+  async delete(id: string, client?: SupabaseClient<Database>): Promise<'deleted' | 'deactivated'> {
     const db = client ?? (await createClient());
     const hasActivity = await this.hasMemberActivity(id, db);
 
@@ -135,6 +138,7 @@ export class SupabaseCardRepository implements ICardRepository {
         .update({ active: false })
         .eq('id', id);
       if (error) throw new Error(error.message);
+      return 'deactivated';
     } else {
       // Never used — wipe completely
       const { error } = await db
@@ -142,6 +146,7 @@ export class SupabaseCardRepository implements ICardRepository {
         .delete()
         .eq('id', id);
       if (error) throw new Error(error.message);
+      return 'deleted';
     }
   }
 }

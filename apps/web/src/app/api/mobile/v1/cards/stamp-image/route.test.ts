@@ -80,6 +80,40 @@ describe('POST /cards/stamp-image', () => {
     expect(upload).not.toHaveBeenCalled();
   });
 
+  it('cuts a chunked body without Content-Length once it passes the cap, without reading the rest', async () => {
+    const { POST } = await import('./route');
+    let pulled = 0;
+    const chunk = new Uint8Array(256 * 1024);
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulled += 1;
+        if (pulled > 400) controller.close(); // ~100 MB if fully read
+        else controller.enqueue(chunk);
+      },
+    });
+    const request = new Request('https://app.sellio.test/api/mobile/v1/cards/stamp-image', {
+      method: 'POST',
+      headers: { authorization: 'Bearer t', 'content-type': 'multipart/form-data; boundary=x' },
+      body: stream,
+      duplex: 'half',
+    } as RequestInit);
+    expect(request.headers.get('content-length')).toBeNull();
+    const res = await POST(request);
+    expect(res.status).toBe(422);
+    expect(pulled).toBeLessThan(10);
+    expect(upload).not.toHaveBeenCalled();
+  });
+
+  it('rejects a declared Content-Length over the cap before reading', async () => {
+    const { POST } = await import('./route');
+    const request = new Request('https://app.sellio.test/api/mobile/v1/cards/stamp-image', {
+      method: 'POST',
+      headers: { authorization: 'Bearer t', 'content-type': 'multipart/form-data; boundary=x', 'content-length': String(5 * 1024 * 1024) },
+      body: 'x',
+    });
+    expect((await POST(request)).status).toBe(422);
+  });
+
   it('accepts exactly 1 MB', async () => {
     const { POST } = await import('./route');
     expect((await POST(req(bytes(PNG, 1024 * 1024)))).status).toBe(201);

@@ -59,14 +59,28 @@ export class SupabaseMembershipRepository implements IMembershipRepository {
     return count ?? 0;
   }
 
-  async sumPointsByCard(cardId: string, client?: SupabaseClient<Database>): Promise<number> {
+  /**
+   * Clientes, puntos y scans de varias tarjetas en una sola consulta (RPC
+   * `card_stats`, agregada en la base: sin traer filas ni tope de 1000).
+   * Las tarjetas sin clientes vuelven en cero.
+   */
+  async statsByCards(
+    cardIds: string[],
+    client?: SupabaseClient<Database>,
+  ): Promise<Map<string, { members: number; totalPoints: number; totalScans: number }>> {
+    const stats = new Map<string, { members: number; totalPoints: number; totalScans: number }>();
+    if (cardIds.length === 0) return stats;
     const db = client ?? (await createClient());
-    const { data, error } = await db
-      .from('memberships')
-      .select('points')
-      .eq('card_id', cardId);
+    const { data, error } = await db.rpc('card_stats', { p_card_ids: cardIds });
     if (error) throw new Error(error.message);
-    return (data ?? []).reduce((sum, row) => sum + (row.points ?? 0), 0);
+    for (const row of data ?? []) {
+      stats.set(row.card_id, {
+        members: Number(row.members ?? 0),
+        totalPoints: Number(row.total_points ?? 0),
+        totalScans: Number(row.total_scans ?? 0),
+      });
+    }
+    return stats;
   }
 
   async countScansByCard(cardId: string, client?: SupabaseClient<Database>): Promise<number> {

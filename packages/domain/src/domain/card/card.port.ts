@@ -27,5 +27,6 @@ export interface ICardRepository {
   findById(id: string): Promise<Card | null>;
   findByOrg(orgId: string): Promise<Card[]>;
   update(id: string, input: UpdateCardInput): Promise<Card>;
-  delete(id: string): Promise<void>;
+  /** Borra la tarjeta; con historial de clientes solo la desactiva. Dice cuál de las dos pasó. */
+  delete(id: string): Promise<'deleted' | 'deactivated'>;
 }

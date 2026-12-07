@@ -73,7 +73,8 @@ export async function DELETE(request: Request, { params }: RouteContext) {
 
     const deleted = await deleteCardOfOrg(ctx.db, ctx.org.id, id);
     if (!deleted.ok) return mobileError('not_found', NOT_FOUND, 404);
-    return new Response(null, { status: 204 });
+    // `deactivated`: la tarjeta sigue en la lista como inactiva y cuenta para el límite del plan.
+    return mobileJson({ result: deleted.result });
   } catch (err) {
     console.error('[mobile DELETE /cards/[id]]', err);
     return mobileError('server_error', 'No pudimos eliminar la tarjeta. Intenta de nuevo.', 500);
