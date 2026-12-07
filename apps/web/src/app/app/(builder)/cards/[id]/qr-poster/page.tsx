@@ -46,6 +46,12 @@ export default async function QRPosterPage({ params }: QRPosterPageProps) {
     <div className="min-h-screen bg-[#F8F7F4] text-[#0A0A0A] font-sans antialiased pb-16 print:bg-white print:pb-0">
       {/* Action Bar (Hidden on print) */}
       <PosterActionBar cardId={id} qrCodeDataUrl={data.qrCodeDataUrl} orgSlug={org.slug} />
+
+      <p className="no-print mx-auto mt-6 max-w-[30rem] px-4 text-pretty text-center text-sm leading-snug text-gray-600">
+        Imprímelo en hoja <strong className="text-gray-900">A4</strong> (también sirve carta), a color. O muéstralo en una
+        tablet o pantalla en el mostrador, con el brillo alto: se escanea igual.
+      </p>
+
       <QrPoster {...data} />
     </div>
   );

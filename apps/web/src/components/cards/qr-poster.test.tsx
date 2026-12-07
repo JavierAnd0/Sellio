@@ -12,7 +12,7 @@ describe('QrPoster', () => {
     expect(data.qrCodeDataUrl).toMatch(/^data:image\/png;base64,/);
     const html = renderToStaticMarkup(<QrPoster {...data} />);
     expect(html).toContain('Club Aurora');
-    expect(html).toContain('Con 10 visitas te llevas');
+    expect(html).toContain('Junta 10 sellos y te llevas');
     // Cabecera y centro del QR (qrStyle logo).
     expect(html.match(/<img[^>]+a\.png/g)?.length).toBe(2);
     expect(html).toContain('Hecho con Sellio');

@@ -132,7 +132,6 @@ export default async function CardsPage() {
           ))}
         </div>
       )}
-
     </div>
   );
 }

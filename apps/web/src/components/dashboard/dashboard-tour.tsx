@@ -38,11 +38,6 @@ const ALL_STEPS = (orgName: string): TourStep[] => [
     body: 'Visitas de hoy, puntos sumados en la última semana y cuántos clientes volvieron dos veces o más en el último mes.',
   },
   {
-    selector: '#tour-checklist',
-    title: 'Primeros pasos',
-    body: 'Lo que falta para tener el programa andando. Cada paso se marca solo cuando lo completas.',
-  },
-  {
     selector: '#tour-activity',
     title: 'Últimos movimientos',
     body: 'Lo último que pasó en la caja. Toca un movimiento y la caja busca a ese cliente.',
@@ -59,6 +54,17 @@ const ALL_STEPS = (orgName: string): TourStep[] => [
     body: 'Tócalo para ver tus tarjetas, la lista completa de clientes, las campañas y la analítica.',
   },
 ];
+
+/** Sin clientes la caja no muestra el buscador: no se explican atajos que no hay. */
+const EMPTY_TILL_STEP: TourStep = {
+  selector: '#tour-card-banner',
+  title: 'Atender a un cliente',
+  body: 'Aquí atiendes en el mostrador. Cuando tu primer cliente escanee el QR del póster, aparece un buscador: lo encuentras por nombre o por los últimos dígitos del teléfono y le sumas o canjeas desde su fila.',
+};
+
+function hasCustomerSearch(): boolean {
+  return document.querySelector('#tour-card-banner input[type="search"]') !== null;
+}
 
 const GAP = 12;
 const PAD = 8;
@@ -104,7 +110,11 @@ export function DashboardTour({ orgName }: DashboardTourProps) {
   useEffect(() => {
     const start = () => {
       returnFocus.current = document.activeElement as HTMLElement | null;
-      setSteps(ALL_STEPS(orgName).filter((s) => !s.selector || visibleTarget(s.selector)));
+      setSteps(
+        ALL_STEPS(orgName)
+          .filter((s) => !s.selector || visibleTarget(s.selector))
+          .map((s) => (s.selector === '#tour-card-banner' && !hasCustomerSearch() ? EMPTY_TILL_STEP : s)),
+      );
       setIndex(0);
     };
     window.addEventListener('start-sellio-tour', start);
