@@ -108,3 +108,18 @@ export function buildFrontFields(input: FieldsInput): StoreCardFrontFields {
     auxiliaryFields,
   };
 }
+
+/**
+ * Lista de premios para el reverso del pase, del más barato al más caro:
+ * "100 puntos: Un café\n150 puntos: Desayuno". null si hay un solo premio.
+ */
+export function rewardsListText(
+  base: { points: number; description: string | null },
+  extra: ReadonlyArray<{ points: number; description: string }> | null | undefined,
+): string | null {
+  if (!extra || extra.length === 0) return null;
+  const all = [{ points: base.points, description: base.description?.trim() || 'Tu recompensa' }, ...extra]
+    .filter((t, i, arr) => arr.findIndex((o) => o.points === t.points) === i)
+    .sort((a, b) => a.points - b.points);
+  return all.map((t) => `${t.points.toLocaleString('es-CO')} puntos: ${t.description}`).join('\n');
+}

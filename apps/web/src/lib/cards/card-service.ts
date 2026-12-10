@@ -7,6 +7,7 @@ import {
   SupabaseOrganizationRepository,
 } from '@sellio/db/repositories';
 import type { Database } from '@sellio/db/types';
+import { MAX_EXTRA_REWARDS } from '@sellio/domain';
 import type { Organization } from '@sellio/domain';
 import { isAllowedLogoUrl } from '@sellio/wallet-render';
 import { PLAN_LABEL, cardLimit } from '@/lib/plans';
@@ -36,6 +37,33 @@ export const cardInputSchema = z.object({
     })
     .pipe(z.number().int().positive().nullable()),
   design: z.record(z.unknown()).optional(),
+  /**
+   * Premios además del base, cada uno más caro que el anterior. Sin el campo
+   * (p. ej. la app de iPhone) se conservan los que ya tenía la tarjeta.
+   */
+  rewardTiers: z
+    .array(
+      z.object({
+        points: z.coerce.number().int('Los puntos del premio deben ser un número entero').positive('Los puntos del premio deben ser mayores que 0'),
+        description: z.string().trim().min(1, 'Escribe qué se lleva en cada premio').max(80, 'Máximo 80 caracteres por premio'),
+      }),
+    )
+    .max(MAX_EXTRA_REWARDS, `Máximo ${MAX_EXTRA_REWARDS} premios adicionales`)
+    .optional(),
+}).superRefine((card, ctx) => {
+  if (!card.rewardTiers) return;
+  const seen = new Set([card.pointsForReward]);
+  for (const t of card.rewardTiers) {
+    if (t.points <= card.pointsForReward) {
+      ctx.addIssue({ code: 'custom', path: ['rewardTiers'], message: 'Cada premio adicional debe costar más que el premio principal' });
+      return;
+    }
+    if (seen.has(t.points)) {
+      ctx.addIssue({ code: 'custom', path: ['rewardTiers'], message: 'Dos premios no pueden costar lo mismo' });
+      return;
+    }
+    seen.add(t.points);
+  }
 });
 
 export type CardInput = z.infer<typeof cardInputSchema>;
@@ -185,7 +213,7 @@ export async function createCardForUser(
     }
   }
 
-  const { name, description, pointsForReward, rewardDescription, maxMembers, design } = parsed.data;
+  const { name, description, pointsForReward, rewardDescription, rewardTiers, maxMembers, design } = parsed.data;
   // En sellos cada visita es un sello, lo mande quien lo mande.
   const pointsPerCheckin = cardType === 'stamps' ? 1 : parsed.data.pointsPerCheckin;
 
@@ -198,6 +226,7 @@ export async function createCardForUser(
         pointsPerCheckin,
         pointsForReward,
         rewardDescription,
+        rewardTiers: [...(rewardTiers ?? [])].sort((x, y) => x.points - y.points),
         maxMembers: maxMembers ?? null,
         design: { primaryColor: org.primaryColor, ...(design ?? {}) },
       },
@@ -238,7 +267,7 @@ export async function updateCardForUser(
   const org = await new SupabaseOrganizationRepository().findManagedBy(userId, db);
   if (!org || card.orgId !== org.id) return { ok: false, error: 'Sin permisos.', code: 'not_found' };
 
-  const { name, description, pointsForReward, rewardDescription, maxMembers, design } = parsed.data;
+  const { name, description, pointsForReward, rewardDescription, rewardTiers, maxMembers, design } = parsed.data;
 
   // El tipo (sellos o puntos) se fija al crear la tarjeta: los sellos y puntos
   // ya ganados no tendrían sentido con el otro tipo.
@@ -287,6 +316,7 @@ export async function updateCardForUser(
         pointsPerCheckin,
         pointsForReward,
         rewardDescription,
+        ...(rewardTiers ? { rewardTiers: [...rewardTiers].sort((x, y) => x.points - y.points) } : {}),
         maxMembers: maxMembers ?? null,
         design: opts.mergeDesign ? mergeDesign(card.design, incoming) : incoming,
       },

@@ -10,7 +10,7 @@ import { Alert, Button } from '@sellio/ui';
 import type { Card } from '@sellio/domain';
 
 import { createCardAction, updateCardAction, uploadStampImageAction } from '@/actions/cards/card.actions';
-import type { CreateCardResult } from '@/actions/cards/card.actions';
+import type { CreateCardResult } from '@/lib/cards/card-service';
 import {
   type Tier, type TabId, type CardType, type StampShapeId,
   type BuilderState, type StampIconId,
@@ -21,6 +21,7 @@ import {
 } from './card-renderer';
 import { builderStateFromSaved, canSimulateTier, designPayloadFrom } from './builder-initial-state';
 import { BUSINESS_PRESETS, GRADIENT_COMBOS, PATTERN_OPTIONS, QR_STYLES, CUSTOM_LAYOUTS, gradientComboDesign } from './builder-catalog';
+import { RewardTiersField, completeTiers, type RewardTierDraft } from './reward-tiers-field';
 import { WalletPassPreview, WalletPhoneMock, sampleProgress } from './wallet-pass-preview';
 import { askToUpgrade } from '@/lib/plans';
 
@@ -286,6 +287,11 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
   const [pointsPerCheckin, setPointsPerCheckin] = useState(() => card?.pointsPerCheckin ?? 1);
   const [rewardDescription, setRewardDescription] = useState(() => card?.rewardDescription ?? '');
   const [pointsForReward, setPointsForReward] = useState(() => card?.pointsForReward ?? 10);
+  const [rewardTierDrafts, setRewardTierDrafts] = useState<RewardTierDraft[]>(
+    () => card?.rewardTiers?.map((t) => ({ points: String(t.points), description: t.description })) ?? [],
+  );
+  // Solo las tarjetas de puntos tienen premios por nivel.
+  const rewardTiersJSON = JSON.stringify(s.cardType === 'points' ? completeTiers(rewardTierDrafts) : []);
   const [maxMembers, setMaxMembers] = useState(() => card?.maxMembers?.toString() ?? '');
 
   const set = useCallback(<K extends keyof BuilderState>(k: K, v: BuilderState[K]) =>
@@ -398,6 +404,7 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
       fd.set('pointsPerCheckin', String(pointsPerCheckin));
       fd.set('pointsForReward', String(pointsForReward));
       fd.set('rewardDescription', rewardDescription);
+      fd.set('rewardTiers', rewardTiersJSON);
       if (maxMembers) fd.set('maxMembers', maxMembers);
       fd.set('design', designPayloadJSON);
       const result = await updateCardAction(card.id, fd);
@@ -407,12 +414,13 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
         setTimeout(() => setSaveStatus('idle'), 2000);
       } else {
         setSaveStatus('error');
-        setError(result.error);
+        if (result.field) setFieldErrors({ [result.field]: result.error });
+        else setError(result.error);
       }
     }, 1500);
     return () => clearTimeout(timer);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s, designPayloadJSON, description, pointsPerCheckin, rewardDescription, pointsForReward, maxMembers]);
+  }, [s, designPayloadJSON, description, pointsPerCheckin, rewardDescription, pointsForReward, rewardTiersJSON, maxMembers]);
 
   // Flash animation whenever the visible card design changes
   useEffect(() => {
@@ -446,6 +454,7 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
         <input name="pointsPerCheckin"  value={pointsPerCheckin}     readOnly aria-hidden className="hidden" />
         <input name="pointsForReward"   value={pointsForReward}      readOnly aria-hidden className="hidden" />
         <input name="rewardDescription" value={rewardDescription}    readOnly aria-hidden className="hidden" />
+        <input name="rewardTiers"       value={rewardTiersJSON}      readOnly aria-hidden className="hidden" />
         <input name="maxMembers"        value={maxMembers}           readOnly aria-hidden className="hidden" />
         <input name="design"            value={designPayloadJSON}    readOnly aria-hidden className="hidden" />
       </form>
@@ -1888,6 +1897,14 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
                 onChange={(v) => setPointsForReward(Math.max(1, Math.min(9999, Number(v) || 1)))}
                 type="number"
                 error={fieldErrors.pointsForReward}
+              />
+            )}
+            {s.cardType === 'points' && (
+              <RewardTiersField
+                value={rewardTierDrafts}
+                onChange={setRewardTierDrafts}
+                basePoints={pointsForReward}
+                error={fieldErrors.rewardTiers}
               />
             )}
             <CtrlInput label="Máximo de miembros" value={maxMembers} onChange={setMaxMembers} type="number" placeholder="Sin límite" error={fieldErrors.maxMembers} />

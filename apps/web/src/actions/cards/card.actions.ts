@@ -18,8 +18,6 @@ function parseDesign(raw: FormDataEntryValue | null): Record<string, unknown> {
   try { return JSON.parse(raw) as Record<string, unknown>; } catch { return {}; }
 }
 
-export type { CardActionResult, CreateCardResult };
-
 function cardInputFromForm(formData: FormData) {
   return {
     name: formData.get('name'),
@@ -29,7 +27,14 @@ function cardInputFromForm(formData: FormData) {
     rewardDescription: formData.get('rewardDescription'),
     maxMembers: formData.get('maxMembers') || undefined,
     design: parseDesign(formData.get('design')),
+    rewardTiers: parseTiers(formData.get('rewardTiers')),
   };
+}
+
+/** Sin el campo, la tarjeta conserva sus premios; con un JSON roto, también. */
+function parseTiers(raw: FormDataEntryValue | null): unknown {
+  if (typeof raw !== 'string' || !raw) return undefined;
+  try { return JSON.parse(raw) as unknown; } catch { return undefined; }
 }
 
 export async function createCardAction(formData: FormData): Promise<CreateCardResult> {

@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState, type ComponentProps } from 'react';
 
+import type { RewardTier } from '@sellio/domain';
+
 import { CustomerTable } from '@/components/cards/customer-table';
 import { ReloadButton } from '@/components/dashboard/reload-button';
 
@@ -13,6 +15,8 @@ export interface TillCard {
   pointsPerCheckin: number;
   pointsForReward: number;
   rewardDescription: string;
+  rewardTiers: RewardTier[];
+  cardType: 'stamps' | 'points';
   /** `null` si no se pudieron cargar. */
   customers: Customers | null;
 }
@@ -174,6 +178,8 @@ export function TillPanel({ cards, timeZone }: { cards: TillCard[]; timeZone?: s
           pointsPerCheckin={card.pointsPerCheckin}
           pointsForReward={card.pointsForReward}
           rewardDescription={card.rewardDescription}
+          rewardTiers={card.rewardTiers}
+          cardType={card.cardType}
         />
       )}
     </div>

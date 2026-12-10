@@ -1,4 +1,4 @@
-import type { Card } from '@sellio/domain';
+import type { Card, RewardTier } from '@sellio/domain';
 
 import { buildCheckInUrl } from './public-url';
 
@@ -19,6 +19,8 @@ export interface CardDTO extends CardStats {
   pointsPerCheckin: number;
   pointsForReward: number;
   rewardDescription: string;
+  /** Premios además del base, del más barato al más caro. */
+  rewardTiers: RewardTier[];
   maxMembers: number | null;
   active: boolean;
   design: Record<string, unknown>;
@@ -33,6 +35,7 @@ export function toCardDTO(card: Card, orgSlug: string, stats: CardStats): CardDT
     pointsPerCheckin: card.pointsPerCheckin,
     pointsForReward: card.pointsForReward,
     rewardDescription: card.rewardDescription,
+    rewardTiers: card.rewardTiers,
     maxMembers: card.maxMembers,
     active: card.active,
     design: card.design,

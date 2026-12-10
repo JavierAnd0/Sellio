@@ -1,8 +1,9 @@
-import type {
-  Card,
-  CreateCardInput,
-  ICardRepository,
-  UpdateCardInput,
+import {
+  parseRewardTiers,
+  type Card,
+  type CreateCardInput,
+  type ICardRepository,
+  type UpdateCardInput,
 } from '@sellio/domain';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
@@ -20,6 +21,7 @@ export function cardRowToEntity(row: CardRow): Card {
     pointsPerCheckin: row.points_per_checkin,
     pointsForReward: row.points_for_reward,
     rewardDescription: row.reward_description,
+    rewardTiers: parseRewardTiers(row.reward_tiers),
     maxMembers: row.max_members,
     design: (row.design as Record<string, unknown>) ?? {},
     active: row.active,
@@ -42,6 +44,7 @@ export class SupabaseCardRepository implements ICardRepository {
         points_per_checkin: input.pointsPerCheckin,
         points_for_reward: input.pointsForReward,
         reward_description: input.rewardDescription,
+        reward_tiers: (input.rewardTiers ?? []) as unknown as Json,
         max_members: input.maxMembers ?? null,
         design: (input.design ?? {}) as unknown as Json,
       })
@@ -93,6 +96,7 @@ export class SupabaseCardRepository implements ICardRepository {
     if (input.pointsPerCheckin !== undefined) dbUpdates.points_per_checkin = input.pointsPerCheckin;
     if (input.pointsForReward !== undefined) dbUpdates.points_for_reward = input.pointsForReward;
     if (input.rewardDescription !== undefined) dbUpdates.reward_description = input.rewardDescription;
+    if (input.rewardTiers !== undefined) dbUpdates.reward_tiers = input.rewardTiers as unknown as Json;
     if (input.maxMembers !== undefined) dbUpdates.max_members = input.maxMembers;
     if (input.design !== undefined) dbUpdates.design = input.design as unknown as Json;
     if (input.active !== undefined) dbUpdates.active = input.active;

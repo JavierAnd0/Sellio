@@ -15,7 +15,7 @@ import {
   SupabaseMembershipRepository,
   SupabaseOrganizationRepository,
 } from '@sellio/db/repositories';
-import type { Membership } from '@sellio/domain';
+import { rewardTiers, type Membership } from '@sellio/domain';
 
 import { PLAN_CUSTOMER_LIMIT, PLAN_LABEL, maxCustomersForEnrollment, type PlanId } from '@/lib/plans';
 
@@ -58,6 +58,9 @@ export type AddPointsResult = PointsResult;
 
 /** Ventana en la que se puede deshacer una suma manual. */
 const UNDO_WINDOW_MS = 10 * 60_000;
+
+/** Tope de una suma: la caja deja escribir otra cantidad y evita un cero de más. */
+const MAX_ADD_POINTS = 10_000;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -145,7 +148,7 @@ export async function addPointsAction(
   points: number,
   requestId: string,
 ): Promise<PointsResult> {
-  if (!Number.isInteger(points) || points <= 0) return fail('Cantidad de puntos inválida.');
+  if (!Number.isInteger(points) || points <= 0 || points > MAX_ADD_POINTS) return fail('Cantidad de puntos inválida.');
   if (!UUID_RE.test(requestId)) return fail('Solicitud inválida.');
 
   const auth = await authorizeMembership(membershipId);
@@ -226,17 +229,25 @@ export async function undoPointsAction(membershipId: string, txId: string): Prom
 }
 
 /**
- * Canjea una recompensa: descuenta `pointsForReward` y deja constancia en
- * `redemptions`. `requestId` se crea al abrir la confirmación y se reutiliza
- * al reintentar, así un doble toque o un reintento nunca canjea dos veces.
+ * Canjea un premio: descuenta su costo y deja constancia en `redemptions`.
+ * `tierPoints` dice cuál de los premios de la tarjeta (sin él, el base).
+ * `requestId` se crea al abrir la confirmación y se reutiliza al reintentar,
+ * así un doble toque o un reintento nunca canjea dos veces.
  */
-export async function redeemRewardAction(membershipId: string, requestId: string): Promise<PointsResult> {
+export async function redeemRewardAction(
+  membershipId: string,
+  requestId: string,
+  tierPoints?: number,
+): Promise<PointsResult> {
   if (!UUID_RE.test(requestId)) return fail('Solicitud inválida.');
 
   const auth = await authorizeMembership(membershipId);
   if (!auth.ok) return auth.result;
 
-  const cost = auth.card.pointsForReward;
+  const tiers = rewardTiers(auth.card);
+  const tier = tierPoints === undefined ? tiers[0] : tiers.find((t) => t.points === tierPoints);
+  if (!tier) return fail('Ese premio ya no existe en la tarjeta. Recarga la página.');
+  const cost = tier.points;
   const key = `redeem:${requestId}`;
   try {
     const { txId, newPoints } = await new SupabaseMembershipRepository().recordPointTransaction(
@@ -247,7 +258,7 @@ export async function redeemRewardAction(membershipId: string, requestId: string
         source: 'manual',
         createdBy: auth.user.id,
         idempotencyKey: key,
-        metadata: { reward: auth.card.rewardDescription },
+        metadata: { reward: tier.description },
       },
       auth.writer,
     );
@@ -256,13 +267,13 @@ export async function redeemRewardAction(membershipId: string, requestId: string
       membership_id: membershipId,
       point_tx_id: txId,
       points_used: cost,
-      reward_snapshot: { description: auth.card.rewardDescription, points: cost },
+      reward_snapshot: { description: tier.description, points: cost },
       redeemed_by: auth.user.id,
     });
     // Los puntos ya se descontaron en el ledger: registrar y seguir.
     if (redemptionError) console.error('[redeemRewardAction] redemption row failed', redemptionError);
 
-    syncWallets(auth.slug, newPoints, cost);
+    syncWallets(auth.slug, newPoints, auth.card.pointsForReward);
     return { ok: true, newPoints, txId };
   } catch (err) {
     if (err instanceof DuplicatePointTransactionError) return alreadyRecorded(auth, membershipId, key);

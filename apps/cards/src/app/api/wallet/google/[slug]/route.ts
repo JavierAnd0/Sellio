@@ -2,7 +2,14 @@ import { NextResponse } from 'next/server';
 
 import { createAdminClient } from '@sellio/db/admin';
 import { cardsBaseUrl, getGoogleWalletConfig, googleObjectId, signGoogleJwt } from '@sellio/db/google-wallet';
-import { SELLIO_BRAND_TEXT, SELLIO_LANDING_URL, effectiveTier, showsSellioBrand, type PlanId } from '@sellio/domain';
+import {
+  SELLIO_BRAND_TEXT,
+  SELLIO_LANDING_URL,
+  effectiveTier,
+  parseRewardTiers,
+  showsSellioBrand,
+  type PlanId,
+} from '@sellio/domain';
 import { buildGoogleFront, isAllowedLogoUrl, resolveWalletDesign, walletBusinessName, walletExtras } from '@sellio/wallet-render';
 
 export async function GET(_req: Request, { params }: { params: Promise<{ slug: string }> }) {
@@ -21,7 +28,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
     .from('memberships')
     .select(
       `id, slug, points, member_number,
-       cards ( name, points_for_reward, reward_description, design,
+       cards ( name, points_for_reward, reward_description, reward_tiers, design,
          organizations ( name, slug, primary_color, logo_url, plan, trial_ends_at ) ),
        customers ( name )`,
     )
@@ -36,6 +43,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
     name: string;
     points_for_reward: number;
     reward_description: string;
+    reward_tiers: unknown;
     design: Record<string, unknown> | null;
     organizations: {
       name: string;
@@ -77,6 +85,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ slug: s
     hasLogo: isAllowedLogoUrl(org?.logo_url, process.env.NEXT_PUBLIC_SUPABASE_URL),
     memberNumber: extras.showMemberNumber ? (membership.member_number ?? null) : null,
     badge: extras.badge,
+    extraRewards: parseRewardTiers(card?.reward_tiers),
   });
 
   const jwtPayload = {

@@ -44,6 +44,8 @@ export default async function DashboardPage() {
         pointsPerCheckin: c.pointsPerCheckin,
         pointsForReward: c.pointsForReward,
         rewardDescription: c.rewardDescription,
+        rewardTiers: c.rewardTiers,
+        cardType: c.design.cardType === 'points' ? 'points' : 'stamps',
         customers: customersByCard[i] ?? null,
       }))}
       data={data}

@@ -13,7 +13,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import type { Customer } from "@sellio/domain";
+import { rewardTiers as allRewards, type Customer, type RewardTier } from "@sellio/domain";
 
 import {
   addPointsAction,
@@ -56,6 +56,10 @@ interface CustomerTableProps {
   pointsPerCheckin?: number;
   pointsForReward: number;
   rewardDescription: string;
+  /** Premios además del base (solo tarjetas de puntos). */
+  rewardTiers?: RewardTier[];
+  /** En las de puntos el cajero puede sumar otra cantidad. */
+  cardType?: "stamps" | "points";
   /** Búsqueda con la que abre la pantalla (viene del buscador de caja del inicio). */
   initialSearch?: string;
   /**
@@ -111,6 +115,11 @@ interface RowState {
   };
   /** Momento del último cambio de puntos (anima la cifra solo entonces). */
   bumpedAt?: number;
+  /** Campo "otra cantidad" abierto. */
+  customAdd?: boolean;
+  /** Cantidad y premio del movimiento en curso, para reintentar igual. */
+  addAmount?: number;
+  redeemTier?: RewardTier;
 }
 
 interface Notice {
@@ -166,6 +175,8 @@ export function CustomerTable({
   pointsPerCheckin = 1,
   pointsForReward,
   rewardDescription,
+  rewardTiers: extraRewards,
+  cardType = "stamps",
   initialSearch = "",
   variant = "full",
   moreHref,
@@ -383,6 +394,11 @@ export function CustomerTable({
     [customers],
   );
 
+  const tiers = useMemo(
+    () => allRewards({ pointsForReward, rewardDescription, rewardTiers: extraRewards }),
+    [pointsForReward, rewardDescription, extraRewards],
+  );
+
   const patchRow = (id: string, patch: Partial<RowState> | null) =>
     setRows((prev) => {
       const next = { ...prev };
@@ -486,24 +502,28 @@ export function CustomerTable({
     );
   };
 
-  const addPoints = (c: CustomerWithMembership) => {
+  const addPoints = (c: CustomerWithMembership, amount = pointsPerCheckin) => {
     const id = c.membership.id;
     const requestId = requestIdFor(id, "add");
+    patchRow(id, { addAmount: amount, customAdd: false });
     void run(
       c,
       "add",
-      () => addPointsAction(id, pointsPerCheckin, requestId),
+      () => addPointsAction(id, amount, requestId),
       (newPoints, txId) => {
-        armUndo(id, { txId, points: pointsPerCheckin, kind: "add" });
-        const status = rewardStatus(newPoints, pointsForReward);
+        armUndo(id, { txId, points: amount, kind: "add" });
+        const best = bestReachable(newPoints, tiers);
+        const next = nextUnreached(newPoints, tiers);
         showNotice({
           kind: "add",
           membershipId: id,
           undoTxId: txId,
-          message: `+${n(pointsPerCheckin)} a ${firstName(c.name)}. Ahora tiene ${pts(newPoints)}${
-            status.canRedeem
-              ? `: ya puede canjear ${rewardDescription}.`
-              : `; le faltan ${n(status.missing)} para ${rewardDescription}.`
+          message: `+${n(amount)} a ${firstName(c.name)}. Ahora tiene ${pts(newPoints)}${
+            best
+              ? `: ya puede canjear ${best.description}.`
+              : next
+                ? `; le faltan ${n(next.points - newPoints)} para ${next.description}.`
+                : "."
           }`,
         });
       },
@@ -516,20 +536,21 @@ export function CustomerTable({
     patchRow(id, { confirmRedeem: true, error: undefined });
   };
 
-  const redeem = (c: CustomerWithMembership) => {
+  const redeem = (c: CustomerWithMembership, tier: RewardTier = tiers[0]!) => {
     const id = c.membership.id;
     const requestId = requestIdFor(id, "redeem");
+    patchRow(id, { redeemTier: tier });
     void run(
       c,
       "redeem",
-      () => redeemRewardAction(id, requestId),
+      () => redeemRewardAction(id, requestId, tier.points),
       (newPoints, txId) => {
-        armUndo(id, { txId, points: pointsForReward, kind: "redeem" });
+        armUndo(id, { txId, points: tier.points, kind: "redeem" });
         showNotice({
           kind: "redeem",
           membershipId: id,
           undoTxId: txId,
-          message: `Canje registrado: ${rewardDescription} para ${firstName(c.name)}. Le quedan ${pts(newPoints)}.`,
+          message: `Canje registrado: ${tier.description} para ${firstName(c.name)}. Le quedan ${pts(newPoints)}.`,
         });
       },
     );
@@ -556,8 +577,9 @@ export function CustomerTable({
   };
 
   const retry = (c: CustomerWithMembership, kind: Busy) => {
-    if (kind === "add") addPoints(c);
-    else if (kind === "redeem") redeem(c);
+    const row = rows[c.membership.id];
+    if (kind === "add") addPoints(c, row?.addAmount);
+    else if (kind === "redeem") redeem(c, row?.redeemTier);
     else if (rows[c.membership.id]?.lastAdd)
       undo(c.membership.id, rows[c.membership.id]!.lastAdd!.txId);
   };
@@ -599,19 +621,23 @@ export function CustomerTable({
       pointsPerCheckin,
       pointsForReward,
       rewardDescription,
+      tiers,
+      allowCustomAmount: cardType === "points",
       loginHref,
       phoneQuery,
       nameQuery: phoneQuery ? null : search.trim() || null,
       timeZone,
       onAdd: () => addPoints(c),
+      onAddCustom: (amount: number) => addPoints(c, amount),
+      onToggleCustom: (open: boolean) => patchRow(id, { customAdd: open, error: undefined }),
       onAskRedeem: () => askRedeem(c),
       onCancelRedeem: () => {
         backToSearch(id);
         patchRow(id, { confirmRedeem: false, requestId: undefined });
       },
-      onRedeem: () => {
+      onRedeem: (tier: RewardTier) => {
         backToSearch(id);
-        redeem(c);
+        redeem(c, tier);
       },
       onUndo: () => state.lastAdd && undo(id, state.lastAdd.txId),
       onRetry: (kind: Busy) => retry(c, kind),
@@ -1010,6 +1036,89 @@ export function CustomerTable({
 
 // ─── Piezas ─────────────────────────────────────────────────────────────────
 
+/** Sumar una cantidad distinta a la de siempre (p. ej. 20 por un almuerzo). */
+function CustomAddForm({
+  stack,
+  name,
+  suggested,
+  onSubmit,
+  onCancel,
+}: {
+  stack: boolean;
+  name: string;
+  suggested: number;
+  onSubmit: (amount: number) => void;
+  onCancel: () => void;
+}) {
+  const [value, setValue] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  // Se abre con un toque del cajero: el foco va directo al número.
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => inputRef.current?.focus(), []);
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const amount = Number(value);
+    if (!Number.isInteger(amount) || amount < 1) return setError("Escribe un número entero mayor que 0.");
+    if (amount > MAX_CUSTOM_ADD) return setError(`Máximo ${n(MAX_CUSTOM_ADD)} por suma.`);
+    onSubmit(amount);
+  };
+  return (
+    <form
+      onSubmit={submit}
+      className={`flex flex-col gap-1.5 ${stack ? "" : "items-end"}`}
+    >
+      <div className={`flex gap-2 ${stack ? "md:justify-end" : "justify-end"}`}>
+        <input
+          ref={inputRef}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              e.preventDefault();
+              onCancel();
+            }
+          }}
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={MAX_CUSTOM_ADD}
+          value={value}
+          placeholder={String(suggested)}
+          onChange={(e) => {
+            setValue(e.target.value);
+            setError(null);
+          }}
+          aria-label={`Puntos para sumar a ${name}`}
+          aria-invalid={!!error || undefined}
+          className={`min-h-11 w-24 rounded-lg border border-border/20 bg-surface-2 px-3 text-sm tabular-nums text-fg md:min-h-9 ${focusRing}`}
+        />
+        <button type="submit" className={`${btnPrimary} ${stack ? "flex-1 md:flex-none" : ""}`}>
+          Sumar
+        </button>
+        <button type="button" onClick={onCancel} className={btnText}>
+          Cancelar
+        </button>
+      </div>
+      {error && (
+        <p role="alert" className="text-xs text-coral">
+          {error}
+        </p>
+      )}
+    </form>
+  );
+}
+
+/** El premio más caro que ya alcanza, o null. */
+function bestReachable(points: number, tiers: RewardTier[]): RewardTier | null {
+  return [...tiers].reverse().find((t) => points >= t.points) ?? null;
+}
+
+/** El siguiente premio que todavía no alcanza, o null. */
+function nextUnreached(points: number, tiers: RewardTier[]): RewardTier | null {
+  return tiers.find((t) => points < t.points) ?? null;
+}
+
+/** Tope de una suma a mano: evita un cero de más por error. */
+const MAX_CUSTOM_ADD = 10_000;
+
 interface RowProps {
   customer: CustomerWithMembership;
   points: number;
@@ -1018,6 +1127,9 @@ interface RowProps {
   pointsPerCheckin: number;
   pointsForReward: number;
   rewardDescription: string;
+  /** Todos los premios, del más barato al más caro (el primero es el base). */
+  tiers: RewardTier[];
+  allowCustomAmount: boolean;
   loginHref: string;
   /** Dígitos buscados, para resaltarlos en el teléfono. */
   phoneQuery: string | null;
@@ -1025,9 +1137,11 @@ interface RowProps {
   nameQuery: string | null;
   timeZone?: string | null;
   onAdd: () => void;
+  onAddCustom: (amount: number) => void;
+  onToggleCustom: (open: boolean) => void;
   onAskRedeem: () => void;
   onCancelRedeem: () => void;
-  onRedeem: () => void;
+  onRedeem: (tier: RewardTier) => void;
   onUndo: () => void;
   onRetry: (kind: Busy) => void;
   onDismissError: () => void;
@@ -1071,11 +1185,7 @@ function CustomerCard(p: RowProps & { flat?: boolean }) {
         </div>
         <PointsFigure points={p.points} animate={p.animate} size="lg" />
       </div>
-      <RewardLine
-        points={p.points}
-        pointsForReward={p.pointsForReward}
-        rewardDescription={p.rewardDescription}
-      />
+      <RewardLine points={p.points} tiers={p.tiers} />
       <div className={p.flat ? "mt-2.5" : "mt-3"}>
         <Actions {...p} layout="stack" />
       </div>
@@ -1098,12 +1208,7 @@ function CustomerRow(p: RowProps & { showStatus: boolean }) {
       </td>
       <td className="px-5 py-4 text-right">
         <PointsFigure points={p.points} animate={p.animate} size="md" />
-        <RewardLine
-          points={p.points}
-          pointsForReward={p.pointsForReward}
-          rewardDescription={p.rewardDescription}
-          align="right"
-        />
+        <RewardLine points={p.points} tiers={p.tiers} align="right" />
       </td>
       <td className="hidden whitespace-nowrap px-5 py-4 text-right text-sm text-muted lg:table-cell">
         {relativeDate(
@@ -1224,39 +1329,38 @@ function PointsFigure({
 
 function RewardLine({
   points,
-  pointsForReward,
-  rewardDescription,
+  tiers,
   align = "left",
 }: {
   points: number;
-  pointsForReward: number;
-  rewardDescription: string;
+  tiers: RewardTier[];
   align?: "left" | "right";
 }) {
-  const status = rewardStatus(points, pointsForReward);
+  const best = bestReachable(points, tiers);
+  const next = nextUnreached(points, tiers);
+  // La barra avanza hacia el siguiente premio; llena si ya alcanza todos.
+  const goal = next ?? tiers[tiers.length - 1]!;
+  const percent = next ? Math.round((points / next.points) * 100) : 100;
+  const right = align === "right" ? "text-right" : "";
   return (
     <div className={`mt-2 ${align === "right" ? "ml-auto max-w-[16rem]" : ""}`}>
       <div
         className="h-1.5 overflow-hidden rounded-full bg-border/10"
         role="progressbar"
         aria-valuemin={0}
-        aria-valuemax={pointsForReward}
-        aria-valuenow={Math.min(points, pointsForReward)}
-        aria-label={`Avance hacia ${rewardDescription}`}
+        aria-valuemax={goal.points}
+        aria-valuenow={Math.min(points, goal.points)}
+        aria-label={`Avance hacia ${goal.description}`}
       >
         <div
-          className={`h-full rounded-full transition-[width] duration-500 ease-out ${status.canRedeem ? "bg-fg" : "bg-fg/45"}`}
-          style={{ width: `${status.percent}%` }}
+          className={`h-full rounded-full transition-[width] duration-500 ease-out ${best ? "bg-fg" : "bg-fg/45"}`}
+          style={{ width: `${percent}%` }}
         />
       </div>
-      {status.canRedeem ? (
+      {best ? (
         // El momento coral de la fila: que no se olvide ofrecer el premio.
         // Ícono en línea con el texto: si el texto parte en dos, el regalo no queda suelto.
-        <p
-          className={`mt-1.5 text-pretty text-sm font-semibold text-fg ${
-            align === "right" ? "text-right" : ""
-          }`}
-        >
+        <p className={`mt-1.5 text-pretty text-sm font-semibold text-fg ${right}`}>
           <Gift
             size={16}
             className="-mt-0.5 mr-1.5 inline-block text-coral"
@@ -1266,20 +1370,17 @@ function RewardLine({
             // En la columna angosta de la tabla, una sola línea; el premio va para el lector.
             <>
               Ya puede canjear
-              <span className="sr-only"> {rewardDescription}</span>
+              <span className="sr-only"> {best.description}</span>
             </>
           ) : (
-            <>Ya puede canjear {rewardDescription}</>
+            <>Ya puede canjear {best.description}</>
           )}
         </p>
-      ) : (
-        <p
-          className={`mt-1.5 text-pretty text-xs text-muted ${align === "right" ? "text-right" : ""}`}
-        >
-          {status.missing === 1
-            ? "Falta 1 punto"
-            : `Faltan ${pts(status.missing)}`}{" "}
-          para {rewardDescription}
+      ) : null}
+      {next && (
+        <p className={`mt-1.5 text-pretty text-xs text-muted ${right}`}>
+          {next.points - points === 1 ? "Falta 1 punto" : `Faltan ${pts(next.points - points)}`}{" "}
+          para {next.description}
         </p>
       )}
     </div>
@@ -1322,7 +1423,58 @@ function Actions(p: RowProps & { layout: "stack" | "inline" }) {
     return () => document.removeEventListener("keydown", onKey);
   }, [state.confirmRedeem, onCancelRedeem]);
 
+  if (state.customAdd) {
+    return (
+      <CustomAddForm
+        stack={stack}
+        name={name}
+        suggested={p.pointsPerCheckin}
+        onSubmit={p.onAddCustom}
+        onCancel={() => p.onToggleCustom(false)}
+      />
+    );
+  }
+
+  const reachable = p.tiers.filter((t) => p.points >= t.points);
+
+  if (state.confirmRedeem && reachable.length > 1) {
+    return (
+      <div
+        ref={confirmRef}
+        role="group"
+        aria-label={`Premios que puede canjear ${name}`}
+        className={`flex flex-col gap-2 ${stack ? "" : "items-end"}`}
+      >
+        <p className={`text-pretty text-sm text-fg ${stack ? "" : "max-w-[260px] text-right"}`}>
+          ¿Qué premio se lleva? Tiene {pts(p.points)}.
+        </p>
+        <div className={`flex flex-col gap-2 ${stack ? "" : "items-end"}`}>
+          {[...reachable].reverse().map((t) => (
+            <button
+              key={t.points}
+              type="button"
+              onClick={() => p.onRedeem(t)}
+              className={`${btnSecondary} justify-between gap-3 text-left ${stack ? "w-full" : "min-w-[240px]"}`}
+            >
+              <span className="min-w-0 truncate">{t.description}</span>
+              <span className="shrink-0 tabular-nums text-muted">−{n(t.points)}</span>
+            </button>
+          ))}
+          <button
+            ref={cancelRef}
+            type="button"
+            onClick={p.onCancelRedeem}
+            className={btnText}
+          >
+            Cancelar
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (state.confirmRedeem) {
+    const tier = reachable[0] ?? p.tiers[0]!;
     return (
       // Esc cancela el canje (ver efecto de arriba), igual que "Cancelar".
       <div
@@ -1333,8 +1485,8 @@ function Actions(p: RowProps & { layout: "stack" | "inline" }) {
           className={`text-pretty text-sm text-fg ${stack ? "" : "max-w-[240px] text-right"}`}
         >
           ¿Canjear{" "}
-          <strong className="font-semibold">{p.rewardDescription}</strong>? Se
-          descuentan {pts(p.pointsForReward)}.
+          <strong className="font-semibold">{tier.description}</strong>? Se
+          descuentan {pts(tier.points)}.
         </p>
         <div
           className={`flex gap-2 ${stack ? "md:justify-end" : "justify-end"}`}
@@ -1349,7 +1501,7 @@ function Actions(p: RowProps & { layout: "stack" | "inline" }) {
           </button>
           <button
             type="button"
-            onClick={p.onRedeem}
+            onClick={() => p.onRedeem(tier)}
             className={`${btnPrimary} ${stack ? "flex-1 md:flex-none" : ""}`}
           >
             Sí, canjear
@@ -1371,7 +1523,7 @@ function Actions(p: RowProps & { layout: "stack" | "inline" }) {
             // aria-disabled y no disabled: el botón conserva el foco mientras trabaja.
             onClick={() => !state.busy && p.onAskRedeem()}
             aria-disabled={!!state.busy || undefined}
-            aria-label={`Canjear ${p.rewardDescription} para ${name}`}
+            aria-label={`Canjear un premio para ${name}`}
             className={`${btnPrimary} ${stack ? "flex-1 md:flex-none" : ""}`}
           >
             <Gift size={16} aria-hidden />
@@ -1395,6 +1547,17 @@ function Actions(p: RowProps & { layout: "stack" | "inline" }) {
           />
           {state.busy === "add" ? "Sumando…" : pts(p.pointsPerCheckin)}
         </button>
+        {p.allowCustomAmount && (
+          <button
+            type="button"
+            onClick={() => !state.busy && p.onToggleCustom(true)}
+            aria-disabled={!!state.busy || undefined}
+            aria-label={`Sumar otra cantidad a ${name}`}
+            className={btnText}
+          >
+            Otra
+          </button>
+        )}
         {p.onDelete && (
           <button
             type="button"
@@ -1416,8 +1579,8 @@ function Actions(p: RowProps & { layout: "stack" | "inline" }) {
         >
           <span>
             {state.lastAdd.kind === "redeem"
-              ? `Canjeaste a las ${clock(state.lastAdd.at, p.timeZone)}.`
-              : `Sumaste +${n(state.lastAdd.points)} a las ${clock(state.lastAdd.at, p.timeZone)}.`}
+              ? `Canjeaste a las ${clock(state.lastAdd.at, p.timeZone)}`
+              : `Sumaste +${n(state.lastAdd.points)} a las ${clock(state.lastAdd.at, p.timeZone)}`}
           </span>
           <button
             type="button"
