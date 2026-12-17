@@ -24,12 +24,39 @@ struct UITestHarnessView: View {
     var body: some View {
         switch screen {
         case .welcome:
-            WelcomeView(auth: PreviewAuth(), session: PreviewSession.make())
-                .preferredColorScheme(.dark)
-                .tint(Theme.coral)
+            OpenedLinkRecorder {
+                WelcomeView(auth: PreviewAuth(), session: PreviewSession.make())
+            }
+            .preferredColorScheme(.dark)
+            .tint(Theme.coral)
         case .cardBuilder:
             BuilderHarness()
         }
+    }
+}
+
+/// Los enlaces que toca la prueba no salen al navegador: se anotan en pantalla («Enlace abierto»)
+/// para que la prueba lea a qué dirección iban.
+private struct OpenedLinkRecorder<Content: View>: View {
+    @ViewBuilder var content: Content
+    @State private var opened: URL?
+
+    var body: some View {
+        content
+            .environment(\.openURL, OpenURLAction { url in
+                opened = url
+                return .handled
+            })
+            .overlay(alignment: .top) {
+                if let opened {
+                    Text(opened.absoluteString)
+                        .font(.caption)
+                        .foregroundStyle(Theme.fg)
+                        .padding(8)
+                        .background(Theme.surface)
+                        .accessibilityIdentifier("Enlace abierto")
+                }
+            }
     }
 }
 

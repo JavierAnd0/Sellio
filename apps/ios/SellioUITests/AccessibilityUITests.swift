@@ -22,7 +22,8 @@ final class AccessibilityUITests: XCTestCase {
 
     // MARK: Enlaces legales
 
-    /// El registro enlaza los términos: al tocarlos se abre la página en Safari.
+    /// El registro enlaza los términos: al tocarlos, la app abre `/terms` de la web
+    /// (en las pruebas, http://localhost:3000/terms). La pantalla de prueba anota el enlace en vez de abrir Safari.
     func testRegisterTermsLinkOpensTheTermsPage() {
         let app = launch("welcome")
         let create = app.buttons["Crear cuenta"]
@@ -34,13 +35,12 @@ final class AccessibilityUITests: XCTestCase {
         if !terms.isHittable { app.swipeUp() }
         terms.tap()
 
-        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
-        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 20), "Tocar «Términos» no abrió el navegador")
-        // La página es /terms de la web (en las pruebas, http://localhost:3000/terms).
-        let address = safari.descendants(matching: .any).matching(identifier: "URL").firstMatch
-        if address.waitForExistence(timeout: 10), let value = address.value as? String, !value.isEmpty {
-            XCTAssertTrue(value.contains("localhost"), "Safari abrió «\(value)» en vez de la web de Sellio")
+        let opened = app.staticTexts["Enlace abierto"]
+        if !opened.waitForExistence(timeout: 10) {
+            XCTFail("Tocar «Términos» no abrió ningún enlace. Enlace en \(terms.frame).\n\(app.debugDescription)")
+            return
         }
+        XCTAssertEqual(opened.label, "http://localhost:3000/terms")
     }
 
     // MARK: Texto grande
