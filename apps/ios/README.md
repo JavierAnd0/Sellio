@@ -58,6 +58,10 @@ xcodebuild test -scheme Sellio -destination 'platform=iOS Simulator,name=iPhone 
 Los tests no necesitan servidor: usan un `URLProtocol` falso y los fixtures de
 `docs/api/mobile-v1/fixtures`, que `project.yml` copia al bundle de pruebas (no se duplican).
 
+Las pruebas de UI (`SellioUITests`) corren en el mismo esquema. Lanzan la app con `SELLIO_UI_TEST=1` y
+`SELLIO_UI_TEST_SCREEN`, que abren pantallas sueltas sin sesión ni servidor (`App/UITestHarness.swift`,
+solo en Debug). Para correr solo unas u otras: `-only-testing:SellioTests` o `-only-testing:SellioUITests`.
+
 ## Estructura
 
 - `Sellio/App` — punto de entrada y configuración.
