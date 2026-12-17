@@ -1,0 +1,112 @@
+name: Integration
+
+# Lo que el job Verify no cubre porque necesita una base real: levanta Supabase local con Docker,
+# aplica todas las migraciones desde cero (`pnpm db:reset`), corre los tests `*.local.test.ts` de
+# packages/db contra esa base y luego los e2e de Playwright con la web y la app de tarjetas compiladas.
+# Las llaves de Supabase son las de demo que trae la CLI para desarrollo local: no hay secretos.
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+concurrency:
+  group: integration-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Valores de mentira para lo que no se usa en estas pruebas (pagos, correo, wallet, Sentry).
+  NEXT_PUBLIC_APP_URL: http://localhost:3000
+  NEXT_PUBLIC_CARDS_URL: http://localhost:3001
+  QR_SIGNING_SECRET: stub-qr-secret-for-ci
+  WOMPI_PUBLIC_KEY: pub_test_stub
+  WOMPI_PRIVATE_KEY: prv_test_stub
+  WOMPI_EVENTS_SECRET: stub-events-secret
+  WOMPI_INTEGRITY_SECRET: stub-integrity-secret
+  WALLET_AUTH_SECRET: stub-wallet-auth-secret-for-ci
+  RESEND_API_KEY: re_stub
+  SENTRY_DSN: https://examplePublicKey@o0.ingest.sentry.io/0
+  NEXT_PUBLIC_SENTRY_DSN: https://examplePublicKey@o0.ingest.sentry.io/0
+
+jobs:
+  integration:
+    name: Database & e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Solo lo que usan las pruebas: Postgres, Auth, REST (PostgREST), Storage y el gateway.
+      - name: Start local Supabase
+        working-directory: packages/db
+        run: pnpm exec supabase start -x studio,imgproxy,inbucket,realtime,edge-runtime,logflare,vector,supavisor,postgres-meta
+
+      - name: Apply every migration from scratch (db:reset)
+        run: pnpm db:reset
+
+      - name: Export local Supabase credentials
+        working-directory: packages/db
+        run: |
+          eval "$(pnpm exec supabase status -o env)"
+          {
+            echo "SELLIO_LOCAL_SUPABASE_URL=$API_URL"
+            echo "SELLIO_LOCAL_SERVICE_KEY=$SERVICE_ROLE_KEY"
+            echo "SELLIO_LOCAL_ANON_KEY=$ANON_KEY"
+            echo "NEXT_PUBLIC_SUPABASE_URL=$API_URL"
+            echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$ANON_KEY"
+            echo "SUPABASE_SERVICE_ROLE_KEY=$SERVICE_ROLE_KEY"
+          } >> "$GITHUB_ENV"
+
+      # Sin las tres variables de arriba estos tests se saltan en silencio: aquí deben correr todos.
+      - name: Database tests against local Supabase
+        working-directory: packages/db
+        run: |
+          set -o pipefail
+          pnpm exec vitest run .local.test --reporter=verbose --reporter=json --outputFile=local-tests.json
+          node -e '
+            const r = require("./local-tests.json");
+            const skipped = r.numPendingTests + r.numTodoTests;
+            console.log(`Pasaron ${r.numPassedTests} de ${r.numTotalTests} (saltados: ${skipped}).`);
+            if (r.numTotalTests === 0 || skipped > 0) { console.error("Los tests locales de la base no corrieron todos."); process.exit(1); }
+          '
+
+      - name: Build web and cards
+        run: pnpm turbo run build --filter=@sellio/web --filter=@sellio/cards
+
+      - name: Install Playwright browser
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: End-to-end tests
+        run: pnpm test:e2e
+        env:
+          PLAYWRIGHT_SERVER: start
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7
+
+      - name: Stop local Supabase
+        if: always()
+        working-directory: packages/db
+        run: pnpm exec supabase stop --no-backup
