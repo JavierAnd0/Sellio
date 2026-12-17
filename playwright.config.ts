@@ -1,6 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? 'http://127.0.0.1:3000';
+// En CI las apps ya vienen compiladas (`next start`): `next dev` compila cada página en la primera visita
+// y puede pasarse del tiempo de la prueba.
+const server = process.env.PLAYWRIGHT_SERVER === 'start' ? 'start' : 'dev';
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -14,13 +17,13 @@ export default defineConfig({
     ? undefined
     : [
         {
-          command: 'pnpm --filter @sellio/web dev',
+          command: `pnpm --filter @sellio/web ${server}`,
           url: baseURL,
           reuseExistingServer: true,
           timeout: 120_000,
         },
         {
-          command: 'pnpm --filter @sellio/cards dev',
+          command: `pnpm --filter @sellio/cards ${server}`,
           url: process.env.PLAYWRIGHT_CARDS_URL ?? 'http://127.0.0.1:3001',
           reuseExistingServer: true,
           timeout: 120_000,

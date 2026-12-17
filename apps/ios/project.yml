@@ -83,12 +83,26 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: co.sellio.app.tests
         GENERATE_INFOPLIST_FILE: YES
+  # Pruebas de UI en el simulador: abren pantallas sueltas de la app (UITestHarness, solo Debug).
+  SellioUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: SellioUITests
+    dependencies:
+      - target: Sellio
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: co.sellio.app.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: Sellio
 schemes:
   Sellio:
     build:
       targets:
         Sellio: all
         SellioTests: [test]
+        SellioUITests: [test]
     run:
       config: Debug
       # Compras de prueba locales en el simulador (Debug). No sirve para activar el plan en el servidor:
@@ -97,3 +111,4 @@ schemes:
     test:
       targets:
         - SellioTests
+        - SellioUITests
