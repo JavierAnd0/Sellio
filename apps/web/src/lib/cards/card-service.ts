@@ -68,6 +68,16 @@ export const cardInputSchema = z.object({
 
 export type CardInput = z.infer<typeof cardInputSchema>;
 
+/** Solo las tarjetas de puntos tienen premios por nivel (sin cardType, es de sellos). */
+function tiersForType(
+  design: Record<string, unknown> | undefined,
+  tiers: { points: number; description: string }[] | undefined,
+) {
+  if (!tiers) return undefined;
+  if (design?.cardType !== 'points') return [];
+  return [...tiers].sort((x, y) => x.points - y.points);
+}
+
 /**
  * `trial_expired` ya no se emite (la prueba vencida no bloquea); se deja en la
  * unión por compatibilidad con clientes que todavía lo manejan.
@@ -226,7 +236,7 @@ export async function createCardForUser(
         pointsPerCheckin,
         pointsForReward,
         rewardDescription,
-        rewardTiers: [...(rewardTiers ?? [])].sort((x, y) => x.points - y.points),
+        rewardTiers: tiersForType(design, rewardTiers) ?? [],
         maxMembers: maxMembers ?? null,
         design: { primaryColor: org.primaryColor, ...(design ?? {}) },
       },
@@ -306,7 +316,20 @@ export async function updateCardForUser(
     }
   }
 
+  // Sin premios en el pedido (la app de iPhone) se conservan los guardados:
+  // la meta nueva no puede quedar igual o por encima de alguno de ellos.
+  if (!rewardTiers && (card.rewardTiers ?? []).some((t) => t.points <= pointsForReward)) {
+    return {
+      ok: false,
+      error: 'La meta debe costar menos que los premios adicionales. Cámbialos desde el panel web.',
+      field: 'pointsForReward',
+      code: 'invalid_input',
+    };
+  }
+
   const incoming = design ?? {};
+  const savedDesign = opts.mergeDesign ? mergeDesign(card.design, incoming) : incoming;
+  const tiers = tiersForType(savedDesign, rewardTiers);
   try {
     await cardRepo.update(
       cardId,
@@ -316,9 +339,9 @@ export async function updateCardForUser(
         pointsPerCheckin,
         pointsForReward,
         rewardDescription,
-        ...(rewardTiers ? { rewardTiers: [...rewardTiers].sort((x, y) => x.points - y.points) } : {}),
+        ...(tiers ? { rewardTiers: tiers } : {}),
         maxMembers: maxMembers ?? null,
-        design: opts.mergeDesign ? mergeDesign(card.design, incoming) : incoming,
+        design: savedDesign,
       },
       db,
     );

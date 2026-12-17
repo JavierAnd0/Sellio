@@ -86,7 +86,11 @@ export function buildGoogleProgress(input: Omit<GoogleFrontInput, 'rewardDescrip
 export function buildGoogleFront(input: GoogleFrontInput): GoogleFrontFields {
   const reward = input.rewardDescription?.trim() || 'Tu recompensa';
   const holder = input.customerName?.trim() || DEFAULT_HOLDER;
-  const rewards = rewardsListText({ points: input.pointsForReward, description: input.rewardDescription }, input.extraRewards);
+  const rewards = rewardsListText(
+    { points: input.pointsForReward, description: input.rewardDescription },
+    input.extraRewards,
+    input.design.cardType,
+  );
 
   return {
     ...buildGoogleProgress(input),

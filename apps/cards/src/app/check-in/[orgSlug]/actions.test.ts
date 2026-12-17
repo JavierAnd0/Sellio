@@ -17,7 +17,14 @@ vi.mock('@sellio/db/apple-wallet', () => ({
 }));
 
 vi.mock('next/server', () => ({ after: vi.fn() }));
-vi.mock('next/headers', () => ({ headers: async () => ({ get: (k: string) => headerValues.get(k) ?? null }) }));
+const cookieJar = new Map<string, string>();
+vi.mock('next/headers', () => ({
+  headers: async () => ({ get: (k: string) => headerValues.get(k) ?? null }),
+  cookies: async () => ({
+    get: (k: string) => (cookieJar.has(k) ? { value: cookieJar.get(k)! } : undefined),
+    set: (k: string, v: string) => cookieJar.set(k, v),
+  }),
+}));
 
 vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn() }));
 
@@ -28,6 +35,10 @@ interface FakeState {
   enroll: { status: EnrollStatus } | { error: string };
   /** Si la RPC recibe p_allow_create = false y el cliente es nuevo, responde 'verify'. */
   isNew?: boolean;
+  /** Saldo que deja el trigger del ledger (otro canje o suma pudo pasar entre medio). */
+  balanceAfter?: number;
+  /** Hubo un check-in en los últimos 30 minutos. */
+  recentCheckIn?: boolean;
 }
 
 type Call = { table: string; op: string; args: unknown[] };
@@ -40,13 +51,17 @@ function fakeDb(state: FakeState) {
     if (state.isNew && _args.p_allow_create === false) s = 'verify';
     const row = s === 'cap' || s === 'throttled' || s === 'verify'
       ? { customer_id: null, customer_name: null, status: s, membership_id: null, membership_slug: null, membership_points: null }
-      : { customer_id: 'cust1', customer_name: 'Ana', status: s, membership_id: 'm1', membership_slug: 'ana-1', membership_points: 3 };
+      : { customer_id: 'cust1', customer_name: 'Ana', status: s, membership_id: 'm1', membership_slug: 'anaslug2', membership_points: 3 };
     return { data: [row], error: null };
   });
   const result = (table: string, _ops: Call[]) => {
     if (table === 'organizations') return { data: { id: 'org1', name: 'Café', plan: state.plan }, error: null };
     if (table === 'cards') {
       return { data: { id: 'card1', points_per_checkin: 1, points_for_reward: 10, reward_description: 'Café' }, error: null };
+    }
+    if (table === 'memberships') return { data: { points: state.balanceAfter ?? 4 }, error: null };
+    if (table === 'point_transactions' && state.recentCheckIn && _ops.some((o) => o.op === 'gte')) {
+      return { data: { created_at: new Date(Date.now() - 10 * 60_000).toISOString() }, error: null };
     }
     return { data: null, error: null };
   };
@@ -85,6 +100,7 @@ describe('checkInAction', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     headerValues.clear();
+    cookieJar.clear();
     vi.unstubAllEnvs();
   });
 
@@ -213,6 +229,7 @@ describe('checkInAction', () => {
   });
 
   it('an existing customer keeps adding points (the RPC never caps them)', async () => {
+    cookieJar.set('sellio_cards', 'anaslug2');
     createAdminClient.mockReturnValue(fakeDb({ plan: 'free', enroll: { status: 'existing' } }));
     const { checkInAction } = await import('./actions');
 
@@ -276,6 +293,7 @@ describe('checkInAction', () => {
     });
 
     it('an existing customer checks in with no token and never sees the challenge', async () => {
+      cookieJar.set('sellio_cards', 'anaslug2');
       const db = fakeDb({ plan: 'free', enroll: { status: 'existing' }, isNew: false });
       createAdminClient.mockReturnValue(db);
       const { checkInAction } = await import('./actions');
@@ -358,5 +376,62 @@ describe('checkInAction', () => {
       expect(db.rpc.mock.calls[0]![1]).toMatchObject({ p_allow_create: true });
       expect(fetchMock).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('checkInAction con un teléfono ya registrado', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    headerValues.clear();
+    cookieJar.clear();
+  });
+
+  it('a browser without the card gets no link, name or balance', async () => {
+    createAdminClient.mockReturnValue(fakeDb({ plan: 'free', enroll: { status: 'existing' } }));
+    const { checkInAction } = await import('./actions');
+
+    expect(await checkInAction('cafe', form())).toEqual({ ok: true, verified: false, pointsAdded: 1 });
+    expect(cookieJar.size).toBe(0);
+  });
+
+  it('a browser that already has the card gets the balance and the link', async () => {
+    cookieJar.set('sellio_cards', 'otraslg2,anaslug2');
+    createAdminClient.mockReturnValue(fakeDb({ plan: 'free', enroll: { status: 'existing' } }));
+    const { checkInAction } = await import('./actions');
+
+    expect(await checkInAction('cafe', form())).toMatchObject({ ok: true, verified: true, membershipSlug: 'anaslug2' });
+  });
+
+  it('does not reveal when that phone checked in last', async () => {
+    createAdminClient.mockReturnValue(fakeDb({ plan: 'free', enroll: { status: 'existing' }, recentCheckIn: true }));
+    const { checkInAction } = await import('./actions');
+
+    const result = await checkInAction('cafe', form());
+    expect(result).toEqual({ ok: false, error: 'Ya registraste tu visita hace poco. Vuelve más tarde.' });
+  });
+
+  it('a new customer gets the card and this browser remembers it', async () => {
+    createAdminClient.mockReturnValue(fakeDb({ plan: 'free', enroll: { status: 'created' } }));
+    const { checkInAction } = await import('./actions');
+
+    expect(await checkInAction('cafe', form())).toMatchObject({ ok: true, verified: true, membershipSlug: 'anaslug2' });
+    expect(cookieJar.get('sellio_cards')).toBe('anaslug2');
+  });
+});
+
+describe('checkInAction y el saldo', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    cookieJar.clear();
+  });
+
+  it('never writes an absolute balance: it rereads what the ledger trigger left', async () => {
+    // Entre leer (3) y sumar (+1) hubo un canje: el trigger deja 0, no 4.
+    const db = fakeDb({ plan: 'free', enroll: { status: 'created' }, balanceAfter: 0 });
+    createAdminClient.mockReturnValue(db);
+    const { checkInAction } = await import('./actions');
+
+    expect(await checkInAction('cafe', form())).toMatchObject({ ok: true, newPoints: 0 });
+    expect(db.calls.some((c) => c.table === 'memberships' && c.op === 'update')).toBe(false);
   });
 });

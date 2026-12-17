@@ -1,16 +1,8 @@
-import { redirect } from 'next/navigation';
-import { createClient } from '@sellio/db/server';
+import { requireFounder } from '@/lib/founder';
 
+// Primera barrera. Cada página de /admin llama también a requireFounder(),
+// porque el layout no siempre se vuelve a ejecutar al renderizar una página.
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  const db = await createClient();
-  const {
-    data: { user },
-  } = await db.auth.getUser();
-
-  const founderEmail = process.env.FOUNDER_EMAIL;
-  if (!user || !founderEmail || user.email !== founderEmail) {
-    redirect('/app/dashboard');
-  }
-
+  await requireFounder();
   return <>{children}</>;
 }

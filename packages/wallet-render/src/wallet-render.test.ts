@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  rewardsListText,
   FADED_OPACITY,
   MAX_STAMP_ICONS,
   READY_LABEL,
@@ -331,5 +332,13 @@ describe('custom stamp image (Elite)', () => {
     expect(svg).toContain('href="data:image/png;base64,QUJD"');
     // Sin la imagen validada, el sello cae al check.
     expect(buildStripSvg({ design, points: 2, pointsForReward: 5 })).not.toContain('<image ');
+  });
+});
+
+describe('rewardsListText', () => {
+  it('names the unit of the card type', () => {
+    const extra = [{ points: 12, description: 'Desayuno' }];
+    expect(rewardsListText({ points: 10, description: 'Café' }, extra, 'stamps')).toBe('10 sellos: Café\n12 sellos: Desayuno');
+    expect(rewardsListText({ points: 10, description: 'Café' }, extra, 'points')).toBe('10 puntos: Café\n12 puntos: Desayuno');
   });
 });
