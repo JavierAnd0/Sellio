@@ -69,6 +69,8 @@ drop policy if exists "org owners and admins manage invitations" on public.invit
 delete from public.invitations where role = 'owner';
 
 alter table public.invitations
+  drop constraint if exists invitations_role_not_owner;
+alter table public.invitations
   add constraint invitations_role_not_owner check (role <> 'owner');
 
 -- ── 3. Plan, prueba y creador de la org: solo service role los cambia ───────
