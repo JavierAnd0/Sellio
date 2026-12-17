@@ -19,7 +19,7 @@ pnpm test:e2e                              # Playwright (playwright.config.ts en
 pnpm env:check                             # valida las variables de entorno (CI lo corre)
 ```
 
-CI (`.github/workflows/ci.yml`) corre `pnpm turbo run lint typecheck test build --filter=[origin/main]`, es decir, solo los paquetes que cambiaron respecto a main. La app iOS tiene su propio workflow (`ios.yml`).
+CI (`.github/workflows/ci.yml`) corre `pnpm turbo run lint typecheck test build --filter=[origin/main]`, es decir, solo los paquetes que cambiaron respecto a main. La app iOS tiene su propio workflow (`ios.yml`), con las pruebas unitarias («Test») y las de UI en el simulador («UI»). `integration.yml` levanta Supabase local con Docker, corre `pnpm db:reset`, los `*.local.test.ts` de `packages/db` y los e2e con la web y la app de tarjetas compiladas.
 
 Base de datos local: Supabase CLI. El proyecto vive en `packages/db/supabase` (`project_id = "sellio-dev"`, API en 54321, Postgres en 54322).
 
