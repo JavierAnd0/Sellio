@@ -411,6 +411,7 @@ export function CardForm({ card, primaryColor = '#E8341A', autoSave = false, exi
       if (result.ok) {
         setSaveStatus('saved');
         setError(null);
+        setFieldErrors({});
         setTimeout(() => setSaveStatus('idle'), 2000);
       } else {
         setSaveStatus('error');

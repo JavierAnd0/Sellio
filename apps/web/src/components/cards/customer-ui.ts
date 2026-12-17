@@ -133,8 +133,16 @@ export function rewardStatus(
 }
 
 export const n = (value: number) => value.toLocaleString("es-CO");
-export const pts = (value: number) =>
-  `${n(value)} ${value === 1 ? "punto" : "puntos"}`;
+/** "3 sellos" o "3 puntos", según el tipo de tarjeta. */
+export const ptsFor =
+  (cardType: "stamps" | "points" = "points") =>
+  (value: number) =>
+    `${n(value)} ${
+      cardType === "stamps"
+        ? value === 1 ? "sello" : "sellos"
+        : value === 1 ? "punto" : "puntos"
+    }`;
+export const pts = ptsFor("points");
 
 /** Primer nombre, para los avisos ("+10 a María"). */
 export function firstName(name: string | null): string {

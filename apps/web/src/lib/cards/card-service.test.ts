@@ -159,6 +159,36 @@ describe('updateCardForUser', () => {
     expect(update).toHaveBeenCalled();
   });
 
+  it('rejects a goal at or above the stored extra rewards when the tiers are not sent', async () => {
+    findById.mockResolvedValue({
+      id: 'c1', orgId: 'org1', pointsForReward: 10, design: {}, rewardTiers: [{ points: 15, description: 'Desayuno' }],
+    });
+    const res = await updateCardForUser(db, 'u1', 'c1', { ...base, pointsForReward: 20 }, { mergeDesign: true, surface: 'app' });
+    expect(res).toMatchObject({ ok: false, code: 'invalid_input', field: 'pointsForReward' });
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('accepts a new goal when the request sends tiers that still cost more', async () => {
+    findById.mockResolvedValue({
+      id: 'c1', orgId: 'org1', pointsForReward: 10, design: {}, rewardTiers: [{ points: 15, description: 'Desayuno' }],
+    });
+    const res = await updateCardForUser(
+      db, 'u1', 'c1',
+      { ...base, pointsForReward: 20, rewardTiers: [{ points: 30, description: 'Desayuno' }] },
+      { mergeDesign: false, surface: 'web' },
+    );
+    expect(res).toEqual({ ok: true });
+  });
+
+  it('drops extra rewards on a stamp card', async () => {
+    await updateCardForUser(
+      db, 'u1', 'c1',
+      { ...base, rewardTiers: [{ points: 15, description: 'Desayuno' }], design: { cardType: 'stamps' } },
+      { mergeDesign: false, surface: 'web' },
+    );
+    expect(update.mock.calls[0]![1]).toMatchObject({ rewardTiers: [] });
+  });
+
   it('returns invalid_input with the field for a bad payload', async () => {
     const res = await updateCardForUser(db, 'u1', 'c1', { ...base, name: '' }, { mergeDesign: true, surface: 'app' });
     expect(res).toMatchObject({ ok: false, code: 'invalid_input', field: 'name' });

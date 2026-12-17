@@ -15,9 +15,14 @@ pnpm verify                                # lint + typecheck + test + build (lo
 pnpm turbo run test lint typecheck --filter=@sellio/web    # un solo paquete
 pnpm --filter @sellio/web exec vitest run src/lib/trial.test.ts   # un solo archivo de test
 pnpm --filter @sellio/web exec vitest run -t "nombre del test"    # un solo test por nombre
-pnpm test:e2e                              # Playwright (playwright.config.ts en la raíz)
+pnpm test:e2e                              # Playwright (tests/e2e); levanta web y cards o reusa los que ya corren
 pnpm env:check                             # valida las variables de entorno (CI lo corre)
+pnpm format                                # prettier (el hook de pre-commit ya corre prettier + eslint --fix)
+pnpm --filter @sellio/emails dev           # vista previa de los correos en :3002
+pnpm --filter @sellio/wallet-render icons  # regenera src/stamp-icons.ts; córrelo tras subir lucide-react
 ```
+
+Para correr e2e contra un despliegue: `PLAYWRIGHT_BASE_URL=<url> pnpm test:e2e` (no levanta servidores). Husky + commitlint rechazan commits que no sigan Conventional Commits.
 
 CI (`.github/workflows/ci.yml`) corre `pnpm turbo run lint typecheck test build --filter=[origin/main]`, es decir, solo los paquetes que cambiaron respecto a main. La app iOS tiene su propio workflow (`ios.yml`).
 
@@ -27,6 +32,8 @@ Base de datos local: Supabase CLI. El proyecto vive en `packages/db/supabase` (`
 pnpm db:migrate     # supabase db push
 pnpm db:reset
 pnpm db:types       # escribe src/types.generated.ts
+pnpm db:seed        # datos de prueba (packages/db/scripts/seed.ts)
+pnpm --filter @sellio/db verify-rls   # revisa que las tablas tengan RLS (pide NEXT_PUBLIC_SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY)
 ```
 
 Para aplicar una sola migración al Postgres local: `docker exec -i supabase_db_sellio-dev psql -U postgres -d postgres < archivo.sql`.
@@ -36,7 +43,7 @@ Para aplicar una sola migración al Postgres local: `docker exec -i supabase_db_
 Dos apps Next.js (App Router, Next 16, Tailwind 3.4) y una app iOS sobre paquetes compartidos:
 
 - **`apps/web`** (app.sellio.co): panel del comercio y landing pública.
-  - Rutas: `app/app/(dashboard)`, el editor de tarjetas en `app/app/(builder)`, `(onboarding)`, `(auth)`, `admin/`, `privacy`/`terms`.
+  - Rutas: `app/app/(dashboard)`, el editor de tarjetas en `app/app/(builder)`, `(onboarding)`, `(auth)` + `auth/callback`, `admin/`, `embed/card-preview`, `privacy`/`terms`.
   - `app/api/mobile/v1/*`: API REST para la app iOS, autenticada con el token bearer de Supabase.
   - `app/api/webhooks`: Wompi y App Store.
   - Mutaciones: server actions en `src/actions/**`.
