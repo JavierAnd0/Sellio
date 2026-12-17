@@ -45,8 +45,8 @@ En producción el servidor acepta transacciones firmadas por **Sandbox** (verifi
 
 ## 4. Términos y privacidad
 
-- [ ] La app enlaza `https://sellio.co/terminos` y `https://sellio.co/privacidad` (App Review lo exige). **Verifica que existan y respondan 200**: en este repo no hay páginas con esas rutas (`apps/web` y `apps/cards`), así que probablemente viven en la landing; si no, hay que crearlas.
-- [ ] Pon la misma URL de privacidad en la ficha de App Store Connect.
+- [ ] La app enlaza `/terms` y `/privacy` de `API_BASE_URL` (en Release, `https://app.sellio.co/terms` y `https://app.sellio.co/privacy`), las páginas legales de `apps/web` (App Review lo exige). **Verifica que respondan 200 en producción** y que ya no digan «Pendiente» en los datos del comercio (`lib/legal.ts`).
+- [ ] Pon la misma URL de privacidad (`https://app.sellio.co/privacy`) en la ficha de App Store Connect.
 - [ ] En "Privacidad de la app" declara lo mismo que `PrivacyInfo.xcprivacy`: correo, nombre, identificador de usuario e historial de compras; todo vinculado al usuario, para funcionalidad de la app, sin rastreo. (La app no usa `UserDefaults` ni otras API de razón requerida, por eso ese manifiesto no declara ninguna.)
 
 ## 5. Build y subida

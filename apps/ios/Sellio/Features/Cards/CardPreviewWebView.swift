@@ -285,7 +285,7 @@ struct CardSwatch: View {
             .overlay(alignment: .bottomLeading) {
                 if !compact {
                     Text(title)
-                        .font(Theme.display(20))
+                        .font(Theme.displayFixed(20))
                         .foregroundStyle(Theme.fg)
                         .lineLimit(2)
                         .padding(20)

@@ -117,7 +117,7 @@ struct RegisterView: View {
     }
 
     private var legal: some View {
-        Text("Al crear tu cuenta aceptas los [Términos](\(Links.terms.absoluteString)) y la [Política de privacidad](\(Links.privacy.absoluteString)).")
+        Text(Links.registerConsent())
             .font(Theme.body(.footnote))
             .foregroundStyle(Theme.muted)
             .tint(Theme.coral)

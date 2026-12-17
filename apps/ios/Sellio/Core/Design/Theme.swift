@@ -31,9 +31,27 @@ enum Theme {
         "SpaceGrotesk-Light_Regular", "SpaceGrotesk-Light_Medium", "SpaceGrotesk-Light_Bold",
     ]
 
-    /// Títulos y cifras: Syne ExtraBold. No escala con Dynamic Type por ser tamaños de diseño fijos.
+    /// Títulos y cifras: Syne ExtraBold. Parte del tamaño de diseño y crece con Dynamic Type
+    /// al ritmo del estilo de texto más parecido (`displayStyle(for:)`).
     static func display(_ size: CGFloat) -> Font {
+        .custom(displayFont, size: size, relativeTo: displayStyle(for: size))
+    }
+
+    /// Syne ExtraBold a tamaño fijo. Solo para lo que copia un diseño que no cambia de tamaño:
+    /// el logo y el nombre pintado sobre la tarjeta. Todo texto que se lee va con `display(_:)`.
+    static func displayFixed(_ size: CGFloat) -> Font {
         .custom(displayFont, fixedSize: size)
+    }
+
+    /// Estilo de texto que marca cómo escala un título de `size` puntos.
+    static func displayStyle(for size: CGFloat) -> Font.TextStyle {
+        switch size {
+        case 34...: .largeTitle
+        case 28..<34: .title
+        case 22..<28: .title2
+        case 20..<22: .title3
+        default: .headline
+        }
     }
 
     /// Cuerpo: Space Grotesk, escala con Dynamic Type según el estilo de texto.

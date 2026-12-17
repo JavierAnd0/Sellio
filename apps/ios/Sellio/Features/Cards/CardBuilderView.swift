@@ -61,6 +61,9 @@ struct CardBuilderView: View {
         .toolbarBackground(Theme.bg, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
         .navigationBarBackButtonHidden(true)
+        // Ocultar el botón Atrás apaga también el gesto de volver: se devuelve, y con cambios sin guardar
+        // pregunta lo mismo que el botón.
+        .swipeBack(isEnabled: draft == initial) { confirmingDiscard = true }
         .toolbar {
             ToolbarItem(placement: .topBarLeading) {
                 Button(action: close) {

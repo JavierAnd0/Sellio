@@ -16,12 +16,12 @@ struct SellioLogo: View {
     var body: some View {
         HStack(spacing: 10) {
             Text("S")
-                .font(Theme.display(size.letter))
+                .font(Theme.displayFixed(size.letter))
                 .foregroundStyle(.white)
                 .frame(width: size.box, height: size.box)
                 .background(Theme.coral, in: RoundedRectangle(cornerRadius: 8))
             (Text("Sellio").foregroundStyle(Theme.fg) + Text(".").foregroundStyle(Theme.coral))
-                .font(Theme.display(size.name))
+                .font(Theme.displayFixed(size.name))
                 .tracking(-size.name * 0.025)
         }
         .accessibilityElement(children: .ignore)
