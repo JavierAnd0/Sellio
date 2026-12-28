@@ -21,6 +21,16 @@ import UIKit
         #expect(Theme.Radius.sheet == 28)
     }
 
+    @Test func displayTitlesScaleWithDynamicType() {
+        #expect(Theme.displayStyle(for: 38) == .largeTitle)
+        #expect(Theme.displayStyle(for: 32) == .title)
+        #expect(Theme.displayStyle(for: 28) == .title)
+        #expect(Theme.displayStyle(for: 26) == .title2)
+        #expect(Theme.displayStyle(for: 22) == .title2)
+        #expect(Theme.displayStyle(for: 20) == .title3)
+        #expect(Theme.displayStyle(for: 18) == .headline)
+    }
+
     @Test func kpiFormatsNumbersWithColombianLocale() {
         #expect(KpiTile.format(nil) == "—")
         #expect(KpiTile.format(0) == "0")

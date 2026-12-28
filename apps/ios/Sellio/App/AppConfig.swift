@@ -17,6 +17,12 @@ struct AppConfig: Sendable {
         apiBaseURL.appendingPathComponent("embed/qr-poster").appendingPathComponent(cardId)
     }
 
+    /// Términos y condiciones (`/terms` de la web). App Review exige que el enlace funcione.
+    var termsURL: URL { apiBaseURL.appendingPathComponent("terms") }
+
+    /// Política de tratamiento de datos (`/privacy` de la web). Es la misma URL de la ficha de App Store Connect.
+    var privacyURL: URL { apiBaseURL.appendingPathComponent("privacy") }
+
     init(apiBaseURL: URL, supabaseURL: URL, supabaseAnonKey: String) {
         self.apiBaseURL = apiBaseURL
         self.supabaseURL = supabaseURL
@@ -68,8 +74,21 @@ struct AppConfig: Sendable {
     }
 }
 
-/// Links públicos que la app abre en el navegador. Confirmar que existen antes de publicar (runbook de la Task 13).
+/// Páginas públicas de la web que la app abre en el navegador. Salen de `API_BASE_URL`, el mismo dominio
+/// que sirve `apps/web` (`/terms` y `/privacy`), así que no pueden apuntar a una página que no existe.
 enum Links {
-    static let terms = URL(string: "https://sellio.co/terminos")!
-    static let privacy = URL(string: "https://sellio.co/privacidad")!
+    private static let config = AppConfig.load()
+    static var terms: URL { config.termsURL }
+    static var privacy: URL { config.privacyURL }
+
+    /// «Al crear tu cuenta aceptas los Términos y la Política de privacidad», con los dos enlaces.
+    /// Se arma como `AttributedString` para que los enlaces no dependan del markdown de `Text` y se puedan probar.
+    static func registerConsent(terms: URL = Links.terms, privacy: URL = Links.privacy) -> AttributedString {
+        var termsLink = AttributedString("Términos")
+        termsLink.link = terms
+        var privacyLink = AttributedString("Política de privacidad")
+        privacyLink.link = privacy
+        return AttributedString("Al crear tu cuenta aceptas los ") + termsLink
+            + AttributedString(" y la ") + privacyLink + AttributedString(".")
+    }
 }
