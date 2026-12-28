@@ -139,6 +139,25 @@ describe('checkInAction', () => {
     expect(DATA_CONSENT_VERSION).toMatch(/\S/);
   });
 
+  it('losing a race with another submit answers the 30-minute message, not a generic error', async () => {
+    const db = fakeDb({ plan: 'free', enroll: { status: 'existing' } });
+    const from = db.from.bind(db);
+    db.from = (table) => {
+      const builder = from(table);
+      if (table === 'point_transactions') builder.insert = async () => ({ error: { code: 'SL002' } });
+      return builder;
+    };
+    createAdminClient.mockReturnValue(db);
+    const { checkInAction } = await import('./actions');
+
+    expect(await checkInAction('cafe', form())).toEqual({
+      ok: false,
+      error: 'Ya registraste tu visita hace poco. Vuelve en 30 minutos.',
+      retryAfterMinutes: 30,
+    });
+    expect(db.calls.some((c) => c.table === 'memberships' && c.op === 'update')).toBe(false);
+  });
+
   it('an existing customer (e.g. imported) also sends it: the RPC stores it on their first check-in', async () => {
     const db = fakeDb({ plan: 'free', enroll: { status: 'existing' } });
     createAdminClient.mockReturnValue(db);

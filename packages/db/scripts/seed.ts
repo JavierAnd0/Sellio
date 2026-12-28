@@ -132,6 +132,8 @@ async function seed() {
         points: 1,
         source: 'checkin',
         metadata: {},
+        // Una visita por día: la base rechaza dos check-ins a menos de 30 minutos.
+        created_at: new Date(Date.now() - (c.points - i) * 86_400_000).toISOString(),
       });
     }
 
