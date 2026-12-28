@@ -30,7 +30,7 @@ import {
   numericQuery,
   phoneMarkRange,
   n,
-  pts,
+  ptsFor,
   relativeDate,
   rewardStatus,
   searchCustomers,
@@ -104,7 +104,11 @@ interface RowState {
    * abrir la confirmación de canje y se reutiliza al reintentar: si la primera
    * llamada sí llegó al servidor, el reintento no suma ni canjea dos veces.
    */
-  requestId?: { kind: "add" | "redeem"; id: string };
+  /**
+   * Clave del movimiento pendiente. `what` es la cantidad o el premio: con otro
+   * distinto se crea una clave nueva, así un reintento nunca registra otra cosa.
+   */
+  requestId?: { kind: "add" | "redeem"; id: string; what?: string };
   /** Última suma o canje de esta fila, deshacible mientras dure la ventana. */
   lastAdd?: {
     txId: string;
@@ -394,6 +398,8 @@ export function CustomerTable({
     [customers],
   );
 
+  const pts = ptsFor(cardType);
+
   const tiers = useMemo(
     () => allRewards({ pointsForReward, rewardDescription, rewardTiers: extraRewards }),
     [pointsForReward, rewardDescription, extraRewards],
@@ -472,12 +478,18 @@ export function CustomerTable({
     refreshSoon();
   };
 
-  /** Reutiliza la clave pendiente de este tipo o crea una nueva. */
-  const requestIdFor = (id: string, kind: "add" | "redeem") => {
+  /**
+   * Reutiliza la clave pendiente del mismo tipo y del mismo `what` (cantidad o
+   * premio), o la que dejó la confirmación sin premio elegido; si no, crea una.
+   */
+  const requestIdFor = (id: string, kind: "add" | "redeem", what: string) => {
     const pending = rows[id]?.requestId;
-    if (pending?.kind === kind) return pending.id;
+    if (pending?.kind === kind && (pending.what === undefined || pending.what === what)) {
+      if (pending.what === undefined) patchRow(id, { requestId: { ...pending, what } });
+      return pending.id;
+    }
     const fresh = crypto.randomUUID();
-    patchRow(id, { requestId: { kind, id: fresh } });
+    patchRow(id, { requestId: { kind, id: fresh, what } });
     return fresh;
   };
 
@@ -504,7 +516,7 @@ export function CustomerTable({
 
   const addPoints = (c: CustomerWithMembership, amount = pointsPerCheckin) => {
     const id = c.membership.id;
-    const requestId = requestIdFor(id, "add");
+    const requestId = requestIdFor(id, "add", String(amount));
     patchRow(id, { addAmount: amount, customAdd: false });
     void run(
       c,
@@ -532,13 +544,17 @@ export function CustomerTable({
 
   const askRedeem = (c: CustomerWithMembership) => {
     const id = c.membership.id;
-    requestIdFor(id, "redeem");
+    // La clave se crea al abrir la confirmación (un doble toque en "Sí, canjear"
+    // la reutiliza); si quedó una de un canje fallido, se conserva con su premio.
+    if (rows[id]?.requestId?.kind !== "redeem") {
+      patchRow(id, { requestId: { kind: "redeem", id: crypto.randomUUID() } });
+    }
     patchRow(id, { confirmRedeem: true, error: undefined });
   };
 
   const redeem = (c: CustomerWithMembership, tier: RewardTier = tiers[0]!) => {
     const id = c.membership.id;
-    const requestId = requestIdFor(id, "redeem");
+    const requestId = requestIdFor(id, "redeem", String(tier.points));
     patchRow(id, { redeemTier: tier });
     void run(
       c,
@@ -622,6 +638,7 @@ export function CustomerTable({
       pointsForReward,
       rewardDescription,
       tiers,
+      cardType,
       allowCustomAmount: cardType === "points",
       loginHref,
       phoneQuery,
@@ -1129,6 +1146,7 @@ interface RowProps {
   rewardDescription: string;
   /** Todos los premios, del más barato al más caro (el primero es el base). */
   tiers: RewardTier[];
+  cardType: "stamps" | "points";
   allowCustomAmount: boolean;
   loginHref: string;
   /** Dígitos buscados, para resaltarlos en el teléfono. */
@@ -1185,7 +1203,7 @@ function CustomerCard(p: RowProps & { flat?: boolean }) {
         </div>
         <PointsFigure points={p.points} animate={p.animate} size="lg" />
       </div>
-      <RewardLine points={p.points} tiers={p.tiers} />
+      <RewardLine points={p.points} tiers={p.tiers} cardType={p.cardType} />
       <div className={p.flat ? "mt-2.5" : "mt-3"}>
         <Actions {...p} layout="stack" />
       </div>
@@ -1208,7 +1226,7 @@ function CustomerRow(p: RowProps & { showStatus: boolean }) {
       </td>
       <td className="px-5 py-4 text-right">
         <PointsFigure points={p.points} animate={p.animate} size="md" />
-        <RewardLine points={p.points} tiers={p.tiers} align="right" />
+        <RewardLine points={p.points} tiers={p.tiers} cardType={p.cardType} align="right" />
       </td>
       <td className="hidden whitespace-nowrap px-5 py-4 text-right text-sm text-muted lg:table-cell">
         {relativeDate(
@@ -1330,12 +1348,15 @@ function PointsFigure({
 function RewardLine({
   points,
   tiers,
+  cardType,
   align = "left",
 }: {
   points: number;
   tiers: RewardTier[];
+  cardType: "stamps" | "points";
   align?: "left" | "right";
 }) {
+  const pts = ptsFor(cardType);
   const best = bestReachable(points, tiers);
   const next = nextUnreached(points, tiers);
   // La barra avanza hacia el siguiente premio; llena si ya alcanza todos.
@@ -1379,7 +1400,7 @@ function RewardLine({
       ) : null}
       {next && (
         <p className={`mt-1.5 text-pretty text-xs text-muted ${right}`}>
-          {next.points - points === 1 ? "Falta 1 punto" : `Faltan ${pts(next.points - points)}`}{" "}
+          {next.points - points === 1 ? "Falta" : "Faltan"} {pts(next.points - points)}{" "}
           para {next.description}
         </p>
       )}
@@ -1388,6 +1409,7 @@ function RewardLine({
 }
 
 function Actions(p: RowProps & { layout: "stack" | "inline" }) {
+  const pts = ptsFor(p.cardType);
   const { state } = p;
   const canRedeem = rewardStatus(p.points, p.pointsForReward).canRedeem;
   const name = p.customer.name ?? "cliente sin nombre";

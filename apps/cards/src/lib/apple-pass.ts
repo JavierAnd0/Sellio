@@ -188,6 +188,7 @@ export function buildPassJson(data: PassData, env: Pick<AppleWalletEnv, 'passTyp
   const rewards = rewardsListText(
     { points: data.pointsForReward ?? 1, description: data.rewardDescription },
     data.rewardTiers,
+    design.cardType,
   );
   if (rewards) backFields.splice(data.campaign ? 1 : 0, 0, { key: 'rewards', label: 'Premios', value: rewards });
   if (data.showSellioBrand) {

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { createAdminClient } from '@sellio/db/admin';
+import { requireFounder } from '@/lib/founder';
 
 export const metadata: Metadata = { title: 'Métricas — Sellio' };
 
@@ -18,6 +19,9 @@ function fmtCop(cents: number | null | undefined) {
 }
 
 export default async function MetricsPage() {
+  // Lee datos de todos los comercios con service role: la comprobación tiene
+  // que estar aquí, no solo en el layout.
+  await requireFounder();
   const db = createAdminClient();
 
   const [kpisResult, recentPayments, recentNps] = await Promise.all([
