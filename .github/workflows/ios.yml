@@ -21,9 +21,19 @@ concurrency:
 
 jobs:
   test:
-    name: Test
+    # «Test» corre las pruebas unitarias y «UI» las de interfaz en el simulador (SellioUITests),
+    # en paralelo para que cada una falle por separado.
+    name: ${{ matrix.name }}
     runs-on: macos-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Test
+            target: SellioTests
+          - name: UI
+            target: SellioUITests
     defaults:
       run:
         working-directory: apps/ios
@@ -84,4 +94,15 @@ jobs:
             -project Sellio.xcodeproj \
             -scheme Sellio \
             -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" \
+            -only-testing:${{ matrix.target }} \
+            -resultBundlePath TestResults.xcresult \
             CODE_SIGNING_ALLOWED=NO
+
+      # Capturas y registro de las pruebas que fallen (sobre todo las de UI).
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-${{ matrix.target }}-results
+          path: apps/ios/TestResults.xcresult
+          retention-days: 7

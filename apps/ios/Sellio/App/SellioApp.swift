@@ -38,15 +38,29 @@ struct SellioApp: App {
         )
         self.store = storeService
         // El host de los tests no escucha: las transacciones de SKTestSession son de cada test.
-        let isTestHost = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+        // Las pruebas de UI tampoco: no hay sesión ni servidor.
+        let environment = ProcessInfo.processInfo.environment
+        let isTestHost = environment["XCTestConfigurationFilePath"] != nil || environment["SELLIO_UI_TEST"] == "1"
         transactionListener = isTestHost ? nil : storeService.listenForTransactions()
     }
 
     var body: some Scene {
         WindowGroup {
-            RootView(session: session, auth: auth, api: api, store: store)
-                .task { await session.bootstrap() }
+            #if DEBUG
+            if let screen = UITestHarness.screen {
+                UITestHarnessView(screen: screen)
+            } else {
+                root
+            }
+            #else
+            root
+            #endif
         }
+    }
+
+    private var root: some View {
+        RootView(session: session, auth: auth, api: api, store: store)
+            .task { await session.bootstrap() }
     }
 }
 

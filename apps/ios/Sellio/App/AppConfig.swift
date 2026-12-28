@@ -55,8 +55,10 @@ struct AppConfig: Sendable {
         do {
             return try AppConfig(info: bundle.infoDictionary ?? [:])
         } catch {
-            // El host de tests arranca la app sin Debug.local.xcconfig: ahí se usa una config de mentira.
-            if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil {
+            // El host de tests y las pruebas de UI (SELLIO_UI_TEST=1) arrancan la app sin Debug.local.xcconfig:
+            // ahí se usa una config de mentira.
+            let environment = ProcessInfo.processInfo.environment
+            if environment["XCTestConfigurationFilePath"] != nil || environment["SELLIO_UI_TEST"] == "1" {
                 return AppConfig(
                     apiBaseURL: URL(string: "http://localhost:3000")!,
                     supabaseURL: URL(string: "http://127.0.0.1:54321")!,
