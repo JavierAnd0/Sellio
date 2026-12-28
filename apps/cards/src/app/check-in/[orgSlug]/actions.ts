@@ -206,6 +206,7 @@ export async function checkInAction(orgSlug: string, formData: FormData): Promis
 
   // SL002: otro envío simultáneo ganó y acaba de registrar la visita (lo decide el trigger del ledger).
   if (txError?.code === 'SL002') {
+    if (!verified) return { ok: false, error: 'Ya registraste tu visita hace poco. Vuelve más tarde.' };
     return { ok: false, error: 'Ya registraste tu visita hace poco. Vuelve en 30 minutos.', retryAfterMinutes: 30 };
   }
   if (txError) return { ok: false, error: 'No pudimos registrar tu visita. Intenta de nuevo.' };
