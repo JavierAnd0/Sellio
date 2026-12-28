@@ -155,6 +155,36 @@ describe('checkInAction', () => {
     expect(DATA_CONSENT_VERSION).toMatch(/\S/);
   });
 
+  it.each([
+    {
+      browser: 'with the card',
+      cookie: 'anaslug2',
+      expected: {
+        ok: false,
+        error: 'Ya registraste tu visita hace poco. Vuelve en 30 minutos.',
+        retryAfterMinutes: 30,
+      },
+    },
+    {
+      browser: 'without the card (does not reveal when)',
+      cookie: undefined,
+      expected: { ok: false, error: 'Ya registraste tu visita hace poco. Vuelve más tarde.' },
+    },
+  ])('losing a race with another submit, browser $browser', async ({ cookie, expected }) => {
+    if (cookie) cookieJar.set('sellio_cards', cookie);
+    const db = fakeDb({ plan: 'free', enroll: { status: 'existing' } });
+    const from = db.from.bind(db);
+    db.from = (table) => {
+      const builder = from(table);
+      if (table === 'point_transactions') builder.insert = async () => ({ error: { code: 'SL002' } });
+      return builder;
+    };
+    createAdminClient.mockReturnValue(db);
+    const { checkInAction } = await import('./actions');
+
+    expect(await checkInAction('cafe', form())).toEqual(expected);
+  });
+
   it('an existing customer (e.g. imported) also sends it: the RPC stores it on their first check-in', async () => {
     const db = fakeDb({ plan: 'free', enroll: { status: 'existing' } });
     createAdminClient.mockReturnValue(db);

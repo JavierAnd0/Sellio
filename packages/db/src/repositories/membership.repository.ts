@@ -131,7 +131,9 @@ export class SupabaseMembershipRepository implements IMembershipRepository {
   /**
    * Añade una fila al ledger (append-only) y sincroniza la caché de puntos.
    * `points` es positivo para earn y negativo para redeem/adjust.
-   * Lanza `InsufficientPointsError` si el saldo quedaría negativo, y
+   * El saldo lo comprueba el trigger, con la membresía bloqueada: aquí no se
+   * lee antes, porque dos cajas a la vez pasarían ambas la comprobación.
+   * Lanza `InsufficientPointsError` si una resta deja el saldo negativo, y
    * `DuplicatePointTransactionError` si `idempotencyKey` ya se usó.
    */
   async recordPointTransaction(
@@ -154,16 +156,6 @@ export class SupabaseMembershipRepository implements IMembershipRepository {
   ): Promise<{ txId: string; newPoints: number }> {
     const db = client ?? (await createClient());
 
-    const { data: current, error: fetchError } = await db
-      .from('memberships')
-      .select('points')
-      .eq('id', membershipId)
-      .single();
-
-    if (fetchError || !current) throw new Error('Membership not found');
-
-    if (current.points + tx.points < 0) throw new InsufficientPointsError(current.points);
-
     const { data: inserted, error: txError } = await db
       .from('point_transactions')
       .insert({
@@ -181,6 +173,8 @@ export class SupabaseMembershipRepository implements IMembershipRepository {
     if (txError) {
       // 23505 = unique_violation sobre idempotency_key
       if (txError.code === '23505') throw new DuplicatePointTransactionError();
+      // SL001 = saldo insuficiente (trigger pt_sync_membership); details = saldo actual
+      if (txError.code === 'SL001') throw new InsufficientPointsError(Number(txError.details));
       throw new Error(txError.message);
     }
 
