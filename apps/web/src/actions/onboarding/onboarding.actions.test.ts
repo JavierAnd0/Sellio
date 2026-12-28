@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const findByOwner = vi.fn();
 const orgCreate = vi.fn();
 const cardCreate = vi.fn();
+const cardUpdate = vi.fn();
 const findByOrg = vi.fn();
 const update = vi.fn();
 const eq = vi.fn();
@@ -15,6 +16,7 @@ vi.mock('@sellio/db/repositories', () => ({
   },
   SupabaseCardRepository: class {
     create = cardCreate;
+    update = cardUpdate;
     findByOrg = findByOrg;
   },
 }));
@@ -115,9 +117,16 @@ describe('createFirstCardAction saves what the merchant chose', () => {
     expect(cardCreate).not.toHaveBeenCalled();
   });
 
-  it('does not create a second card when saving again', async () => {
+  it('updates the existing card instead of creating a second one when saving again', async () => {
     findByOrg.mockResolvedValue([{ id: 'card-0' }]);
-    expect(await createFirstCardAction(input)).toEqual({ ok: true, cardId: 'card-0' });
+    expect(await createFirstCardAction({ ...input, pointsForReward: 10, rewardDescription: 'Un almuerzo' })).toEqual({
+      ok: true,
+      cardId: 'card-0',
+    });
     expect(cardCreate).not.toHaveBeenCalled();
+    expect(cardUpdate).toHaveBeenCalledWith(
+      'card-0',
+      expect.objectContaining({ pointsForReward: 10, rewardDescription: 'Un almuerzo', design: input.design }),
+    );
   });
 });

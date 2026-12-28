@@ -2,7 +2,7 @@
 
 import { createHmac } from 'node:crypto';
 
-import { headers } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { after } from 'next/server';
 
 import { createAdminClient } from '@sellio/db/admin';
@@ -16,12 +16,14 @@ import {
   type PlanId,
 } from '@sellio/domain';
 import * as Sentry from '@sentry/nextjs';
+import { CARD_COOKIE, CARD_COOKIE_OPTIONS, addCardSlug, parseCardCookie } from '@/lib/card-device';
 import { turnstileConfig, verifyTurnstileToken } from '@/lib/turnstile';
 import { updateGoogleWalletPass } from '@/lib/wallet-updates';
 
 export type CheckInResult =
   | {
       ok: true;
+      verified: true;
       newPoints: number;
       pointsForReward: number;
       rewardDescription: string;
@@ -29,6 +31,8 @@ export type CheckInResult =
       membershipSlug: string;
       pointsAdded: number;
     }
+  /** Puntos sumados a un teléfono ya registrado desde un navegador sin su tarjeta. */
+  | { ok: true; verified: false; pointsAdded: number }
   | {
       ok: false;
       error: string;
@@ -159,6 +163,14 @@ export async function checkInAction(orgSlug: string, formData: FormData): Promis
   if (!result.membership_id || !result.membership_slug) return { ok: false, error: 'Error al crear tu membresía.' };
   const membership = { id: result.membership_id, slug: result.membership_slug, points: result.membership_points ?? 0 };
 
+  // El teléfono no prueba identidad: enlace (slug), nombre y saldo solo para
+  // quien demuestra ser el cliente: teléfono nuevo, o este navegador ya tiene
+  // esa tarjeta (cookie httpOnly que dejan el alta y la visita a /{slug}).
+  const customerIsNew = result.status === 'created';
+  const cookieStore = await cookies();
+  const knownSlugs = parseCardCookie(cookieStore.get(CARD_COOKIE)?.value);
+  const verified = customerIsNew || knownSlugs.includes(membership.slug);
+
   // Rate limit: 1 check-in per 30 minutes
   const windowStart = new Date(Date.now() - 30 * 60 * 1000).toISOString();
   const { data: recentTx } = await db
@@ -171,6 +183,8 @@ export async function checkInAction(orgSlug: string, formData: FormData): Promis
     .maybeSingle();
 
   if (recentTx) {
+    // Sin verificar, no revelar cuándo hizo check-in este teléfono.
+    if (!verified) return { ok: false, error: 'Ya registraste tu visita hace poco. Vuelve más tarde.' };
     const txTime = new Date(recentTx.created_at).getTime();
     const minsLeft = Math.max(1, Math.ceil((txTime + 30 * 60 * 1000 - Date.now()) / 60_000));
     return {
@@ -181,7 +195,6 @@ export async function checkInAction(orgSlug: string, formData: FormData): Promis
   }
 
   const pointsAdded = card.points_per_checkin;
-  const newPoints = membership.points + pointsAdded;
 
   const { error: txError } = await db.from('point_transactions').insert({
     membership_id: membership.id,
@@ -193,10 +206,15 @@ export async function checkInAction(orgSlug: string, formData: FormData): Promis
 
   if (txError) return { ok: false, error: 'No pudimos registrar tu visita. Intenta de nuevo.' };
 
-  await db
-    .from('memberships')
-    .update({ points: newPoints, last_activity_at: new Date().toISOString() })
-    .eq('id', membership.id);
+  // El trigger pt_sync_membership ya sumó los puntos (y last_activity_at) de
+  // forma atómica al insertar en el ledger. Escribir aquí un saldo calculado
+  // antes borraría un canje o una suma hecha entre medio: se relee.
+  const { data: fresh } = await db.from('memberships').select('points').eq('id', membership.id).single();
+  const newPoints = fresh?.points ?? membership.points + pointsAdded;
+
+  if (customerIsNew) {
+    cookieStore.set(CARD_COOKIE, addCardSlug(cookieStore.get(CARD_COOKIE)?.value, membership.slug), CARD_COOKIE_OPTIONS);
+  }
 
   // Fire-and-forget wallet update (no bloquea la respuesta al usuario)
   updateGoogleWalletPass(membership.slug, newPoints, card.points_for_reward).catch((err) => {
@@ -221,8 +239,11 @@ export async function checkInAction(orgSlug: string, formData: FormData): Promis
     }
   });
 
+  if (!verified) return { ok: true, verified: false, pointsAdded };
+
   return {
     ok: true,
+    verified: true,
     newPoints,
     pointsForReward: card.points_for_reward,
     rewardDescription: card.reward_description,

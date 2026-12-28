@@ -74,7 +74,7 @@ export function CheckInForm({
     formRef.current?.requestSubmit();
   };
 
-  const progressPercent = result?.ok
+  const progressPercent = result?.ok && result.verified
     ? Math.min(100, Math.round((result.newPoints % pointsForReward) / pointsForReward * 100))
     : 0;
 
@@ -94,7 +94,23 @@ export function CheckInForm({
           <h1 className="mt-1 font-display text-2xl font-black tracking-tight text-fg">{orgName}</h1>
         </div>
 
-        {result?.ok ? (
+        {result?.ok && !result.verified ? (
+          /* ── Success without card details (phone already registered elsewhere) ── */
+          <div className="animate-fade-slide-up rounded-[28px] border border-border/40 bg-surface p-8 text-center shadow-sm">
+            <div
+              className="mx-auto mb-6 flex h-16 w-16 items-center justify-center rounded-full"
+              style={{ background: `${primaryColor}20` }}
+            >
+              <CheckCircle size={32} style={{ color: primaryColor }} />
+            </div>
+            <p className="font-display text-3xl font-black text-fg">
+              +{result.pointsAdded} {unit(result.pointsAdded)}
+            </p>
+            <p className="mt-4 text-sm font-medium text-muted">
+              Registramos tu visita. Para ver tu saldo, abre tu tarjeta desde el enlace o la Wallet donde la guardaste.
+            </p>
+          </div>
+        ) : result?.ok ? (
           /* ── Success state ── */
           <div className="animate-fade-slide-up rounded-[28px] border border-border/40 bg-surface p-8 text-center shadow-sm">
             <div

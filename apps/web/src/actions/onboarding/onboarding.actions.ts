@@ -117,13 +117,8 @@ export async function createFirstCardAction(input: FirstCardInput): Promise<Crea
 
   try {
     const cardRepo = new SupabaseCardRepository();
-    // Un doble clic o volver a guardar no crea una segunda tarjeta.
-    const existing = await cardRepo.findByOrg(org.id);
-    if (existing[0]) return { ok: true, cardId: existing[0].id };
-
     const { name, description, pointsPerCheckin, pointsForReward, rewardDescription, maxMembers, design } = first.data;
-    const card = await cardRepo.create({
-      orgId: org.id,
+    const fields = {
       name,
       description: description ?? null,
       pointsPerCheckin,
@@ -131,7 +126,17 @@ export async function createFirstCardAction(input: FirstCardInput): Promise<Crea
       rewardDescription,
       maxMembers: maxMembers ?? null,
       design: design ?? {},
-    });
+    };
+
+    // Un doble clic o volver atrás y guardar de nuevo no crea una segunda
+    // tarjeta: actualiza la que ya se creó con lo último que eligió.
+    const existing = await cardRepo.findByOrg(org.id);
+    if (existing[0]) {
+      await cardRepo.update(existing[0].id, fields);
+      return { ok: true, cardId: existing[0].id };
+    }
+
+    const card = await cardRepo.create({ orgId: org.id, ...fields });
 
     return { ok: true, cardId: card.id };
   } catch {

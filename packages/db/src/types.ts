@@ -62,6 +62,7 @@ export interface Database {
           plan: OrgPlan;
           trial_ends_at: string | null;
           onboarding_completed_at: string | null;
+          created_by: string | null;
           created_at: string;
           updated_at: string;
         };
@@ -76,6 +77,7 @@ export interface Database {
           plan?: OrgPlan;
           trial_ends_at?: string | null;
           onboarding_completed_at?: string | null;
+          created_by?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -90,6 +92,7 @@ export interface Database {
           plan?: OrgPlan;
           trial_ends_at?: string | null;
           onboarding_completed_at?: string | null;
+          created_by?: string | null;
           created_at?: string;
           updated_at?: string;
         };
